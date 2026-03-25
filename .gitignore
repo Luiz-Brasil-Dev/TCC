@@ -10,6 +10,9 @@
 /generator
 /sim
 
+# Pasta de testes local
+/tests/
+
 # Editores / OS
 .DS_Store
 *.swp
