@@ -1,0 +1,16 @@
+# Artefatos de compilação C
+*.o
+*.bin
+*.a
+*.so
+*.exe
+
+# Binários locais (ajuste os nomes se criar outros executáveis)
+/conversor
+/generator
+/sim
+
+# Editores / OS
+.DS_Store
+*.swp
+*~
