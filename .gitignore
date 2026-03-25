@@ -11,7 +11,7 @@
 /sim
 
 # Pasta de testes local
-/tests/
+/Tests/
 
 # Editores / OS
 .DS_Store
