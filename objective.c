@@ -21,110 +21,12 @@ double modularity(GraphStats *s, Partition *p) {
     return Q;
 }
 
-
-double twins(GraphStats *s, Partition *p) {
-
-    int num_communities = p->num_communities;
-    int n = s->n; // vértices do grafo
-
-    double sigma = 0.0;
-    double tau = 0.0;
-
-    /* =========================================================
-       Cálculo da integridade σ
-       =========================================================
-
-       D_k = soma dos graus internos da comunidade k = 2mk
-       n_k = número de nós da comunidade k
-    */
-
-    for (int k = 0; k < num_communities; k++) {
-
-        int nk = s->community_size[k]; 
-
-        if (nk <= 1)
-            continue;
-
-        /* grau interno total da comunidade */
-        long Dk = 2 * s->internal_edges[k];
-
-        sigma += (double)Dk / (nk - 1);
-    }
-
-    sigma /= n;
-
-
-    /* =========================================================
-       Cálculo da atratividade τ
-       =========================================================
-
-       d_{v,k} = número de vizinhos de v dentro da comunidade k
-
-       H_{v,k} = conjunto de comunidades que recebem
-                 pelo menos tantas arestas de v quanto C_k
-    */
-
-    for (int k = 0; k < num_communities; k++) {
-
-        int nk = s->community_size[k];
-        long Dk = 2 * s->internal_edges[k];
-
-        if (Dk == 0)
-            continue;
-
-        double sum = 0.0;
-
-        /* percorre todos os nós do grafo */
-        for (int v = 0; v < n; v++) {
-
-            /* ignora nós que não pertencem à comunidade k */
-            if (p->community[v] != k)
-                continue;
-
-            /* número de vizinhos de v na comunidade k */
-            int dvk = s->dvk[v][k];
-
-            int Hvk = 0;
-
-            /*
-                calcula |H_{v,k}|:
-
-                número de comunidades que recebem
-                pelo menos dvk arestas de v
-            */
-            for (int i = 0; i < num_communities; i++) {
-                if (s->dvk[v][i] >= dvk)
-                    Hvk++;
-            }
-
-            if (Hvk > 0)
-                sum += (double)dvk / Hvk;
-        }
-
-        /* atratividade da comunidade k */
-        double tau_k = sum / Dk;
-
-        tau += nk * tau_k;
-    }
-
-    tau /= n;
-
-    return sigma * tau;
-}
-
-double twinsI(GraphStats *s, Partition *p) {
+static double integrity(GraphStats *s, Partition *p) {
 
     int num_communities = p->num_communities;
     int n = s->n;
 
     double sigma = 0.0;
-    double tau = 0.0;
-    double distinction = 0.0;
-    int distinction_count = 0;
-
-    /* =========================================================
-       Cálculo da integridade σ
-       ========================================================= */
 
     for (int k = 0; k < num_communities; k++) {
 
@@ -140,10 +42,15 @@ double twinsI(GraphStats *s, Partition *p) {
 
     sigma /= n;
 
+    return sigma;
+}
 
-    /* =========================================================
-       Cálculo da atratividade τ
-       ========================================================= */
+static double attractivity(GraphStats *s, Partition *p) {
+
+    int num_communities = p->num_communities;
+    int n = s->n;
+
+    double tau = 0.0;
 
     for (int k = 0; k < num_communities; k++) {
 
@@ -180,10 +87,15 @@ double twinsI(GraphStats *s, Partition *p) {
 
     tau /= n;
 
+    return tau;
+}
 
-    /* =========================================================
-       Penalização por insularidade (distinction)
-       ========================================================= */
+static double insularity(GraphStats *s, Partition *p) {
+
+    int num_communities = p->num_communities;
+
+    double distinction = 0.0;
+    int distinction_count = 0;
 
     for (int k = 0; k < num_communities; k++) {
 
@@ -220,10 +132,36 @@ double twinsI(GraphStats *s, Partition *p) {
     else
         distinction = 1.0;
 
+    return distinction;
+}
 
-    /* =========================================================
-       Twins com penalização de insularidade
-       ========================================================= */
+void objective_metrics(GraphStats *s, Partition *p, double *out_sigma, double *out_tau, double *out_insularity) {
+
+    double sigma = integrity(s, p);
+    double tau = attractivity(s, p);
+    double ins = insularity(s, p);
+
+    if (out_sigma)
+        *out_sigma = sigma;
+    if (out_tau)
+        *out_tau = tau;
+    if (out_insularity)
+        *out_insularity = ins;
+}
+
+double twins(GraphStats *s, Partition *p) {
+
+    double sigma = integrity(s, p);
+    double tau = attractivity(s, p);
+
+    return sigma * tau;
+}
+
+double triplete(GraphStats *s, Partition *p) {
+
+    double sigma = integrity(s, p);
+    double tau = attractivity(s, p);
+    double distinction = insularity(s, p);
 
     return sigma * tau * distinction;
 }

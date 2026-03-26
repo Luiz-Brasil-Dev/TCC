@@ -16,11 +16,11 @@ int main(int argc, char *argv[]) {
 
     double Q = modularity(&stats, &p);
     double Omega = twins(&stats, &p);
-    double OmegaI = twinsI(&stats, &p);
+    double OmegaT = triplete(&stats, &p);
 
     printf("Modularity: %.4f\n", Q);
     printf("Twins: %.4f\n", Omega);
-    printf("TwinsI: %.4f\n", OmegaI);
+    printf("Triplete: %.4f\n", OmegaT);
 
     free_graph_stats(&stats);
     free_partition(&p);

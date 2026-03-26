@@ -9,6 +9,7 @@
 /conversor
 /generator
 /sim
+/optim
 
 # Pasta de testes local
 /Tests/

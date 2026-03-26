@@ -5,6 +5,8 @@
 
 double modularity(GraphStats *s, Partition *p);
 double twins(GraphStats *s, Partition *p);
-double twinsI(GraphStats *s, Partition *p);
+double triplete(GraphStats *s, Partition *p);
+
+void objective_metrics(GraphStats *s, Partition *p, double *out_sigma, double *out_tau, double *out_insularity);
 
 #endif

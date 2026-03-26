@@ -1,3 +1,15 @@
+/*
+ * Estatísticas do grafo condicionadas à partição atual.
+ *
+ * Uma única passagem pelas arestas (arquivo texto ou binário em memória) preenche:
+ *   - grau por vértice;
+ *   - por comunidade k: arestas internas, soma dos graus, arestas de corte;
+ *   - dvk[v][k]: quantos vizinhos de v pertencem à comunidade k (base para τ em objective.c);
+ *   - inter_edges[k][j]: arestas entre comunidades k e j (simétrico; para insularidade em triplete).
+ *
+ * Requer que p->community[i] ∈ [0, num_communities) para todo vértice i.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +26,8 @@ static int is_binary_file(const char *path) {
     const char *dot = strrchr(path, '.');
     return dot && strcmp(dot, ".bin") == 0;
 }
+
+/* Parser leve para ficheiros de arestas em texto (inteiros separados por espaço/linha). */
 
 static int parse_int(const char **pp, const char *end, int *out) {
     const char *p = *pp;
@@ -38,6 +52,8 @@ static int parse_int(const char **pp, const char *end, int *out) {
 }
 
 GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
+
+    /* --- Carregar ficheiro inteiro em memória (mmap) para leitura contínua --- */
 
     int fd = open(edges_file, O_RDONLY);
     if (fd == -1) {
@@ -71,13 +87,16 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
     int n = p->n;
     int C = p->num_communities;
 
+    /* --- Alocar acumuladores: graus, contagens por comunidade, matriz dvk e inter_edges --- */
+
     int *degree = calloc(n, sizeof(int));
     long *internal_edges = calloc(C, sizeof(long));
     long *degree_sum = calloc(C, sizeof(long));
     long *cut_edges = calloc(C, sizeof(long));
     int *community_size = calloc(C, sizeof(int));
 
-    /* dvk allocation */
+    /* Matriz dvk[v][k]: uma linha por vértice, uma coluna por comunidade. */
+
     int **dvk = malloc(n * sizeof(int*));
     for (int i = 0; i < n; i++)
         dvk[i] = calloc(C, sizeof(int));
@@ -86,11 +105,20 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
     for (int i = 0; i < C; i++)
         inter_edges[i] = calloc(C, sizeof(long));
 
+    /* Tamanho de cada comunidade (só leitura da partição; não percorre arestas). */
+
     for (int i = 0; i < n; i++)
         community_size[p->community[i]]++;
 
     long m = 0;
     const int is_bin = is_binary_file(edges_file);
+
+    /*
+     * --- Uma passagem por todas as arestas ---
+     * Para cada (u,v): atualiza graus; dvk conta vizinhança por rótulo de comunidade;
+     * se cu==cv conta aresta interna; senão, cortes e inter_edges entre pares de comunidades.
+     * m = número de linhas/entradas (mesmo critério que em objective.c).
+     */
 
     if (is_bin && file_size > 0) {
 
@@ -108,7 +136,8 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
             int cu = p->community[u];
             int cv = p->community[v];
 
-            /* dvk update */
+            /* Vizinho de u na comunidade de v (e o simétrico para v). */
+
             dvk[u][cv]++;
             dvk[v][cu]++;
 
@@ -128,6 +157,8 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
 
     else {
 
+        /* Mesma lógica que o ramo binário; formato texto. */
+
         const char *cur = buf;
         const char *end = buf + file_size;
 
@@ -144,7 +175,6 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
             int cu = p->community[u];
             int cv = p->community[v];
 
-            /* dvk update */
             dvk[u][cv]++;
             dvk[v][cu]++;
 
@@ -164,6 +194,8 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
 
     if (buf != NULL && file_size > 0)
         munmap((void *) buf, file_size);
+
+    /* Soma dos graus dos vértices por comunidade (para modularidade e σ). */
 
     for (int i = 0; i < n; i++)
         degree_sum[p->community[i]] += degree[i];
@@ -185,6 +217,8 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
 }
 
 void free_graph_stats(GraphStats *s) {
+
+    /* Liberta dvk (n linhas), inter_edges (C×C alocada por linha) e vetores. */
 
     for (int i = 0; i < s->n; i++)
         free(s->dvk[i]);
