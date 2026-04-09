@@ -328,42 +328,9 @@ static double eval_twins(const char *edges_file, Partition *p) {
     return val;
 }
 
-/* avalia triplete */
-
-static double eval_triplete(const char *edges_file, Partition *p) {
-    GraphStats s = compute_graph_stats(edges_file, p);
-    double val = triplete(&s, p);
-    free_graph_stats(&s);
-    return val;
-}
-
-static double psi_pair_ordered(const GraphStats *s, int k, int j) {
-
-    int nk = s->community_size[k];
-    int nj = s->community_size[j];
-    long mk = s->internal_edges[k];
-    long mkj = s->inter_edges[k][j];
-
-    double psi;
-
-    if (nk > nj || mkj == 0)
-        psi = 1.0;
-    else {
-        psi = (double)mk / mkj - 1.0;
-        if (psi < 0) psi = 0;
-        if (psi > 1) psi = 1;
-    }
-
-    return psi;
-}
-
 static void fase4_debug_emit(FILE *dbg, const char *fmt, ...) {
 
     va_list ap;
-
-    va_start(ap, fmt);
-    vprintf(fmt, ap);
-    va_end(ap);
     if (dbg) {
         va_start(ap, fmt);
         vfprintf(dbg, fmt, ap);
@@ -416,35 +383,11 @@ static void merge_community_into(Partition *p, int from, int into) {
     }
 }
 
-static Partition clone_partition(const Partition *src) {
-
-    Partition q;
-
-    q.n = src->n;
-    q.num_communities = src->num_communities;
-    q.community = malloc((size_t)src->n * sizeof(int));
-
-    if (!q.community) {
-        fprintf(stderr, "clone_partition: malloc\n");
-        exit(1);
-    }
-
-    memcpy(q.community, src->community, (size_t)src->n * sizeof(int));
-
-    return q;
-}
-
-static void free_clone_partition(Partition *q) {
-    free(q->community);
-    q->community = NULL;
-}
-
 /*
- * Insularidade ao nível de comunidade: para cada par (k,j), funde a menor na maior
- * (por |V|); escolhe a fusão que mais aumenta triplete e repete enquanto melhorar.
- * Debug em stdout e, se output_dir != NULL, em Fase4_debug.txt.
- */
-
+    Fase 4 — insularidade:
+    Para cada par de comunidades com aresta entre si, compara-se T_in(from) e T_cross(from,into) 
+    Se T_in(from) < T_cross(from,into), a menor não é “insular” face ao vizinho: funde-se from em into. 
+*/
 static void refine_insularity_community_merges(Partition *p, const char *edges_file, const char *output_dir) {
 
     FILE *dbg = NULL;
@@ -478,14 +421,13 @@ static void refine_insularity_community_merges(Partition *p, const char *edges_f
         double sigma0, tau0, ins0;
         objective_metrics(&s, p, &sigma0, &tau0, &ins0);
 
-        fase4_debug_emit(dbg, "\n========== Fase 4 — debug fusões (passo %d) ==========\n", guard);
+        fase4_debug_emit(dbg, "\n========== Fase 4 — insularidade / fusões (passo %d) ==========\n", guard);
         fase4_debug_emit(dbg, "  comunidades K = %d | triplete atual = %.8f (σ=%.6f τ=%.6f ι=%.6f)\n", C,
                          base_cur, sigma0, tau0, ins0);
         fase4_debug_emit(dbg,
-                         "  Candidatos: par (id_k,id_j) | nk nj | m_k m_j | arestas k–j | ψ(from→into) | "
-                         "triplete após fundir menor→maior | Δ vs atual\n");
+                         "  Par (k,j): nk nj | arestas k–j | T_in(from) | T_cross(from,into) | fundir se T_in < T_cross\n");
 
-        double best_val = base_cur;
+        long best_margin = -1;
         int best_from = -1;
         int best_into = -1;
 
@@ -494,8 +436,6 @@ static void refine_insularity_community_merges(Partition *p, const char *edges_f
 
                 int nk = s.community_size[k];
                 int nj = s.community_size[j];
-                long mk = s.internal_edges[k];
-                long mj = s.internal_edges[j];
                 long e_kj = s.inter_edges[k][j];
                 int from;
                 int into;
@@ -511,20 +451,17 @@ static void refine_insularity_community_merges(Partition *p, const char *edges_f
                     into = j;
                 }
 
-                double psi_fi = psi_pair_ordered(&s, from, into);
-
-                Partition t = clone_partition(p);
-                merge_community_into(&t, from, into);
-                relabel_compact(&t);
-                double o = eval_triplete(edges_file, &t);
-                free_clone_partition(&t);
+                long tin = s.internal_triangles[from];
+                long tcross = s.cross_triangles[from][into];
+                int merge_ok = (e_kj > 0 && tin < tcross);
+                long margin = tcross - tin;
 
                 fase4_debug_emit(dbg,
-                                 "    (%2d,%2d) | %3d %3d | %4ld %4ld | %4ld | ψ=%.4f | triplete=%.8f | Δ=%+.8f\n",
-                                 k, j, nk, nj, mk, mj, e_kj, psi_fi, o, o - base_cur);
+                                 "    (%2d,%2d) | %3d %3d | %4ld | %4ld | %4ld | %s\n",
+                                 k, j, nk, nj, e_kj, tin, tcross, merge_ok ? "SIM" : "não");
 
-                if (o > best_val) {
-                    best_val = o;
+                if (merge_ok && margin > best_margin) {
+                    best_margin = margin;
                     best_from = from;
                     best_into = into;
                 }
@@ -533,17 +470,16 @@ static void refine_insularity_community_merges(Partition *p, const char *edges_f
 
         free_graph_stats(&s);
 
-        if (best_from >= 0 && best_val > base_cur) {
+        if (best_from >= 0) {
             fase4_debug_emit(dbg,
-                             "  >>> Escolha: fundir comunidade %d na %d | triplete %.8f → %.8f (ganho %+.8f)\n",
-                             best_from, best_into, base_cur, best_val, best_val - base_cur);
+                             "  >>> Fundir comunidade %d na %d (T_cross - T_in = %ld)\n",
+                             best_from, best_into, best_margin);
             merge_community_into(p, best_from, best_into);
             relabel_compact(p);
             changed = 1;
         } else {
             fase4_debug_emit(dbg,
-                             "  >>> Paragem: nenhuma fusão aumenta triplete (melhor triplete=%.8f vs atual=%.8f).\n",
-                             best_val, base_cur);
+                             "  >>> Paragem: nenhum par com aresta e T_in(from) < T_cross(from,into).\n");
         }
     }
 
@@ -826,7 +762,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
     }
 
     print_partitioner_stage(
-        "Etapa 3 — Após refinamento das bordas (objetivo twins, σ·τ)",
+        "Etapa 3 — Após refinamento das bordas",
         edges_file, &p);
 
     if (output_dir)
@@ -841,7 +777,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
     refine_insularity_community_merges(&p, edges_file, output_dir);
 
     print_partitioner_stage(
-        "Etapa 4 — Após insularidade (fusões comunidade menor → maior, triplete)",
+        "Etapa 4 — Após insularidade",
         edges_file, &p);
 
     if (output_dir) {

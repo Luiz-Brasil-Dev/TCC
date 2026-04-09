@@ -21,6 +21,9 @@ typedef struct {
 
     long **inter_edges;
 
+    long *internal_triangles;
+    long **cross_triangles;
+
 } GraphStats;
 
 GraphStats compute_graph_stats(const char *edges_file, Partition *p);

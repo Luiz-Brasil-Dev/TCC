@@ -14,6 +14,9 @@
 # Pasta de testes local
 /Tests/
 
+# Python (visualização do grafo)
+.venv/
+
 # Editores / OS
 .DS_Store
 *.swp

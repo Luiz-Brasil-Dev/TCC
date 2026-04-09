@@ -3,13 +3,16 @@ CFLAGS = -O2 -std=c11 -Wall -Wextra
 
 OBJS_COMMON = reader.o graph_stats.o objective.o
 
-all: sim optim
+all: sim optim eval_nmi
 
 sim: sim.c $(OBJS_COMMON)
 	$(CC) $(CFLAGS) -o sim sim.c $(OBJS_COMMON)
 
 optim: optim.c partitioner.o $(OBJS_COMMON)
 	$(CC) $(CFLAGS) -o optim optim.c partitioner.o $(OBJS_COMMON)
+
+eval_nmi: eval_nmi.c
+	$(CC) $(CFLAGS) -o eval_nmi eval_nmi.c -lm
 
 reader.o: reader.c reader.h
 	$(CC) $(CFLAGS) -c reader.c
@@ -24,6 +27,6 @@ partitioner.o: partitioner.c partitioner.h graph_stats.h objective.h reader.h
 	$(CC) $(CFLAGS) -c partitioner.c
 
 clean:
-	rm -f sim optim *.o
+	rm -f sim optim eval_nmi *.o
 
 .PHONY: all clean
