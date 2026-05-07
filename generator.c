@@ -4,7 +4,7 @@
 #define NUM_CLIQUES 24
 #define SMALL_SIZE 5
 #define BIG_CLIQUE_IDX 2
-#define BIG_SIZE 2000
+#define BIG_SIZE 100
 
 int main(int argc, char *argv[]) {
 

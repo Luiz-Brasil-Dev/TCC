@@ -17,7 +17,7 @@ PYTHON="${PYTHON:-python3}"
 
 usage() {
     echo "Uso: $0 edges.txt diretorio_saida/ [ground_truth.txt]" >&2
-    echo "  1) optim  2) eval_nmi ground_truth vs partitions.txt (se possível)  3) figuras Fase1–4 e partitions." >&2
+    echo "  1) optim  2) eval_nmi ground_truth vs partitions.txt (se possível)  3) figuras Fase1, Fase2 e partitions.png (sem Fase3–5.png redundantes)." >&2
     echo "  Ground truth: 3º argumento ou, se omitido, <pasta_de_edges>/communities.txt se existir." >&2
 }
 
@@ -78,8 +78,8 @@ elif [[ -z "$GT" ]]; then
     echo "Aviso: sem ground truth — NMI não calculado (3º arg ou communities.txt junto de edges)." >&2
 fi
 
-# Só Fase1…Fase4 (evita Fase4_debug.txt e outros Fase*.txt acidentais).
-for i in 1 2 3 4; do
+# Fase1, Fase2 — não gerar Fase3/Fase4.png (ciclo: fase3_loop*/fase4_loop*; final: partitions.png).
+for i in 1 2; do
     part="${OUT_DIR}/Fase${i}.txt"
     if [[ ! -f "$part" ]]; then
         continue

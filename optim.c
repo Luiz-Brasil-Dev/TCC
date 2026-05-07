@@ -8,7 +8,7 @@ int main(int argc, char *argv[]) {
 
     if (argc != 3) {
         fprintf(stderr, "Uso: %s edges.txt diretorio_saida/\n", argv[0]);
-        fprintf(stderr, "  Escreve Fase1.txt … Fase4.txt e partitions.txt no diretório.\n");
+        fprintf(stderr, "  Escreve Fase1/2, fase3_loop*/fase4_loop* e partitions.txt no diretório.\n");
         return 1;
     }
 

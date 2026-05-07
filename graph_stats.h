@@ -1,10 +1,12 @@
 #ifndef GRAPH_STATS_H
 #define GRAPH_STATS_H
 
+#include <stddef.h>
 #include "reader.h"
 
 typedef struct {
-    int n;
+    int n;             /* |V| no ficheiro de arestas (0…n-1) */
+    int n_labeled;     /* vértices com p->community[i] >= 0 (exclui -1) */
     int num_communities;
     long m;
 
@@ -19,6 +21,9 @@ typedef struct {
     /* dvk[v][k] = número de vizinhos do nó v na comunidade k */
     int **dvk;
 
+    /* tvk[v][k] = t_{v,k}: soma sobre triângulos internos T de C_k de |T ∩ N(v)| / 3 */
+    double **tvk;
+
     long **inter_edges;
 
     long *internal_triangles;
@@ -27,6 +32,11 @@ typedef struct {
 } GraphStats;
 
 GraphStats compute_graph_stats(const char *edges_file, Partition *p);
+
+/* Mesmas estatísticas sem reler o ficheiro: grafo já materializado (pairs únicos, adj ordenado, deg). */
+GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, int **adj, const int *deg,
+                                          Partition *p);
+
 void free_graph_stats(GraphStats *s);
 
 #endif

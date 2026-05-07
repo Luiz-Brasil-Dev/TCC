@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "reader.h"
 
 static int cmp_int(const void *a, const void *b) {
     int x = *(const int *)a;
@@ -11,39 +12,6 @@ static int cmp_int(const void *a, const void *b) {
     if (x > y)
         return 1;
     return 0;
-}
-
-static int *load_labels(const char *path, int *out_n) {
-
-    FILE *f = fopen(path, "r");
-    if (!f) {
-        fprintf(stderr, "Erro: não foi possível abrir \"%s\"\n", path);
-        exit(1);
-    }
-
-    int cap = 1024;
-    int *buf = malloc((size_t)cap * sizeof(int));
-    int n = 0;
-    int c;
-
-    while (fscanf(f, "%d", &c) == 1) {
-        if (n >= cap) {
-            cap *= 2;
-            buf = realloc(buf, (size_t)cap * sizeof(int));
-        }
-        buf[n++] = c;
-    }
-
-    fclose(f);
-
-    if (n == 0) {
-        fprintf(stderr, "Erro: ficheiro vazio ou sem inteiros: \"%s\"\n", path);
-        free(buf);
-        exit(1);
-    }
-
-    *out_n = n;
-    return buf;
 }
 
 /* Reetiqueta 0 .. K-1 preservando a partição. */
@@ -98,41 +66,41 @@ int main(int argc, char *argv[]) {
     if (argc != 3) {
         fprintf(stderr,
                 "Uso: %s <ground_truth.txt> <particao.txt>\n"
-                "  Cada ficheiro: uma linha por vértice i com o inteiro da comunidade.\n"
+                "  Cada ficheiro: uma linha por vértice no formato \"índice_denso comunidade\" "
+                "(vértices 0..n-1, cada um uma vez).\n"
                 "  NMI = 2 * I(X;Y) / (H(X) + H(Y))  (normalização pela média das entropias).\n",
                 argv[0]);
         return 1;
     }
 
-    int n_gt, n_pr;
-    int *gt_raw = load_labels(argv[1], &n_gt);
-    int *pr_raw = load_labels(argv[2], &n_pr);
+    Partition gt_p = load_partition(argv[1]);
+    Partition pr_p = load_partition(argv[2]);
 
-    if (n_gt != n_pr) {
+    if (gt_p.n != pr_p.n) {
         fprintf(stderr,
                 "Erro: número de vértices difere (ground truth: %d, partição: %d).\n",
-                n_gt, n_pr);
-        free(gt_raw);
-        free(pr_raw);
+                gt_p.n, pr_p.n);
+        free_partition(&gt_p);
+        free_partition(&pr_p);
         return 1;
     }
 
-    int n = n_gt;
+    int n = gt_p.n;
 
     int *gt = NULL;
     int *pr = NULL;
-    int K = relabel_compact(gt_raw, n, &gt);
-    int L = relabel_compact(pr_raw, n, &pr);
-    free(gt_raw);
-    free(pr_raw);
+    int K = relabel_compact(gt_p.community, n, &gt);
+    int L = relabel_compact(pr_p.community, n, &pr);
+    free_partition(&gt_p);
+    free_partition(&pr_p);
 
     long **C = malloc((size_t)K * sizeof(long *));
     for (int k = 0; k < K; k++) {
         C[k] = calloc((size_t)L, sizeof(long));
     }
 
-    for (int i = 0; i < n; i++)
-        C[gt[i]][pr[i]]++;
+    for (int v = 0; v < n; v++)
+        C[gt[v]][pr[v]]++;
 
     free(gt);
     free(pr);
@@ -195,6 +163,6 @@ int main(int argc, char *argv[]) {
     }
 
     printf("NMI: %.8f\n", nmi);
-   
+
     return 0;
 }

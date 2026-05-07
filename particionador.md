@@ -1,6 +1,10 @@
 # Particionador por triângulos
 
-Resumo do pipeline implementado em `partitioner.c`, exposto por `partition_by_triangles()` em `partitioner.h`. O executável de referência é o `optim` (`optim.c`).
+Resumo do pipeline em `partitioner.c`, exposto por `partition_by_triangles()` em `partitioner.h`. O executável de referência é o **`optim`** (`optim.c`).
+
+## Grafo denso na entrada (`graph_load`)
+
+Os IDs nos ficheiros de arestas podem ser **quaisquer inteiros não negativos** (não precisam de ser `0 … n−1` contíguos). O módulo `graph_load` recolhe os vértices distintos, ordena-os e renumera internamente para `0 … V−1`. O ficheiro **`vertex_ids.txt`** no diretório de saída (quando o `optim` grava ficheiros) lista, na linha `i`, o **ID original** do vértice de índice denso `i`. Detalhes e histórico: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Entrada e execução
 
@@ -8,75 +12,107 @@ Resumo do pipeline implementado em `partitioner.c`, exposto por `partition_by_tr
 ./optim edges.txt diretorio_saida/
 ```
 
-- **Primeiro argumento:** ficheiro de arestas (texto: um par `u v` por linha; ou `.bin` no formato usado por `graph_stats.c`).
-- **Segundo argumento:** diretório onde gravar as partições por fase (criado se não existir). Pode ser `NULL` em chamadas programáticas para não escrever ficheiros.
+- **Primeiro argumento:** ficheiro de arestas (texto: um par `u v` por linha; ou `.bin` com pares `int32_t`, como em `graph_stats.c`). Os valores são IDs do dataset; o remapeamento denso é interno.
+- **Segundo argumento:** diretório de saída (criado se não existir). Pode ser `NULL` em chamadas programáticas para não escrever ficheiros.
 
-O programa imprime no fim **modularidade Q**, **twins** e **triplete** sobre a partição final (`objective.c`).
+No fim, o programa imprime **modularidade Q**, **twins (σ·τ)** e **triplete (σ·τ·ι)** sobre a partição **final** (incluindo vértices antes fora do 2-core), via `objective.c`.
 
 ## Formato da partição
 
-- Índice do vértice: `0 … n−1` (alinhado com o maior ID em `edges.txt`).
-- Ficheiro de comunidades: **uma linha por vértice**, linha `i` = comunidade do vértice `i` (rótulos inteiros ≥ 0 após todas as etapas, exceto a exceção da **Fase1.txt** abaixo).
+- **Gravação pelo `optim`:** cada linha **`índice_denso comunidade`** (índice interno `0 … V−1`, cada índice uma vez na saída). Ver **`vertex_ids.txt`** para mapear índice → ID original nas arestas.
+- **Leitura** (`load_partition` em `reader.c`, `sim`, `eval_nmi`): o mesmo formato **ou** o formato **legado** (uma comunidade por linha, ordem = vértice `0, 1, …`). Ver [`CHANGELOG.md`](CHANGELOG.md).
+- Na partição final, comunidades são inteiro ≥ 0 (exceto `-1` nas fases intermédias onde aplicável).
+- **`Fase1.txt`:** pode conter **`-1`** onde ainda não há comunidade (órfãos da gulosa e **fora do 2-core**).
 
 ## Funções objetivo (`objective.c`)
 
-| Nome        | Fórmula (conceito) | Uso no particionador      |
-|------------|---------------------|---------------------------|
-| **twins**  | σ · τ (integridade × atratividade) | Etapas 2 e 3 |
-| **triplete** | σ · τ · ι (com insularidade) | Etapa 4     |
+| Nome | Fórmula (conceito) | Uso no particionador |
+|------|---------------------|----------------------|
+| **twins** | σ · τ | Etapa 2 (órfãos triângulo), Etapa 3 (bordas), etapa final (fora do 2-core) |
+| **triplete** | σ · τ · ι | Diagnóstico; Etapa 4 usa critério em triângulos (ver abaixo), não maximiza triplete diretamente |
 
-- **σ (integridade)** e **τ (atratividade):** definidos como no código; dependem de `GraphStats` (graus, arestas internas, matriz `dvk`, etc.).
-- **ι (insularidade):** média dos termos ψ por par ordenado de comunidades `(k,j)`, como em `insularity()` — compara tamanhos e arestas entre pares.
+- **σ (integridade)** e **τ (atratividade):** a partir de `GraphStats` (arestas internas, tamanhos, **`dvk`** [vizinhos por comunidade] para τ, etc.).
+- **ι (insularidade):** `insularity()` — média de termos ψ por par de comunidades.
 
 ## Etapas do algoritmo
 
 ### 1. Grafo e triângulos
 
-- Lê arestas, remove laços e duplicatas, constrói listas de adjacência ordenadas.
-- Conta em quantos triângulos cada vértice participa e ordena vértices por essa contagem (maior primeiro).
+- Lê arestas, remove laços e duplicatas, constrói adjacências ordenadas.
+- Conta em quantos triângulos cada vértice participa e ordena por essa contagem (maior primeiro).
 
 ### 2. Fase gulosa (sementes por triângulos)
 
 - Percorre a ordem; cada vértice ainda **sem comunidade** e com **pelo menos um triângulo** abre uma nova comunidade.
-- Marca o **fecho triangular** da semente: a semente e todos os vértices que com ela formam triângulos (pares de vizinhos com aresta entre si).
-- Vértices **sem triângulos** (`tri_count == 0`) não recebem comunidade nesta fase (**órfãos**).
+- Marca o **fecho triangular** da semente (vértices que com ela formam triângulos).
+- Vértices **sem triângulos** são **órfãos de triângulo** (ficam sem rótulo até `Fase1.txt`).
 
-### 3. Etapa 1 — métricas e ficheiro `Fase1.txt`
+### 3. 2-core
 
-- **Antes** de atribuir rótulo provisório aos órfãos, se existir `output_dir`, grava-se **`Fase1.txt`**: nas linhas dos órfãos usa-se **`-1`** (ainda sem comunidade). Isto é só para leitura humana; o resto do pipeline usa inteiros ≥ 0.
-- Em seguida, órfãos recebem **0 provisório** para poder calcular `GraphStats` e imprimir métricas (σ, τ, ι, twins, triplete, Q) e o vetor de comunidades no terminal.
+- Calcula o **2-núcleo**: remove-se iterativamente vértices com grau &lt; 2 no subgrafo restante.
+- **Fora do 2-core:** `community = -1`; **não** entram na Etapa 2, 3 nem 4 (nem no refino de bordas). Permanecem `-1` até à **etapa final**.
 
-### 4. Etapa 2 — órfãos
+### 4. Etapa 1 — métricas e `Fase1.txt`
 
-- Para cada vértice que era órfão, testa-se todas as comunidades existentes e escolhe-se a que **maximiza twins**.
+- Se houver `output_dir`, grava-se **`Fase1.txt`** (gulosa + 2-core; `-1` onde aplicável).
+- Atribui-se **0 provisório** só aos **órfãos de triângulo** (não aos fora do 2-core), para poder calcular `GraphStats` e imprimir métricas (σ, τ, ι, twins, triplete, Q).
 
-### 5. Etapa 3 — bordas (twins)
+### 5. Etapa 2 — órfãos de triângulo
 
-- Só **vértices de fronteira** (com pelo menos um vizinho noutra comunidade).
-- Tentam-se mudanças de comunidade que **aumentem twins**; repetem-se passadas até estabilizar (limite de iterações).
+- Para cada órfão de triângulo, testam-se todas as comunidades e escolhe-se a que **maximiza twins**.
 
-### 6. Etapa 4 — insularidade (triplete, nível de comunidade)
+### 6. Ciclo Etapa 3 ↔ Etapa 4 (até convergência)
 
-- Não se move vértice a vértice: consideram-se **pares de comunidades** `(k,j)`.
-- Para cada par, funde-se a **menor comunidade (por número de vértices)** na **maior**; em empate de tamanho, funde-se o menor **ID** no maior.
-- Simula-se a fusão (cópia da partição, fusão, renumerar IDs contíguos `0…K−1`), avalia-se **triplete**; escolhe-se a fusão que **mais aumenta** triplete e repete-se enquanto houver melhoria.
-- **Debug:** em cada passada imprime-se no terminal (e, se houver `output_dir`, em **`Fase4_debug.txt`**) o triplete atual, σ/τ/ι, e para cada par candidato: tamanhos, arestas internas, arestas entre comunidades, ψ do par **(menor→maior)**, triplete após a fusão e Δ.
+Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** na Etapa 4 (limite externo: 512 voltas):
+
+#### Etapa 3 — refino de bordas (twins)
+
+- Só **vértices de fronteira** (vizinho noutra comunidade); excluídos 2-core não participam.
+- Para cada um, testa-se mudar a comunidade se **twins** global aumenta; várias **varreduras** até estabilizar (limite `4n` varreduras por chamada à Etapa 3).
+
+#### Etapa 4 — fusões por insularidade (nível de comunidade)
+
+- `refine_insularity_community_merges`: para cada par `(k,j)` **com aresta** entre comunidades, define-se `from` / `into` pela **menor cardinalidade** (empate: menor índice de comunidade).
+- Compara-se **T_in(from)** (triângulos só dentro de `from`) com **T_cross(from, into)** (triângulos só com vértices em `from ∪ into` e que ligam as duas partes).
+- Se **T_in &lt; T_cross** e há aresta, o par é **candidato**; escolhe-se o candidato com maior **T_cross − T_in** e funde-se `from` em `into`, depois **`relabel_compact`**.
+- **Várias fusões** seguidas numa mesma chamada à Etapa 4, até não haver candidato (limite interno 64 passos).
+- Cada decisão usa `compute_graph_stats` sobre a partição atual.
+
+### 7. Checkpoints `fase3_loopNN` / `fase4_loopNN`
+
+- Passagem inicial: `fase3_loop01` → `fase4_loop01`. Rondas extra só se a Etapa 4 anterior fundiu algo; então `fase3_loopNN` e, se houve migração em bordas, `fase4_loopNN` na mesma ronda. O último estado antes da etapa final está no último checkpoint gravado (tipicamente o último `fase4_*` ou `fase3_*` se a cadeia parou sem segunda Etapa 4).
+
+### 8. Etapa final — fora do 2-core
+
+- Cada vértice com `community < 0` recebe a comunidade que **maximiza twins** (mesma ideia que a Etapa 2).
+
+### 9. Ficheiros finais
+
+- **`partitions.txt`**: partição **completa** após o passo 8.
 
 ## Ficheiros de saída (`output_dir`)
 
 | Ficheiro | Conteúdo |
-|----------|----------|
-| `Fase1.txt` | Partição após a gulosa; órfãos como **`-1`** |
-| `Fase2.txt` | Após órfãos (twins) |
-| `Fase3.txt` | Após refinamento de bordas (twins) |
-| `Fase4.txt` | Após fusões por insularidade (triplete) |
-| `partitions.txt` | Igual à partição final (mesmo que `Fase4.txt` em condições normais) |
-| `Fase4_debug.txt` | Traço detalhado das decisões da etapa 4 |
+|----------|------------|
+| `vertex_ids.txt` | Linha `i` = ID original do vértice denso `i` (uma vez por execução com saída; sobrescrito em cada checkpoint que grava partição). |
+| `Fase1.txt` | Gulosa + 2-core (`-1` onde aplicável); formato `índice_denso comunidade`. |
+| `Fase2.txt` | Após órfãos de triângulo (twins) |
+| `fase3_loopNN.txt` / `.png` | Após refino de bordas na volta `NN` |
+| `fase4_loopNN.txt` / `.png` | Após fusões por insularidade na volta `NN` |
+| `partitions.txt` | Partição completa (inclui antigos `-1` do 2-core até à atribuição final); formato `índice_denso comunidade`. |
+| `Fase3_debug.txt` | Refino de bordas: nós **1…n**, σ, τ e twins por candidatura; `[MIGRAÇÃO]` só se migrou |
+| `Fase4_debug.txt` | Traço das fusões (pares, T_in, T_cross, decisão) |
 
 ## Avaliação externa
 
-O programa `sim` lê uma partição já gravada e imprime métricas de modularidade, twins e triplete, sem rerodar o particionador.
+O programa **`sim`** lê uma partição gravada e imprime Q, twins e triplete, sem rerodar o particionador.
 
 ---
 
-*Documento alinhado ao código em `partitioner.c`, `objective.c` e `graph_stats.c`.*
+## Alterações ao pipeline
+
+Registo detalhado (formatos, densificação, compatibilidade): [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+*Documento alinhado ao código em `partitioner.c`, `objective.c`, `graph_stats.c` e `graph_load.c`.*

@@ -5,6 +5,9 @@ double modularity(GraphStats *s, Partition *p) {
     int num_communities = p->num_communities;
     long m = s->m; // arestas do grafo
 
+    if (m <= 0)
+        return 0.0;
+
     double Q = 0.0;
 
     for (int c = 0; c < num_communities; c++) {
@@ -40,13 +43,20 @@ static double integrity(GraphStats *s, Partition *p) {
         sigma += (double)Dk / (nk - 1);
     }
 
-    sigma /= n;
+    {
+        int denom = s->n_labeled > 0 ? s->n_labeled : n;
+        if (denom > 0)
+            sigma /= denom;
+        else
+            return 0.0;
+    }
 
     return sigma;
 }
 
 static double attractivity(GraphStats *s, Partition *p) {
 
+    const double eps = 1e-12;
     int num_communities = p->num_communities;
     int n = s->n;
 
@@ -55,37 +65,53 @@ static double attractivity(GraphStats *s, Partition *p) {
     for (int k = 0; k < num_communities; k++) {
 
         int nk = s->community_size[k];
-        long Dk = 2 * s->internal_edges[k];
+        double Tk = 0.0;
 
-        if (Dk == 0)
+        for (int v = 0; v < n; v++) {
+            if (p->community[v] < 0)
+                continue;
+            if (p->community[v] != k)
+                continue;
+            Tk += s->tvk[v][k];
+        }
+
+        if (Tk <= 1e-15)
             continue;
 
         double sum = 0.0;
 
         for (int v = 0; v < n; v++) {
 
+            if (p->community[v] < 0)
+                continue;
             if (p->community[v] != k)
                 continue;
 
-            int dvk = s->dvk[v][k];
+            double tvk_val = s->tvk[v][k];
 
             int Hvk = 0;
 
             for (int i = 0; i < num_communities; i++) {
-                if (s->dvk[v][i] >= dvk)
+                if (s->tvk[v][i] >= tvk_val - eps)
                     Hvk++;
             }
 
             if (Hvk > 0)
-                sum += (double)dvk / Hvk;
+                sum += tvk_val / Hvk;
         }
 
-        double tau_k = sum / Dk;
+        double tau_k = sum / Tk;
 
         tau += nk * tau_k;
     }
 
-    tau /= n;
+    {
+        int denom = n;
+        if (denom > 0)
+            tau /= denom;
+        else
+            return 0.0;
+    }
 
     return tau;
 }

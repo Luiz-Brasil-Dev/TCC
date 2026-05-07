@@ -4,12 +4,25 @@ from __future__ import annotations
 import argparse
 import colorsys
 import sys
+from collections import Counter
 from pathlib import Path
 
 import matplotlib.patheffects as patheffects
 import matplotlib.pyplot as plt
 import networkx as nx
 import numpy as np
+
+LIMIT = 500
+
+plt.rcParams.update({
+    "figure.dpi": 150,
+    "font.family": "serif",
+    "axes.titlesize": 12,
+    "axes.edgecolor": "#333333",
+    "grid.alpha": 0.3,
+    "savefig.bbox": "tight",
+    "savefig.format": "pdf"
+})
 
 
 def read_edges(path: Path) -> set[tuple[int, int]]:
@@ -37,7 +50,76 @@ def read_edges(path: Path) -> set[tuple[int, int]]:
 
 
 def read_partition(path: Path) -> list[int]:
-    """Uma linha por vértice: linha 1 = vértice 0 interno; comunidade inteira (-1 = sem comunidade)."""
+    """Duas colunas `índice comunidade` (denso) ou formato antigo: uma comunidade por linha (índice implícito)."""
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    legacy_vals: list[int] = []
+    pairs: list[tuple[int, int]] = []
+    mode: str | None = None
+
+    for line_no, raw in enumerate(lines, start=1):
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        parts = s.split()
+        if mode is None:
+            if len(parts) == 1:
+                mode = "legacy"
+            elif len(parts) == 2:
+                mode = "pair"
+            else:
+                raise ValueError(
+                    f"Linha {line_no} em {path}: esperadas 1 ou 2 colunas; obtido {len(parts)} ({raw!r})."
+                )
+        try:
+            if mode == "legacy":
+                if len(parts) != 1:
+                    raise ValueError(
+                        f"Linha {line_no}: formato antigo (uma coluna) — obtido {len(parts)} valores ({raw!r})."
+                    )
+                legacy_vals.append(int(parts[0]))
+            else:
+                if len(parts) != 2:
+                    raise ValueError(
+                        f"Linha {line_no}: formato índice comunidade — obtido {len(parts)} valores ({raw!r})."
+                    )
+                pairs.append((int(parts[0]), int(parts[1])))
+        except ValueError as e:
+            if str(e).startswith("Linha"):
+                raise
+            raise ValueError(f"Linha {line_no} em {path}: inteiros inválidos: {raw!r}") from e
+
+    if mode is None:
+        raise ValueError(f"Ficheiro de partição vazio ou só comentários: {path}")
+
+    if mode == "legacy":
+        return legacy_vals
+
+    max_v = max(v for v, _ in pairs)
+    n = max_v + 1
+    if len(pairs) != n:
+        raise ValueError(
+            f"{path}: esperados {n} pares (vértices 0..{max_v}), lidos {len(pairs)}."
+        )
+
+    out = [0] * n
+    seen = [False] * n
+    for v, c in pairs:
+        if v < 0 or v >= n:
+            raise ValueError(f"{path}: índice de vértice {v} fora de [0, {n - 1}].")
+        if seen[v]:
+            raise ValueError(f"{path}: índice de vértice {v} repetido.")
+        seen[v] = True
+        out[v] = c
+
+    for i in range(n):
+        if not seen[i]:
+            raise ValueError(f"{path}: falta o vértice {i}.")
+
+    return out
+
+
+def read_vertex_ids(path: Path) -> list[int]:
+    """Linha i = ID original do vértice de índice denso i (output do particionador)."""
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     out: list[int] = []
     for line_no, raw in enumerate(lines, start=1):
@@ -84,9 +166,71 @@ def build_graph(n: int, edge_set: set[tuple[int, int]]) -> nx.Graph:
     return G
 
 
+def build_graph_with_vertex_ids(vertex_ids: list[int], edge_set: set[tuple[int, int]]) -> nx.Graph:
+    """Nós = IDs originais do dataset; arestas só entre nós presentes em vertex_ids."""
+    G = nx.Graph()
+    node_set = set(vertex_ids)
+    if len(node_set) != len(vertex_ids):
+        print(
+            "Aviso: vertex_ids.txt contém IDs repetidos — o grafo pode ficar inconsistente.",
+            file=sys.stderr,
+        )
+    G.add_nodes_from(vertex_ids)
+    for u, v in edge_set:
+        if u in node_set and v in node_set:
+            G.add_edge(u, v)
+        else:
+            print(
+                f"Aviso: aresta ({u}, {v}) com vértice ausente do mapeamento — ignorada.",
+                file=sys.stderr,
+            )
+    return G
+
+
+def node_colors_ordered(G: nx.Graph, communities: list[int], vertex_ids: list[int] | None) -> list[tuple[float, float, float]]:
+    """Ordena cores pela sequência de list(G.nodes()), como esperado pelo nx.draw_networkx_nodes."""
+    _, id_to_rgb = community_color_map(communities)
+    if vertex_ids is None:
+        return [id_to_rgb[c] for c in communities]
+    if len(vertex_ids) != len(communities):
+        raise ValueError("vertex_ids e comunidades devem ter o mesmo comprimento.")
+    comm_by_node = {vertex_ids[i]: communities[i] for i in range(len(communities))}
+    return [id_to_rgb[comm_by_node[node]] for node in G.nodes()]
+
+
 def _label_font_size(n_nodes: int) -> float:
     """Tamanho de letra pequeno quando há muitos vértices (reduz sobreposição)."""
     return max(3.2, min(7.5, 8.8 - n_nodes / 55.0))
+
+
+def plot_community_histogram(
+    communities: list[int],
+    *,
+    output: Path | None,
+    title: str | None,
+) -> None:
+    """Histograma do tamanho por comunidade (rótulos >= 0); para grafos grandes sem layout spring."""
+    valid = [c for c in communities if c >= 0]
+    cnt = Counter(valid)
+    ids = sorted(cnt.keys())
+    sizes = [cnt[i] for i in ids]
+    fig, ax = plt.subplots(figsize=(9, 5))
+    ax.bar(range(len(ids)), sizes, color="steelblue", edgecolor="black", linewidth=0.6)
+    ax.set_xticks(range(len(ids)))
+    ax.set_xticklabels([str(i) for i in ids], rotation=45, ha="right", fontsize=8)
+    ax.set_ylabel("vértices")
+    ax.set_xlabel("ID da comunidade")
+    if title:
+        ax.set_title(title)
+    else:
+        ax.set_title(f"Distribuição por comunidade | {len(ids)} comunidades | n={len(communities)}")
+    plt.tight_layout()
+    plt.rcParams["savefig.format"] = "png"
+    if output:
+        fig.savefig(output, dpi=150, bbox_inches="tight")
+    else:
+        plt.show()
+    plt.close(fig)
 
 
 def plot_partition(
@@ -99,24 +243,19 @@ def plot_partition(
     title: str | None,
     max_legend_items: int,
     show_labels: bool = True,
+    use_original_vertex_labels: bool = False,
 ) -> None:
-    pos = nx.spring_layout(G, seed=seed, weight=None)
+    pos = nx.spring_layout(G, k=0.3, iterations=100, seed=seed)
     fig, ax = plt.subplots(figsize=(10, 8))
-    nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, width=0.8)
-    nx.draw_networkx_nodes(
-        G,
-        pos,
-        ax=ax,
-        nodelist=list(G.nodes()),
-        node_color=node_colors,
-        node_size=80,
-        linewidths=0.2,
-        edgecolors="black",
-    )
+    nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color="black",  width=1)
+    nx.draw_networkx_nodes(G, pos, ax=ax, node_size=120, node_color=node_colors, edgecolors="black", linewidths=0.8)
     if show_labels:
         n = G.number_of_nodes()
         fs = _label_font_size(n)
-        labels = {i: str(i + 1) for i in G.nodes()}
+        if use_original_vertex_labels:
+            labels = {node: str(node) for node in G.nodes()}
+        else:
+            labels = {i: str(i + 1) for i in G.nodes()}
         text_items = nx.draw_networkx_labels(
             G,
             pos,
@@ -174,8 +313,8 @@ def main() -> int:
     p = argparse.ArgumentParser(
         description=(
             "Desenha o grafo com vértices coloridos por comunidade. "
-            "Partição: linha k (1-based) = comunidade do vértice de índice k−1 no ficheiro (0-based, alinhado ao C). "
-            "Na figura, cada nó mostra o número do vértice 1…n."
+            "Partição: por linha \"índice_denso comunidade\". "
+            "Se existir vertex_ids.txt junto da partição (mesmo diretório), os nós usam os IDs originais do dataset."
         )
     )
     p.add_argument(
@@ -190,7 +329,7 @@ def main() -> int:
         nargs="?",
         default="partitions.txt",
         type=Path,
-        help="Partição: uma comunidade por linha (linha 1 ↔ vértice 0 no grafo C). Por defeito: partitions.txt",
+        help='Partição: por linha "índice_denso comunidade" (cada índice 0..n-1 uma vez). Por defeito: partitions.txt',
     )
     p.add_argument("-o", "--output", type=Path, default=None, help="Guardar figura (ex.: fig.png). Se omitido, abre janela interativa.")
     p.add_argument("--seed", type=int, default=42, help="Semente para spring_layout (reprodutibilidade).")
@@ -214,9 +353,37 @@ def main() -> int:
 
     communities = read_partition(args.partition)
     n = len(communities)
+
+    vertex_ids_path = args.partition.parent / "vertex_ids.txt"
+    vertex_ids: list[int] | None = None
+    if vertex_ids_path.is_file():
+        vertex_ids = read_vertex_ids(vertex_ids_path)
+        if len(vertex_ids) != n:
+            print(
+                f"Erro: {vertex_ids_path} tem {len(vertex_ids)} linhas mas a partição tem {n}.",
+                file=sys.stderr,
+            )
+            return 1
+
+    if n > LIMIT:
+        if args.output is None:
+            print(
+                f"Aviso: n={n} > {LIMIT}: use -o ficheiro.png para histograma de comunidades "
+                "(layout spring não é gerado automaticamente).",
+                file=sys.stderr,
+            )
+            return 1
+        plot_community_histogram(communities, output=args.output, title=args.title)
+        return 0
+
     edge_set = read_edges(args.edges)
-    G = build_graph(n, edge_set)
-    node_colors, id_to_rgb = community_color_map(communities)
+    if vertex_ids is not None:
+        G = build_graph_with_vertex_ids(vertex_ids, edge_set)
+    else:
+        G = build_graph(n, edge_set)
+
+    _, id_to_rgb = community_color_map(communities)
+    node_colors = node_colors_ordered(G, communities, vertex_ids)
 
     plot_partition(
         G,
@@ -227,6 +394,7 @@ def main() -> int:
         title=args.title,
         max_legend_items=args.max_legend,
         show_labels=args.show_labels,
+        use_original_vertex_labels=vertex_ids is not None,
     )
     return 0
 
