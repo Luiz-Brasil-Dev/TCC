@@ -21,13 +21,16 @@ typedef struct {
     /* dvk[v][k] = número de vizinhos do nó v na comunidade k */
     int **dvk;
 
-    /* tvk[v][k] = t_{v,k}: soma sobre triângulos internos T de C_k de |T ∩ N(v)| / 3 */
+    /* tvk[v][k] = t_{v,k}: soma sobre triângulos internos T de C_k de |T ∩ N[v]| */
     double **tvk;
 
     long **inter_edges;
 
     long *internal_triangles;
     long **cross_triangles;
+
+    /* cross_triangle_cut_edges[k][j] = arestas de C_k para C_j com v ∈ C_j em triângulo interno de C_j */
+    long **cross_triangle_cut_edges;
 
 } GraphStats;
 

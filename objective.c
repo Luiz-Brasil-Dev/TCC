@@ -75,32 +75,33 @@ static double attractivity(GraphStats *s, Partition *p) {
             Tk += s->tvk[v][k];
         }
 
-        if (Tk <= 1e-15)
-            continue;
-
         double sum = 0.0;
 
-        for (int v = 0; v < n; v++) {
+        if (Tk > 1e-15) {
 
-            if (p->community[v] < 0)
-                continue;
-            if (p->community[v] != k)
-                continue;
+            for (int v = 0; v < n; v++) {
 
-            double tvk_val = s->tvk[v][k];
+                if (p->community[v] < 0)
+                    continue;
+                if (p->community[v] != k)
+                    continue;
 
-            int Hvk = 0;
+                double tvk_val = s->tvk[v][k];
+                double sum_H = 0.0;
 
-            for (int i = 0; i < num_communities; i++) {
-                if (s->tvk[v][i] >= tvk_val - eps)
-                    Hvk++;
+                for (int i = 0; i < num_communities; i++) {
+                    if (s->tvk[v][i] >= tvk_val - eps)
+                        sum_H += s->tvk[v][i];
+                }
+
+                if (sum_H > 1e-15) {
+                    double eta = tvk_val / sum_H;
+                    sum += eta * tvk_val;
+                }
             }
-
-            if (Hvk > 0)
-                sum += tvk_val / Hvk;
         }
 
-        double tau_k = sum / Tk;
+        double tau_k = (Tk > 1e-15) ? sum / Tk : 0.0;
 
         tau += nk * tau_k;
     }
@@ -126,7 +127,7 @@ static double insularity(GraphStats *s, Partition *p) {
     for (int k = 0; k < num_communities; k++) {
 
         int nk = s->community_size[k];
-        long mk = s->internal_edges[k];
+        long tin_k = s->internal_triangles[k];
 
         for (int j = 0; j < num_communities; j++) {
 
@@ -135,16 +136,20 @@ static double insularity(GraphStats *s, Partition *p) {
 
             int nj = s->community_size[j];
             long mkj = s->inter_edges[k][j];
+            long ex_kj = s->cross_triangle_cut_edges[k][j];
 
             double psi;
 
             if (nk > nj || mkj == 0) {
                 psi = 1.0;
+            } else if (tin_k <= ex_kj) {
+                psi = 0.0;
+            } else if (ex_kj <= 0) {
+                psi = 1.0;
             } else {
 
-                psi = (double)mk / mkj - 1.0;
+                psi = (double)tin_k / (double)ex_kj - 1.0;
 
-                if (psi < 0) psi = 0;
                 if (psi > 1) psi = 1;
             }
 

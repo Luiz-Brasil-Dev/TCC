@@ -44,16 +44,16 @@ static int edge_in_sorted_list(const int *adj, int len, int x) {
     return 0;
 }
 
-/* |{ta,tb,tc} ∩ N(v)| — cantos do triângulo que são vizinhos de v (v não pertence a N(v)). */
-static int tri_corners_in_neighborhood(int v, int ta, int tb, int tc, int **adj, const int *deg) {
+/* |{ta,tb,tc} ∩ N[v]| — vértices do triângulo na vizinhança fechada de v. */
+static int tri_vertices_in_closed_neighborhood(int v, int ta, int tb, int tc, int **adj, const int *deg) {
     const int *av = adj[v];
     int dv = deg[v];
     int n = 0;
-    if (ta != v && edge_in_sorted_list(av, dv, ta))
+    if (ta == v || edge_in_sorted_list(av, dv, ta))
         n++;
-    if (tb != v && edge_in_sorted_list(av, dv, tb))
+    if (tb == v || edge_in_sorted_list(av, dv, tb))
         n++;
-    if (tc != v && edge_in_sorted_list(av, dv, tc))
+    if (tc == v || edge_in_sorted_list(av, dv, tc))
         n++;
     return n;
 }
@@ -84,9 +84,9 @@ static void bump_tvk_for_internal_triangle(double **tvk, int ck, int tu, int tv,
 
     for (size_t i = 0; i < m; i++) {
         int x = (int)work[i];
-        int corners = tri_corners_in_neighborhood(x, tu, tv, tw, adj, deg);
-        if (corners > 0)
-            tvk[x][ck] += (double)corners / 3.0;
+        int overlap = tri_vertices_in_closed_neighborhood(x, tu, tv, tw, adj, deg);
+        if (overlap > 0)
+            tvk[x][ck] += (double)overlap;
     }
 }
 
@@ -110,6 +110,72 @@ static void build_adj(int n, const int *pairs, size_t np, int **adj, const int *
             continue;
         qsort(adj[i], (size_t)d, sizeof(int), cmp_int);
     }
+}
+
+/*
+ * Arestas de C_k para C_j (u ∈ C_k, v ∈ C_j) em que v participa de um triângulo interno de C_j.
+ */
+static void count_cut_edges_to_internal_triangle_vertices(int n, int **adj, const int *deg, const Partition *p, int C,
+                                                          long **cut_tri) {
+
+    unsigned char *in_internal_tri = calloc((size_t)n, 1);
+    if (!in_internal_tri) {
+        fprintf(stderr, "graph_stats: falha ao alocar máscara de triângulos internos.\n");
+        exit(1);
+    }
+
+    for (int u = 0; u < n; u++) {
+        const int *nu = adj[u];
+        int du = deg[u];
+        for (int i = 0; i < du; i++) {
+            int v = nu[i];
+            if (v <= u)
+                continue;
+            for (int j = i + 1; j < du; j++) {
+                int w = nu[j];
+                if (w <= v)
+                    continue;
+                if (!edge_in_sorted_list(adj[v], deg[v], w))
+                    continue;
+
+                int cu = p->community[u];
+                int cv = p->community[v];
+                int cw = p->community[w];
+
+                if (cu < 0 || cv < 0 || cw < 0)
+                    continue;
+
+                if (cu == cv && cv == cw) {
+                    in_internal_tri[u] = 1;
+                    in_internal_tri[v] = 1;
+                    in_internal_tri[w] = 1;
+                }
+            }
+        }
+    }
+
+    for (int k = 0; k < C; k++)
+        memset(cut_tri[k], 0, (size_t)C * sizeof(long));
+
+    for (int u = 0; u < n; u++) {
+        int cu = p->community[u];
+        if (cu < 0)
+            continue;
+
+        const int *nu = adj[u];
+        int du = deg[u];
+        for (int i = 0; i < du; i++) {
+            int v = nu[i];
+            int cv = p->community[v];
+            if (cv < 0 || cv == cu)
+                continue;
+
+            if (in_internal_tri[v])
+                cut_tri[cu][cv]++;
+        }
+    }
+
+    free(in_internal_tri);
 }
 
 /*
@@ -186,8 +252,11 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
 
     long *internal_tri = calloc((size_t)C, sizeof(long));
     long **cross_tri = malloc((size_t)C * sizeof(long *));
-    for (int i = 0; i < C; i++)
+    long **cross_cut_tri = malloc((size_t)C * sizeof(long *));
+    for (int i = 0; i < C; i++) {
         cross_tri[i] = calloc((size_t)C, sizeof(long));
+        cross_cut_tri[i] = calloc((size_t)C, sizeof(long));
+    }
 
     double **tvk = malloc((size_t)n * sizeof(double *));
     for (int i = 0; i < n; i++)
@@ -204,6 +273,7 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
     int *tri_work = malloc(tri_work_cap * sizeof(int));
 
     count_partition_triangles(n, adj, degree, p, C, internal_tri, cross_tri, tvk, tri_work, tri_work_cap);
+    count_cut_edges_to_internal_triangle_vertices(n, adj, degree, p, C, cross_cut_tri);
     free(tri_work);
 
     long *internal_edges = calloc((size_t)C, sizeof(long));
@@ -277,6 +347,7 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
     s.inter_edges = inter_edges;
     s.internal_triangles = internal_tri;
     s.cross_triangles = cross_tri;
+    s.cross_triangle_cut_edges = cross_cut_tri;
 
     return s;
 }
@@ -355,6 +426,12 @@ void free_graph_stats(GraphStats *s) {
     for (int i = 0; i < s->num_communities; i++)
         free(s->cross_triangles[i]);
     free(s->cross_triangles);
+
+    if (s->cross_triangle_cut_edges) {
+        for (int i = 0; i < s->num_communities; i++)
+            free(s->cross_triangle_cut_edges[i]);
+        free(s->cross_triangle_cut_edges);
+    }
 
     free(s->degree);
     free(s->internal_edges);

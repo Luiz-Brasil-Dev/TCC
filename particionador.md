@@ -31,8 +31,8 @@ No fim, o programa imprime **modularidade Q**, **twins (σ·τ)** e **triplete (
 | **twins** | σ · τ | Etapa 2 (órfãos triângulo), Etapa 3 (bordas), etapa final (fora do 2-core) |
 | **triplete** | σ · τ · ι | Diagnóstico; Etapa 4 usa critério em triângulos (ver abaixo), não maximiza triplete diretamente |
 
-- **σ (integridade)** e **τ (atratividade):** a partir de `GraphStats` (arestas internas, tamanhos, **`dvk`** [vizinhos por comunidade] para τ, etc.).
-- **ι (insularidade):** `insularity()` — média de termos ψ por par de comunidades.
+- **σ (integridade)** e **τ (atratividade):** a partir de `GraphStats` (arestas internas, tamanhos, **`tvk`** [intensidade triangular por vértice e comunidade] para τ, etc.).
+- **ι (insularidade):** `insularity()` — média de termos ψ por par de comunidades (menor vs maior: T_in vs E_x).
 
 ## Etapas do algoritmo
 
@@ -73,8 +73,8 @@ Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** n
 #### Etapa 4 — fusões por insularidade (nível de comunidade)
 
 - `refine_insularity_community_merges`: para cada par `(k,j)` **com aresta** entre comunidades, define-se `from` / `into` pela **menor cardinalidade** (empate: menor índice de comunidade).
-- Compara-se **T_in(from)** (triângulos só dentro de `from`) com **T_cross(from, into)** (triângulos só com vértices em `from ∪ into` e que ligam as duas partes).
-- Se **T_in &lt; T_cross** e há aresta, o par é **candidato**; escolhe-se o candidato com maior **T_cross − T_in** e funde-se `from` em `into`, depois **`relabel_compact`**.
+- Compara-se **T_in(from)** (triângulos internos da menor) com **E_x(from, into)** (arestas de `from` para vértices de `into` que participam em triângulos internos de `into`).
+- Se **T_in ≤ E_x** e há aresta entre as comunidades, o par é **candidato**; escolhe-se o candidato com maior **E_x − T_in** e funde-se `from` em `into`, depois **`relabel_compact`**.
 - **Várias fusões** seguidas numa mesma chamada à Etapa 4, até não haver candidato (limite interno 64 passos).
 - Cada decisão usa `compute_graph_stats` sobre a partição atual.
 
@@ -101,7 +101,7 @@ Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** n
 | `fase4_loopNN.txt` / `.png` | Após fusões por insularidade na volta `NN` |
 | `partitions.txt` | Partição completa (inclui antigos `-1` do 2-core até à atribuição final); formato `índice_denso comunidade`. |
 | `Fase3_debug.txt` | Refino de bordas: nós **1…n**, σ, τ e twins por candidatura; `[MIGRAÇÃO]` só se migrou |
-| `Fase4_debug.txt` | Traço das fusões (pares, T_in, T_cross, decisão) |
+| `Fase4_debug.txt` | Traço das fusões (pares, T_in, E_x, decisão) |
 
 ## Avaliação externa
 
