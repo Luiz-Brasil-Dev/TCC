@@ -73,14 +73,14 @@ Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** n
 #### Etapa 4 — fusões por insularidade (nível de comunidade)
 
 - `refine_insularity_community_merges`: para cada par `(k,j)` **com aresta** entre comunidades, define-se `from` / `into` pela **menor cardinalidade** (empate: menor índice de comunidade).
-- Compara-se **T_in(from)** (triângulos internos da menor) com **E_x(from, into)** (arestas de `from` para vértices de `into` que participam em triângulos internos de `into`).
-- Se **T_in ≤ E_x** e há aresta entre as comunidades, o par é **candidato**; escolhe-se o candidato com maior **E_x − T_in** e funde-se `from` em `into`, depois **`relabel_compact`**.
-- **Várias fusões** seguidas numa mesma chamada à Etapa 4, até não haver candidato (limite interno 64 passos).
+- Compara-se **T_in(from)** (triângulos internos da menor) com **T_cross(from, into)** (triângulos com vértices apenas em `from` ∪ `into`).
+- Se **T_in < T_cross** e há aresta entre as comunidades, o par é **candidato**; escolhe-se o candidato com maior **T_cross − T_in** e funde-se `from` em `into`, depois **`relabel_compact`**.
+- **Uma fusão** por chamada à Etapa 4; o chamador intercala Etapa 3 entre fusões sucessivas.
 - Cada decisão usa `compute_graph_stats` sobre a partição atual.
 
 ### 7. Checkpoints `fase3_loopNN` / `fase4_loopNN`
 
-- Passagem inicial: `fase3_loop01` → `fase4_loop01`. Rondas extra só se a Etapa 4 anterior fundiu algo; então `fase3_loopNN` e, se houve migração em bordas, `fase4_loopNN` na mesma ronda. O último estado antes da etapa final está no último checkpoint gravado (tipicamente o último `fase4_*` ou `fase3_*` se a cadeia parou sem segunda Etapa 4).
+- Passagem inicial: `fase3_loop01`. Depois alterna `fase4_loopNN` (uma fusão) → `fase3_loopNN+1` enquanto houver candidato de fusão.
 
 ### 8. Etapa final — fora do 2-core
 
@@ -101,7 +101,7 @@ Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** n
 | `fase4_loopNN.txt` / `.png` | Após fusões por insularidade na volta `NN` |
 | `partitions.txt` | Partição completa (inclui antigos `-1` do 2-core até à atribuição final); formato `índice_denso comunidade`. |
 | `Fase3_debug.txt` | Refino de bordas: nós **1…n**, σ, τ e twins por candidatura; `[MIGRAÇÃO]` só se migrou |
-| `Fase4_debug.txt` | Traço das fusões (pares, T_in, E_x, decisão) |
+| `Fase4_debug.txt` | Traço das fusões (pares, T_in, T_cross, decisão) |
 
 ## Avaliação externa
 

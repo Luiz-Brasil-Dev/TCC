@@ -76,7 +76,7 @@ Variável opcional: `PYTHON=/caminho/python3`. O script assume `optim`, `eval_nm
 | `fase4_loopNN.txt` / `.png` | Após cada **Etapa 4** (fusões) no mesmo ciclo `NN`. O último par cobre o estado antes da atribuição fora do 2-core. |
 | `partitions.txt` | Partição **completa** (após atribuir fora do 2-core); usada em NMI / `sim`. |
 | `Fase3_debug.txt` | Refino de bordas: por nó de fronteira (rótulo **1…n**), σ, τ e twins por comunidade candidata; `[MIGRAÇÃO]` só quando há mudança de comunidade. |
-| `Fase4_debug.txt` | Fusões por insularidade: pares, T_in, E_x, decisão. |
+| `Fase4_debug.txt` | Fusões por insularidade: pares, T_in, T_cross, decisão. |
 
 ### `sim` — avaliar uma partição existente
 
@@ -112,8 +112,8 @@ Implementação em `partitioner.c` / `partitioner.h`. Resumo:
 4. **2-core** — remoção iterativa de vértices com grau &lt; 2 no subgrafo induzido restante. **Fora do 2-core:** `community = -1`, excluídos das etapas 2–4 (não entram no refino de bordas nem nas fusões). Resumo `2-core: x / n` no terminal.
 5. **Etapa 1 (métricas)** — opcional `Fase1.txt`; depois **0 provisório** só para órfãos de **triângulo** (não para fora do 2-core), para imprimir métricas com `GraphStats`.
 6. **Etapa 2 — órfãos de triângulo** — para cada um, testar todas as comunidades e fixar a que **maximiza twins** (σ·τ).
-7. **Etapas 3 e 4** — primeiro corre-se **uma vez** Etapa 3 → Etapa 4. **Só se** a primeira Etapa 4 fundir comunidades corre-se outra Etapa 3; **se** essa Etapa 3 não migrar nós de borda, passa-se à etapa seguinte (fora do 2-core). **Se** migrou, volta-se a Etapa 4 e repete-se enquanto a última Etapa 4 tiver fundido algo e os limites não forem atingidos (até 512 rondas condicionais). Etapa 3: refino de **bordas** com vizinhos como candidatos a comunidade; Etapa 4: fusões por insularidade (**T_in** da menor vs **E_x** — arestas da menor para vértices da maior em triângulos internos da maior), como em `refine_insularity_community_merges`.
-8. **Gravação intermédia** — com `output_dir`, `fase3_loop01` / `fase4_loop01` na passagem inicial; `fase3_loopNN` / `fase4_loopNN` nas rondas extra (partição + métricas + plot); fora do 2-core continua `-1` até a atribuição final.
+7. **Etapas 3 e 4** — Etapa 3 inicial, depois alterna **Etapa 4** (uma fusão por vez, **T_in** vs **T_cross**) → **Etapa 3** até não haver candidato de fusão (até 512 fusões). Etapa 3: refino de **bordas** com vizinhos como candidatos a comunidade; Etapa 4: fusões por insularidade como em `refine_insularity_community_merges`.
+8. **Gravação intermédia** — com `output_dir`, `fase3_loop01` na passagem inicial; depois `fase4_loopNN` / `fase3_loopNN+1` por cada fusão (partição + métricas + plot); fora do 2-core continua `-1` até a atribuição final.
 9. **Etapa final — fora do 2-core** — cada vértice ainda com `community < 0` é atribuído à comunidade que **maximiza twins** (mesma lógica que a Etapa 2).
 10. **Saída final** — `partitions.txt` com a partição completa; `optim` imprime **Q**, **twins** e **triplete** sobre essa partição.
 
@@ -128,7 +128,7 @@ No fim, `optim` usa `compute_graph_stats` + `objective_metrics` para as métrica
 - **Twins** — σ·τ.
 - **Triplete** — σ·τ·ι.
 
-A Etapa 4 **não** maximiza explicitamente o triplete: a decisão de fusão compara **T_in** da comunidade menor com **E_x** (arestas da menor para vértices da maior que participam em triângulos internos da maior). σ, τ, ι e triplete aparecem nas métricas no **terminal** por etapa; `Fase4_debug.txt` regista pares, tamanhos, T_in, E_x e SIM/não.
+A Etapa 4 **não** maximiza explicitamente o triplete: a decisão de fusão compara **T_in** da comunidade menor com **T_cross** (triângulos com vértices apenas nessas duas comunidades). σ, τ, ι e triplete aparecem nas métricas no **terminal** por etapa; `Fase4_debug.txt` regista pares, tamanhos, T_in, T_cross e SIM/não.
 
 ---
 

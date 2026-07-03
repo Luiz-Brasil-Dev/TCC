@@ -38,7 +38,8 @@ typedef struct {
 
 static void join_path(char *out, size_t cap, const char *dir, const char *name);
 
-static void print_partitioner_stage(const char *titulo, GraphCache *gc, const char *edges_file, Partition *p);
+static void print_partitioner_stage(const char *titulo, GraphCache *gc, const char *edges_file, Partition *p,
+                                    int debug);
 
 static GraphStats graph_stats_for_partition(GraphCache *gc, const char *edges_file, Partition *p) {
 
@@ -345,9 +346,8 @@ static void merge_community_into(Partition *p, int from, int into) {
 
 /*
  * Fase 4 — insularidade:
- * Para cada par de comunidades com aresta entre si, define-se from/into pela menor cardinalidade.
- * Compara-se T_in(from) com E_x(from,into): arestas de from para vértices de into em triângulos internos de into.
- * Se T_in(from) <= E_x(from,into), funde-se from em into.
+ * Para cada par de comunidades com aresta entre si, compara-se T_in(from) e T_cross(from,into).
+ * Se T_in(from) < T_cross(from,into), funde-se from em into.
  * No máximo uma fusão por chamada; o chamador intercala Etapa 3 entre fusões sucessivas.
  * Retorna 1 se fundiu um par, senão 0.
  * `dbg` é opcional; o chamador abre/fecha o ficheiro (vários ciclos externos).
@@ -367,7 +367,7 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
     partition_dbg_emit(dbg, "\n========== Fase 4 — insularidade / fusões (uma fusão por chamada) ==========\n");
     partition_dbg_emit(dbg, "  comunidades K = %d\n", C);
     partition_dbg_emit(dbg,
-                         "  Par (k,j): nk nj | T_in(from) | E_x(from,into) | fundir se T_in <= E_x\n");
+                         "  Par (k,j): nk nj | T_in(from) | T_cross(from,into) | fundir se T_in < T_cross\n");
 
     long best_margin = -1;
     int best_from = -1;
@@ -394,13 +394,13 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
             }
 
             long tin = s.internal_triangles[from];
-            long ex = s.cross_triangle_cut_edges[from][into];
-            int merge_ok = (e_kj > 0 && tin <= ex);
-            long margin = ex - tin;
+            long tcross = s.cross_triangles[from][into];
+            int merge_ok = (e_kj > 0 && tin < tcross);
+            long margin = tcross - tin;
 
             partition_dbg_emit(dbg,
                              "    (%2d,%2d) | %3d %3d | %4ld | %4ld | %s\n",
-                             k, j, nk, nj, tin, ex, merge_ok ? "SIM" : "não");
+                             k, j, nk, nj, tin, tcross, merge_ok ? "SIM" : "não");
 
             if (merge_ok && margin > best_margin) {
                 best_margin = margin;
@@ -414,7 +414,7 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
 
     if (best_from >= 0) {
         partition_dbg_emit(dbg,
-                         "  >>> Fundir comunidade %d na %d (E_x - T_in = %ld)\n",
+                         "  >>> Fundir comunidade %d na %d (T_cross - T_in = %ld)\n",
                          best_from, best_into, best_margin);
         merge_community_into(p, best_from, best_into);
         relabel_compact(p);
@@ -423,7 +423,7 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
     }
 
     partition_dbg_emit(dbg,
-                     "  >>> Paragem: nenhum par com aresta e T_in(from) <= E_x(from,into).\n");
+                     "  >>> Paragem: nenhum par com aresta e T_in(from) < T_cross(from,into).\n");
     partition_dbg_emit(dbg, "\n--- Fim passo insularidade (0 fusões) ---\n");
     return 0;
 }
@@ -671,9 +671,9 @@ static void try_run_partition_plot(const char *edges_file, const char *part_path
 static void checkpoint_partition_and_plot(const char *output_dir, const char *edges_file, GraphCache *gc,
                                           Partition *p, const char *part_fname, const char *png_fname,
                                           const char *stage_title, const char *plot_title,
-                                          const int *vertex_orig_ids) {
+                                          const int *vertex_orig_ids, int debug) {
 
-    if (!output_dir)
+    if (!output_dir || !debug)
         return;
     char part_path[4096];
     char png_path[4096];
@@ -681,13 +681,17 @@ static void checkpoint_partition_and_plot(const char *output_dir, const char *ed
     join_path(png_path, sizeof(png_path), output_dir, png_fname);
     save_partition(part_path, p);
     write_vertex_ids_if_needed(output_dir, p, vertex_orig_ids);
-    print_partitioner_stage(stage_title, gc, edges_file, p);
+    print_partitioner_stage(stage_title, gc, edges_file, p, debug);
     try_run_partition_plot(edges_file, part_path, png_path, plot_title ? plot_title : stage_title);
 }
 
-/* Métricas no terminal (sempre); ficheiros por fase são opcionais (output_dir). */
+/* Métricas no terminal (só com debug); ficheiros por fase são opcionais (output_dir + debug). */
 
-static void print_partitioner_stage(const char *titulo, GraphCache *gc, const char *edges_file, Partition *p) {
+static void print_partitioner_stage(const char *titulo, GraphCache *gc, const char *edges_file, Partition *p,
+                                    int debug) {
+
+    if (!debug)
+        return;
 
     fprintf(stdout, "\n--- %s ---\n", titulo);
 
@@ -706,7 +710,12 @@ static void print_partitioner_stage(const char *titulo, GraphCache *gc, const ch
     free_graph_stats(&s);
 }
 
-Partition partition_by_triangles(const char *edges_file, const char *output_dir) {
+Partition partition_by_triangles(const char *edges_file, const PartitionerOptions *opts_in) {
+
+    PartitionerOptions default_opts = PARTITIONER_OPTIONS_DEFAULT;
+    const PartitionerOptions *opts = opts_in ? opts_in : &default_opts;
+    const char *output_dir = opts->output_dir;
+    int debug = opts->debug;
 
     int n_raw;
     int *pairs;
@@ -846,18 +855,21 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
             }
         }
         free(in_2core);
-        fprintf(stdout,
-                "\n  2-core: %d / %d vértices no núcleo; fora → -1 até etapa final (twins).\n",
-                n_core, n);
+        if (debug)
+            fprintf(stdout,
+                    "\n  2-core: %d / %d vértices no núcleo; fora → -1 até etapa final (twins).\n",
+                    n_core, n);
     }
 
     /*
      * Fase1.txt: -1 = órfão (triângulo) ou fora do 2-core. Depois, 0 provisório só para quem segue a F2.
      */
 
-    if (output_dir) {
+    if (output_dir && debug) {
         ensure_output_dir(output_dir);
         save_partition_in_dir(output_dir, "Fase1.txt", &p, vertex_orig_ids);
+    } else if (output_dir) {
+        ensure_output_dir(output_dir);
     }
 
     for (int v = 0; v < n; v++) {
@@ -865,10 +877,12 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
             p.community[v] = 0;
     }
 
-    fprintf(stdout, "\n========== Particionador: diagnóstico por etapa ==========\n");
-    print_partitioner_stage(
-        "Etapa 1 — Pós gulosa (absorção) e 2-core (órfãos; fora 2-core = -1 até etapa final)",
-        &gc, edges_file, &p);
+    if (debug) {
+        fprintf(stdout, "\n========== Particionador: diagnóstico por etapa ==========\n");
+        print_partitioner_stage(
+            "Etapa 1 — Pós gulosa (absorção) e 2-core (órfãos; fora 2-core = -1 até etapa final)",
+            &gc, edges_file, &p, debug);
+    }
 
     /* Fase 2: só órfãos (ainda -1) que entram no pipeline (não excluídos pelo 2-core). */
 
@@ -881,13 +895,10 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
     }
     free(is_orphan);
 
-    if (output_dir) {
-        print_partitioner_stage("Etapa 2 — Após órfãos por twins", &gc, edges_file, &p);
-        save_partition_in_dir(output_dir, "Fase2.txt", &p, vertex_orig_ids);
-    } else {
-        print_partitioner_stage(
-            "Etapa 2 — Após atribuição dos casos isolados (órfãos por twins)",
-            &gc, edges_file, &p);
+    if (debug) {
+        print_partitioner_stage("Etapa 2 — Após órfãos por twins", &gc, edges_file, &p, debug);
+        if (output_dir)
+            save_partition_in_dir(output_dir, "Fase2.txt", &p, vertex_orig_ids);
     }
 
     free(tri_count);
@@ -901,7 +912,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
 
     FILE *f3_dbg = NULL;
     FILE *f4_dbg = NULL;
-    if (output_dir) {
+    if (output_dir && debug) {
         char path3[4096];
         char path4[4096];
         join_path(path3, sizeof(path3), output_dir, "Fase3_debug.txt");
@@ -925,7 +936,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
     int extra_rounds = 0;
 
     refine_border_twins(&gc, edges_file, &p, n, adj, deg, excluded_2core, f3_dbg, round);
-    if (output_dir) {
+    if (output_dir && debug) {
         char part_name[128];
         char plot_name[128];
         char st_title[192];
@@ -935,7 +946,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
         snprintf(st_title, sizeof(st_title), "Loop %d — Etapa 3 (refino de bordas), passagem inicial", round);
         snprintf(pl_title, sizeof(pl_title), "fase3 loop %d", round);
         checkpoint_partition_and_plot(output_dir, edges_file, &gc, &p, part_name, plot_name, st_title, pl_title,
-                                      vertex_orig_ids);
+                                      vertex_orig_ids, debug);
     }
 
     while (extra_rounds < 512) {
@@ -950,7 +961,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
             break;
 
         extra_rounds++;
-        if (output_dir) {
+        if (output_dir && debug) {
             char part_name[128];
             char plot_name[128];
             char st_title[192];
@@ -960,12 +971,12 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
             snprintf(st_title, sizeof(st_title), "Loop %d — Etapa 4 (fusão única)", fase4_round);
             snprintf(pl_title, sizeof(pl_title), "fase4 loop %d", fase4_round);
             checkpoint_partition_and_plot(output_dir, edges_file, &gc, &p, part_name, plot_name, st_title, pl_title,
-                                          vertex_orig_ids);
+                                          vertex_orig_ids, debug);
         }
 
         round++;
         refine_border_twins(&gc, edges_file, &p, n, adj, deg, excluded_2core, f3_dbg, round);
-        if (output_dir) {
+        if (output_dir && debug) {
             char part_name[128];
             char plot_name[128];
             char st_title[192];
@@ -975,7 +986,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
             snprintf(st_title, sizeof(st_title), "Loop %d — Etapa 3 (após fusão na Etapa 4)", round);
             snprintf(pl_title, sizeof(pl_title), "fase3 loop %d", round);
             checkpoint_partition_and_plot(output_dir, edges_file, &gc, &p, part_name, plot_name, st_title, pl_title,
-                                          vertex_orig_ids);
+                                          vertex_orig_ids, debug);
         }
     }
 
@@ -984,8 +995,9 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
     if (f4_dbg)
         fclose(f4_dbg);
 
-    fprintf(stdout, "\n  Etapa 3→4: passagem inicial + %d fusão(ões) na Etapa 4.\n", extra_rounds);
-    if (extra_rounds >= 512)
+    if (debug)
+        fprintf(stdout, "\n  Etapa 3→4: passagem inicial + %d fusão(ões) na Etapa 4.\n", extra_rounds);
+    if (extra_rounds >= 512 && debug)
         fprintf(stderr,
                 "  Aviso: limite de 512 fusões na Etapa 4 — possível não convergência.\n");
 
@@ -1000,7 +1012,7 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
             assign_vertex_max_twins(&gc, edges_file, &p, v);
             n_out_core++;
         }
-        if (n_out_core > 0)
+        if (n_out_core > 0 && debug)
             fprintf(stdout,
                     "\n  Fora do 2-core: %d vértice(s) atribuído(s) por maximização de twins.\n",
                     n_out_core);
@@ -1008,9 +1020,10 @@ Partition partition_by_triangles(const char *edges_file, const char *output_dir)
 
     free(excluded_2core);
 
-    print_partitioner_stage(
-        "Etapa final — Após bordas, insularidade e atribuição fora do 2-core (twins)",
-        &gc, edges_file, &p);
+    if (debug)
+        print_partitioner_stage(
+            "Etapa final — Após bordas, insularidade e atribuição fora do 2-core (twins)",
+            &gc, edges_file, &p, debug);
 
     if (output_dir)
         save_partition_in_dir(output_dir, "partitions.txt", &p, vertex_orig_ids);
