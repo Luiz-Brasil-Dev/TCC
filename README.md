@@ -49,7 +49,7 @@ Variável opcional: `PYTHON=/caminho/python3`. O script assume `optim`, `eval_nm
 
 - **Duas colunas por linha:** `índice_denso comunidade` (`índice_denso` ∈ `0 … n−1`, cada índice **uma vez**; ordem das linhas irrelevante na leitura). O índice denso corresponde ao vértice interno do grafo após remapeamento; **`vertex_ids.txt`** (no mesmo diretório, quando gravado pelo `optim`) mapeia esse índice para o ID original no ficheiro de arestas.
 - **`load_partition` / `sim` / `eval_nmi`:** também aceitam o **formato antigo** (uma comunidade por linha, vértice implícito pela ordem), para compatibilidade com dados já existentes (ex.: pastas em `Tests/`).
-- `Fase1.txt` grava **`-1`** onde ainda não há comunidade estável: órfãos da gulosa (sem triângulos na fase inicial) **e** vértices **fora do 2-core**. Antes da Etapa 2, atribui-se **0 provisório** só aos órfãos de triângulo (não aos fora do 2-core), para poder calcular métricas na Etapa 1.
+- `Fase1.txt` grava **`-1`** onde ainda não há comunidade estável: órfãos da gulosa (sem triângulos na fase inicial) **e** vértices **fora do 2-core**. Os órfãos permanecem `-1` até à **Etapa 2** (não há atribuição provisória a 0).
 
 ---
 
@@ -58,25 +58,25 @@ Variável opcional: `PYTHON=/caminho/python3`. O script assume `optim`, `eval_nm
 ### `optim` — particionador completo
 
 ```text
-./optim edges.txt diretorio_saida/
+./optim edges.txt diretorio_saida/ [--debug|-d]
 ```
 
 1. Chama `partition_by_triangles` (ver fluxo abaixo).
-2. Se `diretorio_saida/` for passado, cria o diretório e grava as fases e a partição final.
-3. Imprime no terminal **modularidade Q**, **twins (σ·τ)** e **triplete (σ·τ·ι)** sobre a partição **final**.
+2. Se `diretorio_saida/` for passado, cria o diretório e grava `partitions.txt` (sempre) e, com **`--debug`**, fases intermédias, loops e figuras.
+3. Imprime no terminal **modularidade Q**, **twins (σ·τ)** e **triplete (σ·τ·ι)** sobre a partição **final** (com `--debug`, inclui diagnóstico por etapa e NMI se existir `communities.txt` junto a `edges.txt`).
 
-**Saídas** (quando o diretório é indicado):
+**Saídas** (quando o diretório é indicado; fases intermédias e debug só com **`--debug`**):
 
 | Ficheiro | Conteúdo |
 |----------|----------|
 | `vertex_ids.txt` | Mapeamento índice denso → ID original do vértice nas arestas (linha `i` = ID do vértice interno `i`). |
-| `Fase1.txt` | Após gulosa e 2-core (`-1` onde aplicável). |
-| `Fase2.txt` | Após órfãos de **triângulo** (twins); fora do 2-core continuam `-1`. |
-| `fase3_loopNN.txt` / `.png` | Após cada **Etapa 3** (bordas) no ciclo externo `NN` (01, 02, …). |
-| `fase4_loopNN.txt` / `.png` | Após cada **Etapa 4** (fusões) no mesmo ciclo `NN`. O último par cobre o estado antes da atribuição fora do 2-core. |
+| `Fase1.txt` | Após gulosa e 2-core (`-1` onde aplicável); só com `--debug`. |
+| `Fase2.txt` | Após órfãos de **triângulo** (twins); fora do 2-core continuam `-1`; só com `--debug`. |
+| `fase3_loopNN.txt` / `.png` | Com `--debug`: após Etapa 3 com migração na volta `NN` (sempre `fase3_loop01` na primeira volta). |
+| `fase4_loopNN.txt` / `.png` | Com `--debug`: após cada fusão na Etapa 4 (`NN` = índice da chamada). |
+| `Fase3_debug.txt` | Com `--debug`: refino de bordas (vértices **1…n**, σ, τ, twins por candidatura; `[MIGRAÇÃO]` quando há mudança). |
+| `Fase4_debug.txt` | Com `--debug`: fusões por insularidade (pares, T_in, T_cross, decisão). |
 | `partitions.txt` | Partição **completa** (após atribuir fora do 2-core); usada em NMI / `sim`. |
-| `Fase3_debug.txt` | Refino de bordas: por nó de fronteira (rótulo **1…n**), σ, τ e twins por comunidade candidata; `[MIGRAÇÃO]` só quando há mudança de comunidade. |
-| `Fase4_debug.txt` | Fusões por insularidade: pares, T_in, T_cross, decisão. |
 
 ### `sim` — avaliar uma partição existente
 
@@ -110,11 +110,11 @@ Implementação em `partitioner.c` / `partitioner.h`. Resumo:
 2. **Contagem de triângulos por vértice** — participação em triângulos (cada triângulo conta para os três vértices).
 3. **Fase gulosa** — ordem decrescente de participação em triângulos; cada semente livre **com** triângulos abre uma comunidade com **fecho triangular**. Vértices sem triângulos ficam sem rótulo (`-1` interno até gravar `Fase1.txt`).
 4. **2-core** — remoção iterativa de vértices com grau &lt; 2 no subgrafo induzido restante. **Fora do 2-core:** `community = -1`, excluídos das etapas 2–4 (não entram no refino de bordas nem nas fusões). Resumo `2-core: x / n` no terminal.
-5. **Etapa 1 (métricas)** — opcional `Fase1.txt`; depois **0 provisório** só para órfãos de **triângulo** (não para fora do 2-core), para imprimir métricas com `GraphStats`.
-6. **Etapa 2 — órfãos de triângulo** — para cada um, testar todas as comunidades e fixar a que **maximiza twins** (σ·τ).
-7. **Etapas 3 e 4** — Etapa 3 inicial, depois alterna **Etapa 4** (uma fusão por vez, **T_in** vs **T_cross**) → **Etapa 3** até não haver candidato de fusão (até 512 fusões). Etapa 3: refino de **bordas** com vizinhos como candidatos a comunidade; Etapa 4: fusões por insularidade como em `refine_insularity_community_merges`.
-8. **Gravação intermédia** — com `output_dir`, `fase3_loop01` na passagem inicial; depois `fase4_loopNN` / `fase3_loopNN+1` por cada fusão (partição + métricas + plot); fora do 2-core continua `-1` até a atribuição final.
-9. **Etapa final — fora do 2-core** — cada vértice ainda com `community < 0` é atribuído à comunidade que **maximiza twins** (mesma lógica que a Etapa 2).
+5. **Etapa 1 (métricas)** — opcional `Fase1.txt` (com `--debug`); órfãos e fora do 2-core ficam em `-1`. Métricas no terminal (modo debug) usam só vértices já rotulados na gulosa.
+6. **Etapa 2 — órfãos de triângulo** — maximizar **twins** entre **comunidades dos vizinhos rotulados**; várias passagens se necessário (cadeias de órfãos); fallback para varredura completa só se nenhum vizinho tiver comunidade.
+7. **Etapas 3 e 4** — em cada **volta**: Etapa 3 (refino de bordas, twins, só comunidades de vizinhos) → Etapa 4 (no máximo **uma fusão**, **T_in** vs **T_cross**). Repete enquanto houver **migração na Etapa 3 ou fusão na Etapa 4** (até 512 voltas). A Etapa 4 pode fundir várias vezes seguidas sem nova migração de borda.
+8. **Gravação intermédia** — com `output_dir` e `--debug`: `fase3_loopNN` quando a Etapa 3 migra (e na volta 01); `fase4_loopNN` após cada fusão na Etapa 4.
+9. **Etapa final — fora do 2-core** — cada vértice com `community < 0`: twins entre comunidades dos vizinhos; se não houver candidato, varredura completa (como fallback da Etapa 2).
 10. **Saída final** — `partitions.txt` com a partição completa; `optim` imprime **Q**, **twins** e **triplete** sobre essa partição.
 
 No fim, `optim` usa `compute_graph_stats` + `objective_metrics` para as métricas finais no terminal (após o passo 9).

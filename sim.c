@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include "reader.h"
 #include "graph_stats.h"
 #include "objective.h"
@@ -14,14 +15,45 @@ int main(int argc, char *argv[]) {
 
     GraphStats stats = compute_graph_stats(argv[1], &p);
 
+    double sigma, tau, ins;
+    objective_metrics(&stats, &p, &sigma, &tau, &ins);
+
     double Q = modularity(&stats, &p);
-    double Omega = twins(&stats, &p);
-    double OmegaT = triplete(&stats, &p);
+    double Omega = sigma * tau;
+    double OmegaT = sigma * tau * ins;
 
     printf("Modularity: %.4f\n", Q);
+    printf("Integrity: %.4f\n", sigma);
+    printf("Attractivity: %.4f\n", tau);
+    printf("Insularity: %.4f\n", ins);
     printf("Twins: %.4f\n", Omega);
     printf("Triplete: %.4f\n", OmegaT);
 
+    int K = p.num_communities;
+    double *sigma_k = (double *)malloc((size_t)K * sizeof(double));
+    double *tau_k = (double *)malloc((size_t)K * sizeof(double));
+
+    if (!sigma_k || !tau_k) {
+        fprintf(stderr, "Erro: falha a alocar métricas por comunidade.\n");
+        free(sigma_k);
+        free(tau_k);
+        free_graph_stats(&stats);
+        free_partition(&p);
+        return 1;
+    }
+
+    community_integrity_attractivity(&stats, &p, sigma_k, tau_k);
+
+    printf("\nPor comunidade (k | n_k | integridade | atratividade):\n");
+    for (int k = 0; k < K; k++) {
+        int nk = stats.community_size[k];
+        if (nk <= 0)
+            continue;
+        printf("  %d | %d | %.4f | %.4f\n", k, nk, sigma_k[k], tau_k[k]);
+    }
+
+    free(sigma_k);
+    free(tau_k);
     free_graph_stats(&stats);
     free_partition(&p);
 

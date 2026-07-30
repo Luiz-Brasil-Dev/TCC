@@ -288,7 +288,7 @@ def plot_partition(
             Patch(facecolor=id_to_rgb[i], edgecolor="black", linewidth=0.3, label=f"comunidade {i}")
             for i in ordered_ids[:max_legend_items]
         ]
-        ax.legend(handles=handles, loc="upper left", fontsize=8, framealpha=0.9, title="(truncada)")
+        #ax.legend(handles=handles, loc="upper left", fontsize=8, framealpha=0.9, title="(truncada)")
         fig.text(0.5, 0.02, f"Total de comunidades distintas: {len(ordered_ids)}", ha="center", fontsize=9)
     else:
         handles = []
@@ -299,7 +299,7 @@ def plot_partition(
                 )
             else:
                 handles.append(Patch(facecolor=id_to_rgb[i], edgecolor="black", linewidth=0.3, label=f"comunidade {i}"))
-        ax.legend(handles=handles, loc="upper left", fontsize=8, framealpha=0.9)
+        #ax.legend(handles=handles, loc="upper left", fontsize=8, framealpha=0.9)
 
     plt.tight_layout()
     if output:

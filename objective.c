@@ -24,6 +24,80 @@ double modularity(GraphStats *s, Partition *p) {
     return Q;
 }
 
+/* Integridade da comunidade k: 2·E_in[k] / (n_k − 1); 0 se n_k ≤ 1. */
+static double community_integrity_k(GraphStats *s, int k) {
+
+    int nk = s->community_size[k];
+
+    if (nk <= 1)
+        return 0.0;
+
+    long Dk = 2 * s->internal_edges[k];
+    return (double)Dk / (nk - 1);
+}
+
+/* Atratividade τ_k da comunidade k (mesma definição que em attractivity). */
+static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
+
+    const double eps = 1e-12;
+    int num_communities = p->num_communities;
+    int n = s->n;
+    int nk = s->community_size[k];
+
+    if (nk <= 0)
+        return 0.0;
+
+    double Tk = 0.0;
+
+    for (int v = 0; v < n; v++) {
+        if (p->community[v] < 0)
+            continue;
+        if (p->community[v] != k)
+            continue;
+        Tk += s->tvk[v][k];
+    }
+
+    if (Tk <= 1e-15)
+        return 0.0;
+
+    double sum = 0.0;
+
+    for (int v = 0; v < n; v++) {
+
+        if (p->community[v] < 0)
+            continue;
+        if (p->community[v] != k)
+            continue;
+
+        double tvk_val = s->tvk[v][k];
+        double sum_H = 0.0;
+
+        for (int i = 0; i < num_communities; i++) {
+            if (s->tvk[v][i] >= tvk_val - eps)
+                sum_H += s->tvk[v][i];
+        }
+
+        if (sum_H > 1e-15) {
+            double eta = tvk_val / sum_H;
+            sum += eta * tvk_val;
+        }
+    }
+
+    return sum / Tk;
+}
+
+void community_integrity_attractivity(GraphStats *s, Partition *p, double *out_sigma_k, double *out_tau_k) {
+
+    int num_communities = p->num_communities;
+
+    for (int k = 0; k < num_communities; k++) {
+        if (out_sigma_k)
+            out_sigma_k[k] = community_integrity_k(s, k);
+        if (out_tau_k)
+            out_tau_k[k] = community_attractivity_k(s, p, k);
+    }
+}
+
 static double integrity(GraphStats *s, Partition *p) {
 
     int num_communities = p->num_communities;
@@ -31,17 +105,8 @@ static double integrity(GraphStats *s, Partition *p) {
 
     double sigma = 0.0;
 
-    for (int k = 0; k < num_communities; k++) {
-
-        int nk = s->community_size[k];
-
-        if (nk <= 1)
-            continue;
-
-        long Dk = 2 * s->internal_edges[k];
-
-        sigma += (double)Dk / (nk - 1);
-    }
+    for (int k = 0; k < num_communities; k++)
+        sigma += community_integrity_k(s, k);
 
     {
         int denom = s->n_labeled > 0 ? s->n_labeled : n;
@@ -56,54 +121,14 @@ static double integrity(GraphStats *s, Partition *p) {
 
 static double attractivity(GraphStats *s, Partition *p) {
 
-    const double eps = 1e-12;
     int num_communities = p->num_communities;
     int n = s->n;
 
     double tau = 0.0;
 
     for (int k = 0; k < num_communities; k++) {
-
         int nk = s->community_size[k];
-        double Tk = 0.0;
-
-        for (int v = 0; v < n; v++) {
-            if (p->community[v] < 0)
-                continue;
-            if (p->community[v] != k)
-                continue;
-            Tk += s->tvk[v][k];
-        }
-
-        double sum = 0.0;
-
-        if (Tk > 1e-15) {
-
-            for (int v = 0; v < n; v++) {
-
-                if (p->community[v] < 0)
-                    continue;
-                if (p->community[v] != k)
-                    continue;
-
-                double tvk_val = s->tvk[v][k];
-                double sum_H = 0.0;
-
-                for (int i = 0; i < num_communities; i++) {
-                    if (s->tvk[v][i] >= tvk_val - eps)
-                        sum_H += s->tvk[v][i];
-                }
-
-                if (sum_H > 1e-15) {
-                    double eta = tvk_val / sum_H;
-                    sum += eta * tvk_val;
-                }
-            }
-        }
-
-        double tau_k = (Tk > 1e-15) ? sum / Tk : 0.0;
-
-        tau += nk * tau_k;
+        tau += nk * community_attractivity_k(s, p, k);
     }
 
     {

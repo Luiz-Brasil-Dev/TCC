@@ -16,8 +16,9 @@ typedef struct {
  * Constrói uma partição a partir das arestas.
  * Após a gulosa por triângulos (com absorção por vizinhança), aplica-se o 2-core: vértices fora do núcleo ficam em -1 até à
  * atribuição final por twins (excluídos das etapas 2–4).
- * Refino de bordas (twins) e fusões por insularidade (T_in < T_cross): Etapa 3 inicial, depois
- * alterna uma fusão (Etapa 4) com Etapa 3 até não haver candidato de fusão.
+ * Etapa 2 (órfãos): maximizar twins entre comunidades dos vizinhos (várias passagens; fallback global se necessário).
+ * Ciclo Etapas 3–4: em cada volta, refino de bordas (twins, só vizinhos) e depois no máximo uma fusão por insularidade
+ * (T_in < T_cross); repete enquanto houver migração de borda ou fusão (até 512 voltas).
  * Sem debug: apenas computa a partição e grava partitions.txt (se output_dir != NULL).
  * Com debug: grava Fase1/2, checkpoints fase3_loopNN / fase4_loopNN (.txt + .png),
  * Fase3_debug.txt, Fase4_debug.txt, imprime métricas por etapa (incl. NMI se ground_truth_file).
