@@ -36,10 +36,9 @@ static double community_integrity_k(GraphStats *s, int k) {
     return (double)Dk / (nk - 1);
 }
 
-/* Atratividade τ_k da comunidade k (mesma definição que em attractivity). */
+/* Atratividade τ_k: média do engajamento η_{v,k} = t_{v,k} / Σ_i t_{v,i}. */
 static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
 
-    const double eps = 1e-12;
     int num_communities = p->num_communities;
     int n = s->n;
     int nk = s->community_size[k];
@@ -47,20 +46,7 @@ static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
     if (nk <= 0)
         return 0.0;
 
-    double Tk = 0.0;
-
-    for (int v = 0; v < n; v++) {
-        if (p->community[v] < 0)
-            continue;
-        if (p->community[v] != k)
-            continue;
-        Tk += s->tvk[v][k];
-    }
-
-    if (Tk <= 1e-15)
-        return 0.0;
-
-    double sum = 0.0;
+    double sum_eta = 0.0;
 
     for (int v = 0; v < n; v++) {
 
@@ -70,20 +56,16 @@ static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
             continue;
 
         double tvk_val = s->tvk[v][k];
-        double sum_H = 0.0;
+        double sum_all = 0.0;
 
-        for (int i = 0; i < num_communities; i++) {
-            if (s->tvk[v][i] >= tvk_val - eps)
-                sum_H += s->tvk[v][i];
-        }
+        for (int i = 0; i < num_communities; i++)
+            sum_all += s->tvk[v][i];
 
-        if (sum_H > 1e-15) {
-            double eta = tvk_val / sum_H;
-            sum += eta * tvk_val;
-        }
+        if (sum_all > 1e-15)
+            sum_eta += tvk_val / sum_all;
     }
 
-    return sum / Tk;
+    return sum_eta / (double)nk;
 }
 
 void community_integrity_attractivity(GraphStats *s, Partition *p, double *out_sigma_k, double *out_tau_k) {
@@ -142,67 +124,15 @@ static double attractivity(GraphStats *s, Partition *p) {
     return tau;
 }
 
-static double insularity(GraphStats *s, Partition *p) {
-
-    int num_communities = p->num_communities;
-
-    double distinction = 0.0;
-    int distinction_count = 0;
-
-    for (int k = 0; k < num_communities; k++) {
-
-        int nk = s->community_size[k];
-        long tin_k = s->internal_triangles[k];
-
-        for (int j = 0; j < num_communities; j++) {
-
-            if (k == j)
-                continue;
-
-            int nj = s->community_size[j];
-            long mkj = s->inter_edges[k][j];
-            long ex_kj = s->cross_triangle_cut_edges[k][j];
-
-            double psi;
-
-            if (nk > nj || mkj == 0) {
-                psi = 1.0;
-            } else if (tin_k <= ex_kj) {
-                psi = 0.0;
-            } else if (ex_kj <= 0) {
-                psi = 1.0;
-            } else {
-
-                psi = (double)tin_k / (double)ex_kj - 1.0;
-
-                if (psi > 1) psi = 1;
-            }
-
-            distinction += psi;
-            distinction_count++;
-        }
-    }
-
-    if (distinction_count > 0)
-        distinction /= distinction_count;
-    else
-        distinction = 1.0;
-
-    return distinction;
-}
-
-void objective_metrics(GraphStats *s, Partition *p, double *out_sigma, double *out_tau, double *out_insularity) {
+void objective_metrics(GraphStats *s, Partition *p, double *out_sigma, double *out_tau) {
 
     double sigma = integrity(s, p);
     double tau = attractivity(s, p);
-    double ins = insularity(s, p);
 
     if (out_sigma)
         *out_sigma = sigma;
     if (out_tau)
         *out_tau = tau;
-    if (out_insularity)
-        *out_insularity = ins;
 }
 
 double twins(GraphStats *s, Partition *p) {
@@ -211,13 +141,4 @@ double twins(GraphStats *s, Partition *p) {
     double tau = attractivity(s, p);
 
     return sigma * tau;
-}
-
-double triplete(GraphStats *s, Partition *p) {
-
-    double sigma = integrity(s, p);
-    double tau = attractivity(s, p);
-    double distinction = insularity(s, p);
-
-    return sigma * tau * distinction;
 }

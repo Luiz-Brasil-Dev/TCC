@@ -63,7 +63,7 @@ Variável opcional: `PYTHON=/caminho/python3`. O script assume `optim`, `eval_nm
 
 1. Chama `partition_by_triangles` (ver fluxo abaixo).
 2. Se `diretorio_saida/` for passado, cria o diretório e grava `partitions.txt` (sempre) e, com **`--debug`**, fases intermédias, loops e figuras.
-3. Imprime no terminal **modularidade Q**, **twins (σ·τ)** e **triplete (σ·τ·ι)** sobre a partição **final** (com `--debug`, inclui diagnóstico por etapa e NMI se existir `communities.txt` junto a `edges.txt`).
+3. Imprime no terminal **modularidade Q** e **twins (σ·τ)** sobre a partição **final** (com `--debug`, inclui diagnóstico por etapa e NMI se existir `communities.txt` junto a `edges.txt`).
 
 **Saídas** (quando o diretório é indicado; fases intermédias e debug só com **`--debug`**):
 
@@ -74,7 +74,7 @@ Variável opcional: `PYTHON=/caminho/python3`. O script assume `optim`, `eval_nm
 | `Fase2.txt` | Após órfãos de **triângulo** (twins); fora do 2-core continuam `-1`; só com `--debug`. |
 | `fase3_loopNN.txt` / `.png` | Com `--debug`: após Etapa 3 com migração na volta `NN` (sempre `fase3_loop01` na primeira volta). |
 | `fase4_loopNN.txt` / `.png` | Com `--debug`: após cada fusão na Etapa 4 (`NN` = índice da chamada). |
-| `Fase3_debug.txt` | Com `--debug`: refino de bordas (vértices **1…n**, σ, τ, twins por candidatura; `[MIGRAÇÃO]` quando há mudança). |
+| `Fase3_debug.txt` | Com `--debug`: refino de bordas (vértices **1…n**, σ, τ, twins por candidatura; comunidades afetadas por varredura; `[MIGRAÇÃO]` quando há mudança). |
 | `Fase4_debug.txt` | Com `--debug`: fusões por insularidade (pares, T_in, T_cross, decisão). |
 | `partitions.txt` | Partição **completa** (após atribuir fora do 2-core); usada em NMI / `sim`. |
 
@@ -84,7 +84,7 @@ Variável opcional: `PYTHON=/caminho/python3`. O script assume `optim`, `eval_nm
 ./sim edges.txt communities.txt
 ```
 
-Carrega uma partição já existente (`load_partition`), calcula `GraphStats` e imprime **Q**, **twins** e **triplete**. Não executa o particionador.
+Carrega uma partição já existente (`load_partition`), calcula `GraphStats` e imprime **Q**, **integridade**, **atratividade** e **twins**. Não executa o particionador.
 
 ### `eval_nmi` — NMI face ao ground truth
 
@@ -111,11 +111,11 @@ Implementação em `partitioner.c` / `partitioner.h`. Resumo:
 3. **Fase gulosa** — ordem decrescente de participação em triângulos; cada semente livre **com** triângulos abre uma comunidade com **fecho triangular**. Vértices sem triângulos ficam sem rótulo (`-1` interno até gravar `Fase1.txt`).
 4. **2-core** — remoção iterativa de vértices com grau &lt; 2 no subgrafo induzido restante. **Fora do 2-core:** `community = -1`, excluídos das etapas 2–4 (não entram no refino de bordas nem nas fusões). Resumo `2-core: x / n` no terminal.
 5. **Etapa 1 (métricas)** — opcional `Fase1.txt` (com `--debug`); órfãos e fora do 2-core ficam em `-1`. Métricas no terminal (modo debug) usam só vértices já rotulados na gulosa.
-6. **Etapa 2 — órfãos de triângulo** — maximizar **twins** entre **comunidades dos vizinhos rotulados**; várias passagens se necessário (cadeias de órfãos); fallback para varredura completa só se nenhum vizinho tiver comunidade.
-7. **Etapas 3 e 4** — em cada **volta**: Etapa 3 (refino de bordas, twins, só comunidades de vizinhos) → Etapa 4 (no máximo **uma fusão**, **T_in** vs **T_cross**). Repete enquanto houver **migração na Etapa 3 ou fusão na Etapa 4** (até 512 voltas). A Etapa 4 pode fundir várias vezes seguidas sem nova migração de borda.
+6. **Etapa 2 — órfãos de triângulo** — maximizar **twins** entre todas as comunidades existentes.
+7. **Etapas 3 e 4** — em cada **volta**: Etapa 3 (refino de bordas, twins, destinos limitados às comunidades dos vizinhos diretos e só nós de fronteira tocando **comunidades afetadas**) → Etapa 4 (lote de fusões disjuntas selecionado por **T_in** vs **T_cross** sobre um único snapshot). As comunidades absorventes semeiam o refino seguinte. Repete enquanto houver **migração na Etapa 3 ou fusão na Etapa 4** (até 512 voltas).
 8. **Gravação intermédia** — com `output_dir` e `--debug`: `fase3_loopNN` quando a Etapa 3 migra (e na volta 01); `fase4_loopNN` após cada fusão na Etapa 4.
-9. **Etapa final — fora do 2-core** — cada vértice com `community < 0`: twins entre comunidades dos vizinhos; se não houver candidato, varredura completa (como fallback da Etapa 2).
-10. **Saída final** — `partitions.txt` com a partição completa; `optim` imprime **Q**, **twins** e **triplete** sobre essa partição.
+9. **Etapa final — fora do 2-core** — cada vértice com `community < 0` é atribuído à comunidade que maximiza twins entre todas as comunidades existentes.
+10. **Saída final** — `partitions.txt` com a partição completa; `optim` imprime **Q** e **twins** sobre essa partição.
 
 No fim, `optim` usa `compute_graph_stats` + `objective_metrics` para as métricas finais no terminal (após o passo 9).
 
@@ -124,11 +124,10 @@ No fim, `optim` usa `compute_graph_stats` + `objective_metrics` para as métrica
 ## Métricas (`objective.c` / `objective.h`)
 
 - **Modularidade Q** — definida clássica a partir de arestas internas e graus por comunidade.
-- **Integridade σ** e **atratividade τ** — conforme `objective.c` (integridade: arestas internas e tamanhos por comunidade; atratividade: matriz **`tvk`** — intensidade triangular por vértice e comunidade —, engajamento **η** e conjunto **H** entre comunidades).
+- **Integridade σ** e **atratividade τ** — conforme `objective.c` (integridade: arestas internas e tamanhos por comunidade; atratividade: matriz **`tvk`** — intensidade triangular por vértice e comunidade —, engajamento **η** = fração de \(t_{v,k}\) sobre todas as comunidades).
 - **Twins** — σ·τ.
-- **Triplete** — σ·τ·ι.
 
-A Etapa 4 **não** maximiza explicitamente o triplete: a decisão de fusão compara **T_in** da comunidade menor com **T_cross** (triângulos com vértices apenas nessas duas comunidades). σ, τ, ι e triplete aparecem nas métricas no **terminal** por etapa; `Fase4_debug.txt` regista pares, tamanhos, T_in, T_cross e SIM/não.
+A insularidade não é uma métrica numérica. Na Etapa 4, ela atua como filtro de fusão ao comparar **T_in** da comunidade menor com **T_cross** (triângulos com vértices apenas nas duas comunidades). O `Fase4_debug.txt` regista pares, tamanhos, T_in, T_cross e a decisão.
 
 ---
 
@@ -140,7 +139,7 @@ A Etapa 4 **não** maximiza explicitamente o triplete: a decisão de fusão comp
 | `partitioner.h` | API pública do particionador. |
 | `graph_stats.c` | `compute_graph_stats`: mesmo grafo denso que o particionador; graus, `dvk`, arestas internas/corte, `inter_edges`, **triângulos internos e cruzados por par de comunidades**. |
 | `graph_stats.h` | Estrutura `GraphStats` e protótipos. |
-| `objective.c` | Q, σ, τ, ι, ψ por par, twins, triplete. |
+| `objective.c` | Q, σ, τ e twins. |
 | `objective.h` | Declarações das funções objetivo. |
 | `reader.c` | `load_partition` / `free_partition` — formato duas colunas ou legado (uma coluna); ver `CHANGELOG.md`. |
 | `graph_load.c` | Leitura de arestas com remapeamento para índices densos `0 … V−1`; opcionalmente grava `vertex_ids.txt`. |

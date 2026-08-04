@@ -100,7 +100,6 @@ int main(int argc, char *argv[]) {
     GraphStats s = compute_graph_stats(edges_file, &p);
     printf("Modularity:%.4f\n", modularity(&s, &p));
     printf("Twins: %.4f\n", twins(&s, &p));
-    printf("Triplete: %.4f\n", triplete(&s, &p));
 
     if (debug && output_dir) {
         char gt_path[4096];

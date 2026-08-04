@@ -15,19 +15,16 @@ int main(int argc, char *argv[]) {
 
     GraphStats stats = compute_graph_stats(argv[1], &p);
 
-    double sigma, tau, ins;
-    objective_metrics(&stats, &p, &sigma, &tau, &ins);
+    double sigma, tau;
+    objective_metrics(&stats, &p, &sigma, &tau);
 
     double Q = modularity(&stats, &p);
     double Omega = sigma * tau;
-    double OmegaT = sigma * tau * ins;
 
     printf("Modularity: %.4f\n", Q);
     printf("Integrity: %.4f\n", sigma);
     printf("Attractivity: %.4f\n", tau);
-    printf("Insularity: %.4f\n", ins);
     printf("Twins: %.4f\n", Omega);
-    printf("Triplete: %.4f\n", OmegaT);
 
     int K = p.num_communities;
     double *sigma_k = (double *)malloc((size_t)K * sizeof(double));

@@ -11,8 +11,8 @@
  *      nessa comunidade em vez de abrir nova. Vértices sem triângulos → órfãos.
  *   5b) 2-core no grafo: remove-se iterativamente vértices de grau < 2 (cadeias / pendantes).
  *      Fora do 2-core → -1 (excluídos de F2–F4) até à etapa final (twins).
- *   6) Órfãos (triângulo): maximizar twins entre comunidades dos vizinhos.
- *   7–8) Ciclo até convergência: alterna Etapa 3 (bordas) e Etapa 4 (uma fusão por volta);
+ *   6) Órfãos (triângulo): maximizar twins entre todas as comunidades.
+ *   7–8) Ciclo até convergência: alterna Etapa 3 (bordas) e Etapa 4 (lote de fusões disjuntas);
  *      continua enquanto houver migração de borda ou fusão (não exige ambas na mesma volta).
  *   9) Vértices fora do 2-core: atribuir comunidade por maximização de twins (como F2).
  */
@@ -248,14 +248,14 @@ static int greedy_absorb_target(int u, int **adj, const int *deg, const int *ass
     return -1;
 }
 
-/* σ, τ, ι e twins — usa grafo em memória quando GraphCache válido. */
+/* σ, τ e twins — usa grafo em memória quando GraphCache válido. */
 static void eval_objective_all(GraphCache *gc, const char *edges_file, Partition *p, double *out_sigma,
-                               double *out_tau, double *out_ins, double *out_twins) {
+                               double *out_tau, double *out_twins) {
 
     GraphStats s = graph_stats_for_partition(gc, edges_file, p);
-    objective_metrics(&s, p, out_sigma, out_tau, out_ins);
+    objective_metrics(&s, p, out_sigma, out_tau);
     if (out_twins)
-        *out_twins = twins(&s, p);
+        *out_twins = *out_sigma * *out_tau;
     free_graph_stats(&s);
 }
 
@@ -263,68 +263,22 @@ static void eval_objective_all(GraphCache *gc, const char *edges_file, Partition
 
 static double eval_twins(GraphCache *gc, const char *edges_file, Partition *p) {
 
-    double sig, tau, ins, tw;
-    eval_objective_all(gc, edges_file, p, &sig, &tau, &ins, &tw);
+    double sig, tau, tw;
+    eval_objective_all(gc, edges_file, p, &sig, &tau, &tw);
     return tw;
 }
 
-/* Comunidades distintas de vizinhos rotulados (cn >= 0), exceto cur se cur >= 0. Escreve em out[0..return-1]. */
-static int neighbor_community_candidates(int v, int **adj, const int *deg, const int *community, int cur, int *out,
-                                         int out_cap) {
-
-    int nn = 0;
-    for (int i = 0; i < deg[v]; i++) {
-        int cn = community[adj[v][i]];
-        if (cn >= 0 && cn != cur) {
-            if (nn < out_cap)
-                out[nn] = cn;
-            nn++;
-        }
-    }
-    if (nn == 0)
-        return 0;
-
-    int cap = nn < out_cap ? nn : out_cap;
-    qsort(out, (size_t)cap, sizeof(int), cmp_int);
-
-    int w = 0;
-    for (int i = 0; i < cap; i++) {
-        if (i == 0 || out[i] != out[i - 1])
-            out[w++] = out[i];
-    }
-    return w;
-}
-
-/*
- * Coloca v na comunidade que maximiza twins(global).
- * neighbors_only: só comunidades de vizinhos rotulados; retorna 0 se não houver candidato.
- * Caso contrário testa todas as comunidades 0…K-1.
- */
-static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Partition *p, int v, int **adj,
-                                   const int *deg, int neighbors_only) {
+/* Coloca v na comunidade, entre todas as existentes, que maximiza twins global. */
+static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Partition *p, int v) {
 
     int cur = p->community[v];
     int best_c = cur >= 0 ? cur : 0;
     double best_obj = -1.0;
 
-    int du = deg[v];
-    int *candidates = malloc((size_t)(du > 0 ? du : 1) * sizeof(int));
-    int nc = 0;
+    if (p->num_communities <= 0)
+        return 0;
 
-    if (neighbors_only) {
-        nc = neighbor_community_candidates(v, adj, deg, p->community, cur, candidates, du > 0 ? du : 1);
-        if (nc == 0) {
-            free(candidates);
-            return 0;
-        }
-    } else {
-        nc = p->num_communities;
-        for (int c = 0; c < nc; c++)
-            candidates[c] = c;
-    }
-
-    for (int i = 0; i < nc; i++) {
-        int c = candidates[i];
+    for (int c = 0; c < p->num_communities; c++) {
         p->community[v] = c;
         double o = eval_twins(gc, edges_file, p);
         if (o > best_obj) {
@@ -332,7 +286,6 @@ static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Parti
             best_c = c;
         }
     }
-    free(candidates);
 
     p->community[v] = best_c;
     return 1;
@@ -348,9 +301,11 @@ static void partition_dbg_emit(FILE *dbg, const char *fmt, ...) {
     }
 }
 
-/* Renumera rótulos 0 … K-1 sem buracos (após fundir uma comunidade). */
-
-static void relabel_compact(Partition *p) {
+/*
+ * Renumera rótulos 0 … K-1 sem buracos. Se old_to_new != NULL, grava old_to_new[c] = novo rótulo
+ * (ou -1 se a comunidade c deixou de existir).
+ */
+static void relabel_compact_map(Partition *p, int *old_to_new) {
 
     int n = p->n;
     int C = p->num_communities;
@@ -370,7 +325,12 @@ static void relabel_compact(Partition *p) {
     for (int c = 0; c < C; c++) {
         if (used[c])
             map[c] = k++;
+        else if (old_to_new)
+            map[c] = -1;
     }
+
+    if (old_to_new)
+        memcpy(old_to_new, map, (size_t)C * sizeof(int));
 
     for (int i = 0; i < n; i++) {
         int c = p->community[i];
@@ -383,6 +343,35 @@ static void relabel_compact(Partition *p) {
     p->num_communities = k;
     free(map);
     free(used);
+}
+
+static void affected_mark_all(unsigned char *affected, int C) {
+    if (!affected || C <= 0)
+        return;
+    memset(affected, 1, (size_t)C);
+}
+
+static void affected_clear(unsigned char *affected, int C) {
+    if (!affected || C <= 0)
+        return;
+    memset(affected, 0, (size_t)C);
+}
+
+static void affected_dbg_list(FILE *dbg, const unsigned char *affected, int C) {
+    if (!dbg || !affected || C <= 0)
+        return;
+
+    int first = 1;
+    fprintf(dbg, "  comunidades afetadas:");
+    for (int c = 0; c < C; c++) {
+        if (!affected[c])
+            continue;
+        fprintf(dbg, "%s %d", first ? "" : ",", c);
+        first = 0;
+    }
+    if (first)
+        fprintf(dbg, " (nenhuma)");
+    fprintf(dbg, "\n");
 }
 
 /* Todos os vértices de `from` passam a `into`; não altera num_communities até compactar. */
@@ -398,34 +387,62 @@ static void merge_community_into(Partition *p, int from, int into) {
     }
 }
 
+typedef struct {
+    int from;
+    int into;
+    long margin;
+} MergeCandidate;
+
+static int cmp_merge_candidate(const void *a, const void *b) {
+    const MergeCandidate *ca = (const MergeCandidate *)a;
+    const MergeCandidate *cb = (const MergeCandidate *)b;
+
+    if (ca->margin != cb->margin)
+        return ca->margin > cb->margin ? -1 : 1;
+    if (ca->from != cb->from)
+        return ca->from < cb->from ? -1 : 1;
+    if (ca->into != cb->into)
+        return ca->into < cb->into ? -1 : 1;
+    return 0;
+}
+
 /*
- * Fase 4 — insularidade:
- * Para cada par de comunidades com aresta entre si, compara-se T_in(from) e T_cross(from,into).
- * Se T_in(from) < T_cross(from,into), funde-se from em into.
- * No máximo uma fusão por chamada; o chamador intercala Etapa 3 entre fusões sucessivas.
- * Retorna 1 se fundiu um par, senão 0.
+ * Fase 4 — filtro de insularidade em lote disjunto:
+ * 1) Um único snapshot identifica todos os pares com aresta e T_in(from) < T_cross(from,into).
+ * 2) Ordena-os por margem decrescente e seleciona um emparelhamento: cada comunidade participa
+ *    de no máximo uma fusão nesta chamada.
+ * 3) Aplica o lote sem descobrir novos candidatos e compacta os rótulos uma única vez.
+ * Retorna a quantidade de fusões. Se merged_communities != NULL, devolve um vetor recém-alocado
+ * que marca, após a compactação, todas as comunidades que absorveram outra; merged_C recebe
+ * o tamanho do vetor. O chamador deve libertá-lo.
  * `dbg` é opcional; o chamador abre/fecha o ficheiro (vários ciclos externos).
  */
-static int refine_insularity_community_merges(Partition *p, GraphCache *gc, const char *edges_file, FILE *dbg) {
+static int refine_insularity_community_merges(Partition *p, GraphCache *gc, const char *edges_file, FILE *dbg,
+                                              unsigned char **merged_communities, int *merged_C) {
 
     int C = p->num_communities;
 
+    if (merged_communities)
+        *merged_communities = NULL;
+    if (merged_C)
+        *merged_C = C;
+
     if (C <= 1) {
         partition_dbg_emit(dbg,
-                         "\n--- Fase 4 debug: uma comunidade; fim das fusões neste passo. ---\n");
+                         "\n--- Fase 4 debug: uma comunidade; fim do filtro neste passo. ---\n");
         return 0;
     }
 
     GraphStats s = graph_stats_for_partition(gc, edges_file, p);
 
-    partition_dbg_emit(dbg, "\n========== Fase 4 — insularidade / fusões (uma fusão por chamada) ==========\n");
+    partition_dbg_emit(dbg, "\n========== Fase 4 — filtro de insularidade / lote disjunto ==========\n");
     partition_dbg_emit(dbg, "  comunidades K = %d\n", C);
     partition_dbg_emit(dbg,
                          "  Par (k,j): nk nj | T_in(from) | T_cross(from,into) | fundir se T_in < T_cross\n");
 
-    long best_margin = -1;
-    int best_from = -1;
-    int best_into = -1;
+    size_t max_candidates = (size_t)C * (size_t)(C - 1) / 2;
+    MergeCandidate *candidates = malloc(max_candidates * sizeof(MergeCandidate));
+    size_t candidate_count = 0;
 
     for (int k = 0; k < C; k++) {
         for (int j = k + 1; j < C; j++) {
@@ -456,29 +473,92 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
                              "    (%2d,%2d) | %3d %3d | %4ld | %4ld | %s\n",
                              k, j, nk, nj, tin, tcross, merge_ok ? "SIM" : "não");
 
-            if (merge_ok && margin > best_margin) {
-                best_margin = margin;
-                best_from = from;
-                best_into = into;
+            if (merge_ok) {
+                candidates[candidate_count].from = from;
+                candidates[candidate_count].into = into;
+                candidates[candidate_count].margin = margin;
+                candidate_count++;
             }
         }
     }
 
     free_graph_stats(&s);
 
-    if (best_from >= 0) {
+    if (candidate_count == 0) {
+        free(candidates);
         partition_dbg_emit(dbg,
-                         "  >>> Fundir comunidade %d na %d (T_cross - T_in = %ld)\n",
-                         best_from, best_into, best_margin);
-        merge_community_into(p, best_from, best_into);
-        relabel_compact(p);
-        partition_dbg_emit(dbg, "\n--- Fim passo insularidade (1 fusão aplicada) ---\n");
-        return 1;
+                         "  >>> Paragem: nenhum par com aresta e T_in(from) < T_cross(from,into).\n");
+        partition_dbg_emit(dbg, "\n--- Fim do filtro (0 fusões) ---\n");
+        return 0;
     }
 
-    partition_dbg_emit(dbg,
-                     "  >>> Paragem: nenhum par com aresta e T_in(from) < T_cross(from,into).\n");
-    partition_dbg_emit(dbg, "\n--- Fim passo insularidade (0 fusões) ---\n");
+    qsort(candidates, candidate_count, sizeof(MergeCandidate), cmp_merge_candidate);
+
+    unsigned char *touched = calloc((size_t)C, 1);
+    unsigned char *survivor_old = calloc((size_t)C, 1);
+    int merge_count = 0;
+
+    partition_dbg_emit(dbg, "  Candidatos aprovados no snapshot: %zu\n", candidate_count);
+    for (size_t i = 0; i < candidate_count; i++) {
+        int from = candidates[i].from;
+        int into = candidates[i].into;
+
+        if (touched[from] || touched[into]) {
+            partition_dbg_emit(dbg,
+                             "  >>> Ignorar %d -> %d (margem %ld): comunidade já usada no lote\n",
+                             from, into, candidates[i].margin);
+            continue;
+        }
+
+        touched[from] = 1;
+        touched[into] = 1;
+        survivor_old[into] = 1;
+        partition_dbg_emit(dbg,
+                         "  >>> Fundir comunidade %d na %d (margem congelada = %ld)\n",
+                         from, into, candidates[i].margin);
+        merge_community_into(p, from, into);
+        merge_count++;
+    }
+
+    int *old_to_new = malloc((size_t)C * sizeof(int));
+    relabel_compact_map(p, old_to_new);
+
+    if (merged_C)
+        *merged_C = p->num_communities;
+    if (merged_communities) {
+        unsigned char *affected = calloc((size_t)p->num_communities, 1);
+        for (int old = 0; old < C; old++) {
+            if (survivor_old[old] && old_to_new[old] >= 0)
+                affected[old_to_new[old]] = 1;
+        }
+        *merged_communities = affected;
+    }
+
+    free(old_to_new);
+    free(survivor_old);
+    free(touched);
+    free(candidates);
+
+    partition_dbg_emit(dbg, "\n--- Fim do filtro (%d fusão(ões) disjunta(s) aplicada(s)) ---\n", merge_count);
+    return merge_count;
+}
+
+/*
+ * Vértice toca alguma comunidade afetada: a própria ou a de algum vizinho.
+ */
+static int touches_affected_community(int v, int **adj, const int *deg, const int *community,
+                                      const unsigned char *affected, int C) {
+
+    int cv = community[v];
+    if (cv >= 0 && cv < C && affected[cv])
+        return 1;
+
+    for (int i = 0; i < deg[v]; i++) {
+        int nb = adj[v][i];
+        int cn = community[nb];
+        if (cn >= 0 && cn < C && affected[cn])
+            return 1;
+    }
     return 0;
 }
 
@@ -544,80 +624,100 @@ static int is_border_vertex(int v, int **adj, const int *deg, const int *communi
 
 /*
  * Refinamento de bordas (twins) até estabilidade local. Retorna 1 se houve alguma migração.
- * Se dbg != NULL, escreve em Fase3_debug.txt (aberto pelo chamador): só nós de borda,
- * rótulo vértice = índice+1; por candidatura regista-se σ, τ, twins; migração só marca [MIGRAÇÃO].
- * outer_macro_cycle: índice do ciclo Etapa3↔Etapa4 (1-based) para separar secções no log.
- * Só experimenta mover v para comunidades de vizinhos (aresta direta), não todo 0…K−1.
+ * Candidatos: nós de borda (vizinho noutra comunidade) que tocam alguma comunidade em
+ * `affected_seed` (própria comunidade ou vizinho). Na 1.ª chamada externa, marcar todas
+ * as comunidades em `affected_seed`; após um lote na Etapa 4, todas as comunidades que
+ * absorveram outra são marcadas.
+ * Para cada vértice candidato, os destinos possíveis são somente as comunidades de seus
+ * vizinhos diretos.
+ * Em varreduras internas, cada migração marca a comunidade de origem para a próxima varredura.
+ * Se dbg != NULL, escreve em Fase3_debug.txt (aberto pelo chamador).
  */
 static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition *p, int n, int **adj, int *deg,
-                               unsigned char *excluded_2core, FILE *dbg, int outer_macro_cycle) {
+                               unsigned char *excluded_2core, unsigned char *affected_seed, FILE *dbg,
+                               int outer_macro_cycle) {
+
+    int C = p->num_communities;
 
     if (dbg)
         fprintf(dbg,
                 "\n############ Etapa 3 — refino de bordas | ciclo externo #%d ############\n",
                 outer_macro_cycle);
 
+    unsigned char *sweep_affected = calloc((size_t)C, 1);
+    unsigned char *next_sweep = calloc((size_t)C, 1);
+    unsigned char *candidate_seen = calloc((size_t)C, 1);
+    memcpy(sweep_affected, affected_seed, (size_t)C);
+
     int changed_any = 0;
     int changed = 1;
     int guard = 0;
+    int objective_valid = 0;
+    double current_sig = 0.0;
+    double current_tau = 0.0;
+    double current_twins = 0.0;
 
     while (changed && guard++ < n * 4) {
         changed = 0;
 
         int border_count = 0;
 
+        if (dbg) {
+            fprintf(dbg, "\n--- Varredura interna %d ---\n", guard);
+            affected_dbg_list(dbg, sweep_affected, C);
+        }
+
+        memset(next_sweep, 0, (size_t)C);
+
         for (int v = 0; v < n; v++) {
             if (excluded_2core[v])
                 continue;
             if (!is_border_vertex(v, adj, deg, p->community))
+                continue;
+            if (!touches_affected_community(v, adj, deg, p->community, sweep_affected, C))
                 continue;
 
             border_count++;
             const int vid = v + 1;
 
             int cur = p->community[v];
-            double sig0, tau0, ins0, base;
-            eval_objective_all(gc, edges_file, p, &sig0, &tau0, &ins0, &base);
+            if (!objective_valid) {
+                eval_objective_all(gc, edges_file, p, &current_sig, &current_tau, &current_twins);
+                objective_valid = 1;
+            }
+            double sig0 = current_sig;
+            double tau0 = current_tau;
+            double base = current_twins;
             int best = cur;
             double best_val = base;
+            double best_sig = sig0;
+            double best_tau = tau0;
 
             if (dbg) {
-                if (border_count == 1)
-                    fprintf(dbg,
-                            "\n--- Varredura interna %d ---\n",
-                            guard);
                 fprintf(dbg, "\n  vértice %d | comunidade atual = %d\n", vid, cur);
                 fprintf(dbg,
                         "    ficar em %d: σ=%.4f τ=%.4f twins=%.4f\n",
                         cur, sig0, tau0, base);
             }
 
-            int du = deg[v];
-            int *nbr_comm = malloc((size_t)(du > 0 ? du : 1) * sizeof(int));
-            int nn = 0;
-            for (int i = 0; i < du; i++) {
-                int cn = p->community[adj[v][i]];
-                if (cn >= 0 && cn != cur)
-                    nbr_comm[nn++] = cn;
-            }
-            qsort(nbr_comm, (size_t)nn, sizeof(int), cmp_int);
-
-            int ci = 0;
-            while (ci < nn) {
-                int c = nbr_comm[ci];
+            memset(candidate_seen, 0, (size_t)C);
+            for (int i = 0; i < deg[v]; i++) {
+                int c = p->community[adj[v][i]];
+                if (c < 0 || c >= C || c == cur || candidate_seen[c])
+                    continue;
+                candidate_seen[c] = 1;
                 p->community[v] = c;
-                double sigc, tauc, insc, twc;
-                eval_objective_all(gc, edges_file, p, &sigc, &tauc, &insc, &twc);
+                double sigc, tauc, twc;
+                eval_objective_all(gc, edges_file, p, &sigc, &tauc, &twc);
                 if (dbg)
                     fprintf(dbg, "    mover para %d: σ=%.4f τ=%.4f twins=%.4f\n", c, sigc, tauc, twc);
                 if (twc > best_val) {
                     best_val = twc;
                     best = c;
+                    best_sig = sigc;
+                    best_tau = tauc;
                 }
-                while (ci < nn && nbr_comm[ci] == c)
-                    ci++;
             }
-            free(nbr_comm);
 
             p->community[v] = best;
 
@@ -627,14 +727,24 @@ static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition
             if (best != cur) {
                 changed = 1;
                 changed_any = 1;
+                current_sig = best_sig;
+                current_tau = best_tau;
+                current_twins = best_val;
+                if (cur >= 0 && cur < C)
+                    next_sweep[cur] = 1;
             }
         }
 
         if (dbg && border_count == 0)
             fprintf(dbg,
-                    "\n--- Varredura interna %d — nenhum nó de borda (nada a listar) ---\n",
-                    guard);
+                    "  nenhum candidato de borda na área afetada\n");
+
+        memcpy(sweep_affected, next_sweep, (size_t)C);
     }
+
+    free(next_sweep);
+    free(sweep_affected);
+    free(candidate_seen);
 
     if (dbg)
         fprintf(dbg,
@@ -751,14 +861,12 @@ static void print_partitioner_stage(const char *titulo, GraphCache *gc, const ch
 
     GraphStats s = graph_stats_for_partition(gc, edges_file, p);
 
-    double sigma, tau, ins;
-    objective_metrics(&s, p, &sigma, &tau, &ins);
+    double sigma, tau;
+    objective_metrics(&s, p, &sigma, &tau);
 
     fprintf(stdout, "  integridade:      %.6f\n", sigma);
     fprintf(stdout, "  atratividade:     %.6f\n", tau);
-    fprintf(stdout, "  insularidade:       %.6f\n", ins);
     fprintf(stdout, "  twins:        %.6f\n", sigma * tau);
-    fprintf(stdout, "  triplete:   %.6f\n", sigma * tau * ins);
     fprintf(stdout, "  modularidade Q:     %.6f\n", modularity(&s, p));
 
     free_graph_stats(&s);
@@ -933,24 +1041,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             &gc, edges_file, &p, debug);
     }
 
-    /* Fase 2: órfãos (-1) — twins só entre comunidades dos vizinhos; várias passagens se necessário. */
-
-    for (int pass = 0; pass < n; pass++) {
-        int progress = 0;
-        for (int v = 0; v < n; v++) {
-            if (excluded_2core[v])
-                continue;
-            if (!is_orphan[v])
-                continue;
-            if (p.community[v] >= 0)
-                continue;
-            if (assign_vertex_max_twins(&gc, edges_file, &p, v, adj, deg, 1))
-                progress = 1;
-        }
-        if (!progress)
-            break;
-    }
-
+    /* Fase 2: órfãos (-1) — maximização de twins entre todas as comunidades. */
     for (int v = 0; v < n; v++) {
         if (excluded_2core[v])
             continue;
@@ -958,7 +1049,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             continue;
         if (p.community[v] >= 0)
             continue;
-        assign_vertex_max_twins(&gc, edges_file, &p, v, adj, deg, 0);
+        assign_vertex_max_twins(&gc, edges_file, &p, v);
     }
     free(is_orphan);
 
@@ -973,9 +1064,9 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
 
     /*
      * Etapas 3 e 4:
-     *   Cada volta: Etapa 3 (refino de bordas) → Etapa 4 (no máximo uma fusão).
-     *   Repete enquanto houver migração na Etapa 3 ou fusão na Etapa 4 — a Etapa 4 pode
-     *   fundir várias vezes seguidas sem nova migração de borda (uma fusão por volta).
+     *   Cada volta: Etapa 3 (refino de bordas) → Etapa 4 (lote de fusões disjuntas).
+     *   Os candidatos do lote vêm de um único snapshot; novos candidatos só podem surgir
+     *   depois do refino de borda da volta seguinte.
      */
 
     FILE *f3_dbg = NULL;
@@ -992,7 +1083,8 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             fprintf(f3_dbg,
                     "Etapa 3 — debug do refino de bordas\n"
                     "Objetivo: maximizar twins = σ·τ global; por candidatura listam-se σ, τ e twins.\n"
-                    "Só nós de borda; rótulos 1…n (índice + 1). Migração: linha \"=> [MIGRAÇÃO]\".\n\n");
+                    "Candidatos: nós de borda tocando comunidades afetadas; rótulos 1…n (índice + 1).\n"
+                    "Migração: linha \"=> [MIGRAÇÃO]\"; comunidade de origem entra na próxima varredura interna.\n\n");
         }
         f4_dbg = fopen(path4, "w");
         if (!f4_dbg)
@@ -1003,14 +1095,19 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     int fase4_round = 0;
     int extra_rounds = 0;
     int guard = 0;
+    int affected_C = p.num_communities;
+    unsigned char *affected_seed = calloc((size_t)affected_C, 1);
+    affected_mark_all(affected_seed, affected_C);
 
     while (guard++ < 512) {
         int borders_changed;
-        int merged;
+        int merged_count;
+        int merged_C = 0;
+        unsigned char *merged_communities = NULL;
 
         round++;
         borders_changed =
-            refine_border_twins(&gc, edges_file, &p, n, adj, deg, excluded_2core, f3_dbg, round);
+            refine_border_twins(&gc, edges_file, &p, n, adj, deg, excluded_2core, affected_seed, f3_dbg, round);
         if (output_dir && debug && (borders_changed || round == 1)) {
             char part_name[128];
             char plot_name[128];
@@ -1028,9 +1125,13 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         if (f4_dbg && fase4_round > 1)
             fprintf(f4_dbg, "\n########## Fase 4 — chamada #%d ##########\n", fase4_round);
 
-        merged = refine_insularity_community_merges(&p, &gc, edges_file, f4_dbg);
-        if (merged) {
-            extra_rounds++;
+        merged_count =
+            refine_insularity_community_merges(&p, &gc, edges_file, f4_dbg, &merged_communities, &merged_C);
+        if (merged_count > 0) {
+            extra_rounds += merged_count;
+            free(affected_seed);
+            affected_C = merged_C;
+            affected_seed = merged_communities;
             if (output_dir && debug) {
                 char part_name[128];
                 char plot_name[128];
@@ -1038,16 +1139,24 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
                 char pl_title[160];
                 snprintf(part_name, sizeof(part_name), "fase4_loop%02d.txt", fase4_round);
                 snprintf(plot_name, sizeof(plot_name), "fase4_loop%02d.png", fase4_round);
-                snprintf(st_title, sizeof(st_title), "Loop %d — Etapa 4 (fusão única)", fase4_round);
-                snprintf(pl_title, sizeof(pl_title), "fase4 loop %d", fase4_round);
+                snprintf(st_title, sizeof(st_title), "Loop %d — Etapa 4 (%d fusões disjuntas)", fase4_round,
+                         merged_count);
+                snprintf(pl_title, sizeof(pl_title), "fase4 loop %d (%d fusões)", fase4_round, merged_count);
                 checkpoint_partition_and_plot(output_dir, edges_file, &gc, &p, part_name, plot_name, st_title,
                                                 pl_title, vertex_orig_ids, debug);
             }
+        } else {
+            free(merged_communities);
         }
 
-        if (!borders_changed && !merged)
+        if (!borders_changed && merged_count == 0)
             break;
+
+        if (merged_count == 0)
+            affected_clear(affected_seed, affected_C);
     }
+
+    free(affected_seed);
 
     if (f3_dbg)
         fclose(f3_dbg);
@@ -1063,15 +1172,14 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
                 "  Aviso: limite de 512 voltas Etapa 3↔4 — possível não convergência.\n");
 
     /*
-     * Fora do 2-core: ainda com community == -1; escolher comunidade que maximiza twins (igual F2).
+     * Fora do 2-core: ainda com community == -1; escolher, entre todas, a comunidade que maximiza twins.
      */
     {
         int n_out_core = 0;
         for (int v = 0; v < n; v++) {
             if (p.community[v] >= 0)
                 continue;
-            if (!assign_vertex_max_twins(&gc, edges_file, &p, v, adj, deg, 1))
-                assign_vertex_max_twins(&gc, edges_file, &p, v, adj, deg, 0);
+            assign_vertex_max_twins(&gc, edges_file, &p, v);
             n_out_core++;
         }
         if (n_out_core > 0 && debug)

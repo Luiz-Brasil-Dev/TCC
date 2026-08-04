@@ -6,7 +6,7 @@
  *
  * Lê arestas (texto ou binário), remove duplicatas (min,max), constrói adjacências e:
  *   - conta triângulos internos por comunidade e triângulos “mistos” só entre dois rótulos
- *     (insularidade em objective.c);
+ *     (filtro de insularidade no particionador);
  *   - numa passagem pelas arestas únicas: graus, dvk, arestas internas/corte e inter_edges.
  *
  * Rótulos p->community[i] < 0: vértice fora da partição (não contabilizado; arestas

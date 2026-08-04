@@ -16,7 +16,7 @@ Os IDs nos ficheiros de arestas podem ser **quaisquer inteiros não negativos** 
 - **Segundo argumento:** diretório de saída (criado se não existir). Pode ser omitido em chamadas programáticas (`output_dir = NULL`).
 - **`--debug` / `-d`:** diagnóstico no terminal, `Fase1.txt` / `Fase2.txt`, checkpoints `fase3_loop*` / `fase4_loop*`, `Fase3_debug.txt`, `Fase4_debug.txt`, PNGs e NMI (se existir ground truth).
 
-No fim, o programa imprime **modularidade Q**, **twins (σ·τ)** e **triplete (σ·τ·ι)** sobre a partição **final** (incluindo vértices antes fora do 2-core), via `objective.c`.
+No fim, o programa imprime **modularidade Q** e **twins (σ·τ)** sobre a partição **final** (incluindo vértices antes fora do 2-core), via `objective.c`.
 
 ## Formato da partição
 
@@ -29,11 +29,10 @@ No fim, o programa imprime **modularidade Q**, **twins (σ·τ)** e **triplete (
 
 | Nome | Fórmula (conceito) | Uso no particionador |
 |------|---------------------|----------------------|
-| **twins** | σ · τ | Etapa 2 (órfãos: comunidades dos vizinhos), Etapa 3 (bordas: vizinhos), etapa final (fora do 2-core: vizinhos + fallback) |
-| **triplete** | σ · τ · ι | Diagnóstico; Etapa 4 usa critério em triângulos (ver abaixo), não maximiza triplete diretamente |
+| **twins** | σ · τ | Etapa 2 e etapa final: todas as comunidades; Etapa 3: somente comunidades dos vizinhos diretos |
 
 - **σ (integridade)** e **τ (atratividade):** a partir de `GraphStats` (arestas internas, tamanhos, **`tvk`** [intensidade triangular por vértice e comunidade] para τ, etc.).
-- **ι (insularidade):** `insularity()` — média de termos ψ por par de comunidades (menor vs maior: T_in vs E_x).
+- **Insularidade:** filtro de fusão da Etapa 4, baseado na comparação entre T_in e T_cross; não produz valor numérico.
 
 ## Etapas do algoritmo
 
@@ -61,36 +60,39 @@ No fim, o programa imprime **modularidade Q**, **twins (σ·τ)** e **triplete (
 
 ### 5. Etapa 2 — órfãos de triângulo
 
-- Para cada órfão ainda com `-1`, testam-se apenas as **comunidades dos vizinhos já rotulados** (`community ≥ 0`) e escolhe-se a que **maximiza twins** (σ·τ global).
-- **Várias passagens** sobre os órfãos até não haver progresso (propaga atribuição em cadeias de órfãos ligados entre si).
-- Se, numa passagem, nenhum vizinho tiver comunidade rotulada, usa-se **fallback**: varredura em todas as comunidades `0 … K−1` (casos raros no fim da ordem de processamento).
+- Para cada órfão ainda com `-1`, testam-se todas as comunidades existentes e escolhe-se a que **maximiza twins** (σ·τ global).
 
 ### 6. Ciclo Etapa 3 ↔ Etapa 4 (até convergência)
 
-Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** fusão na Etapa 4 (limite externo: **512 voltas**). Em cada volta corre-se **primeiro** a Etapa 3 e **depois** a Etapa 4 (no máximo uma fusão). Isto permite várias fusões seguidas na Etapa 4 **sem** exigir nova migração de borda entre elas — necessário quando só se funde **uma** comunidade por chamada.
+Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** ao menos uma fusão na Etapa 4 (limite externo: **512 voltas**). Em cada volta corre-se primeiro a Etapa 3 até à estabilidade local e, em seguida, a Etapa 4 aplica um **lote de fusões disjuntas**. Assim, comunidades independentes podem ser fundidas na mesma volta, mas uma comunidade não participa de duas fusões sem que antes ocorra uma nova etapa de refino de bordas.
 
 #### Etapa 3 — refino de bordas (twins)
 
 - Só **vértices de fronteira** (vizinho noutra comunidade); excluídos 2-core não participam.
-- Candidatos a comunidade: apenas **comunidades de vizinhos** (aresta direta), não todo `0 … K−1`.
-- Para cada um, testa-se mudar de comunidade se **twins** global aumenta; várias **varreduras** até estabilizar (limite `4n` varreduras por chamada à Etapa 3).
+- **Área de atuação:** candidatos devem tocar alguma **comunidade afetada** (comunidade própria ou de algum vizinho). Na **primeira rodada externa**, todas as comunidades estão afetadas; após um lote da Etapa 4, todas as comunidades que absorveram outra (já pós-`relabel_compact`) semeiam a próxima rodada; sem fusão, não há nova semente externa.
+- **Varreduras internas:** usa-se um snapshot das afetadas; cada migração marca a **comunidade de origem** para a varredura interna seguinte (propagação local até estabilizar).
+- Candidatos a comunidade destino: somente as comunidades dos vizinhos diretos do vértice.
+- Para cada candidato, testa-se mudar de comunidade se **twins** global aumenta; várias **varreduras** até estabilizar (limite `4n` varreduras por chamada à Etapa 3).
+- **Cache do objetivo-base:** σ, τ e twins da partição corrente são calculados uma vez e reutilizados ao avaliar o próximo vértice. Quando ocorre uma migração, o cache passa diretamente a guardar os valores da candidatura vencedora; quando o vértice permanece onde estava, o cache continua válido. Isso elimina uma reconstrução redundante de `GraphStats` por vértice sem alterar as decisões do algoritmo.
 
-#### Etapa 4 — fusões por insularidade (nível de comunidade)
+#### Etapa 4 — filtro de insularidade com emparelhamento disjunto
 
-- `refine_insularity_community_merges`: para cada par `(k,j)` **com aresta** entre comunidades, define-se `from` / `into` pela **menor cardinalidade** (empate: menor índice de comunidade).
-- Compara-se **T_in(from)** (triângulos internos da menor) com **T_cross(from, into)** (triângulos com vértices apenas em `from` ∪ `into`).
-- Se **T_in < T_cross** e há aresta entre as comunidades, o par é **candidato**; escolhe-se o candidato com maior **T_cross − T_in** e funde-se `from` em `into`, depois **`relabel_compact`**.
-- **Uma fusão** por chamada à Etapa 4.
-- Cada decisão usa `compute_graph_stats` sobre a partição atual.
+- No início da chamada, `refine_insularity_community_merges` produz um **único snapshot estatístico** da partição após o refino de bordas.
+- Para cada par `(k,j)` **com aresta** entre comunidades, define-se `from` / `into` pela **menor cardinalidade** (empate: menor índice de comunidade).
+- Compara-se **T_in(from)** (triângulos internos da menor) com **T_cross(from, into)** (triângulos com vértices apenas em `from` ∪ `into`). O par entra na lista congelada de candidatos quando **T_in < T_cross**.
+- Os candidatos são ordenados por **T_cross − T_in** decrescente; empates são resolvidos deterministicamente pelos rótulos `from` e `into`.
+- A seleção percorre essa ordem e aceita o par somente se nenhuma das duas comunidades já tiver sido utilizada no lote. Logo, cada comunidade participa de **no máximo uma fusão por chamada**.
+- O lote não descobre nem admite novos candidatos depois da primeira análise. Como as fusões aceitas são disjuntas, cada condição aprovada permanece independente das demais; qualquer nova possibilidade estrutural aguarda o refino de bordas da volta seguinte.
+- Todas as fusões selecionadas são aplicadas mantendo temporariamente os rótulos antigos. Ao final, executa-se **uma única compactação** dos rótulos, e todas as comunidades absorventes são marcadas como afetadas para a próxima Etapa 3.
 
 ### 7. Checkpoints `fase3_loopNN` / `fase4_loopNN`
 
 - **`fase3_loop01`**: sempre após a primeira volta da Etapa 3; **`fase3_loopNN`** seguintes só se houve migração de borda nessa volta.
-- **`fase4_loopNN`**: após cada volta da Etapa 4 em que ocorreu **pelo menos uma fusão** (`NN` = número da chamada à Etapa 4).
+- **`fase4_loopNN`**: após cada chamada da Etapa 4 em que ocorreu **pelo menos uma fusão do lote** (`NN` = número da chamada à Etapa 4).
 
 ### 8. Etapa final — fora do 2-core
 
-- Cada vértice com `community < 0`: primeiro **twins** entre comunidades dos vizinhos; se não houver candidato, **varredura completa** (mesma política da Etapa 2).
+- Cada vértice com `community < 0` é atribuído à comunidade que maximiza **twins** entre todas as comunidades existentes.
 
 ### 9. Ficheiros finais
 
@@ -102,16 +104,16 @@ Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** f
 |----------|------------|
 | `vertex_ids.txt` | Linha `i` = ID original do vértice denso `i` (uma vez por execução com saída; sobrescrito em cada checkpoint que grava partição). |
 | `Fase1.txt` | Gulosa + 2-core (`-1` onde aplicável); só com `--debug`. |
-| `Fase2.txt` | Após órfãos de triângulo (twins entre vizinhos); só com `--debug`. |
+| `Fase2.txt` | Após órfãos de triângulo (twins entre todas as comunidades); só com `--debug`. |
 | `fase3_loopNN.txt` / `.png` | Com `--debug`: após Etapa 3 com migração na volta `NN` (sempre `fase3_loop01` na primeira volta) |
-| `fase4_loopNN.txt` / `.png` | Com `--debug`: após cada fusão na Etapa 4 (`NN` = índice da chamada) |
+| `fase4_loopNN.txt` / `.png` | Com `--debug`: após cada lote não vazio de fusões disjuntas na Etapa 4 (`NN` = índice da chamada) |
 | `partitions.txt` | Partição completa (inclui antigos `-1` do 2-core até à atribuição final); formato `índice_denso comunidade`. |
-| `Fase3_debug.txt` | Com `--debug`: refino de bordas (nós **1…n**, σ, τ e twins por candidatura; `[MIGRAÇÃO]` só se migrou) |
-| `Fase4_debug.txt` | Com `--debug`: traço das fusões (pares, T_in, T_cross, decisão) |
+| `Fase3_debug.txt` | Com `--debug`: refino de bordas (nós **1…n**, σ, τ e twins por candidatura; `[MIGRAÇÃO]` só se migrou; comunidades afetadas por varredura interna) |
+| `Fase4_debug.txt` | Com `--debug`: snapshot dos pares, T_in, T_cross, margem, seleção disjunta e fusões aplicadas |
 
 ## Avaliação externa
 
-O programa **`sim`** lê uma partição gravada e imprime Q, twins e triplete, sem rerodar o particionador.
+O programa **`sim`** lê uma partição gravada e imprime Q, integridade, atratividade e twins, sem rerodar o particionador.
 
 ---
 
