@@ -18,6 +18,9 @@ typedef struct {
 
     int *community_size;
 
+    /* E_k: eficiência global (Latora–Marchiori) do subgrafo induzido por C_k */
+    double *community_efficiency;
+
     /* dvk[v][k] = número de vizinhos do nó v na comunidade k */
     int **dvk;
 

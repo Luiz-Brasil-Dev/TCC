@@ -239,6 +239,87 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
 }
 
 /*
+ * E_k = (1 / (n_k(n_k-1))) sum_{u!=v in C_k} 1/l(u,v); 0 se n_k <= 1 ou par desconectado.
+ * BFS no subgrafo induzido por C_k (arestas só entre membros da comunidade).
+ */
+static void compute_community_efficiency(int n, int **adj, const int *deg, const Partition *p, int C,
+                                         const int *community_size, double *community_efficiency) {
+
+    for (int k = 0; k < C; k++)
+        community_efficiency[k] = 0.0;
+
+    int *members = malloc((size_t)n * sizeof(int));
+    int *dist = malloc((size_t)n * sizeof(int));
+    int *queue = malloc((size_t)n * sizeof(int));
+
+    if (!members || !dist || !queue) {
+        fprintf(stderr, "graph_stats: falha ao alocar buffers para eficiência comunitária.\n");
+        free(members);
+        free(dist);
+        free(queue);
+        exit(1);
+    }
+
+    for (int k = 0; k < C; k++) {
+        int nk = community_size[k];
+        if (nk <= 1)
+            continue;
+
+        int mcount = 0;
+        for (int v = 0; v < n; v++) {
+            if (p->community[v] == k)
+                members[mcount++] = v;
+        }
+
+        double sum_inv = 0.0;
+
+        for (int mi = 0; mi < mcount; mi++) {
+            int src = members[mi];
+
+            for (int v = 0; v < n; v++)
+                dist[v] = -1;
+            dist[src] = 0;
+
+            int qh = 0;
+            int qt = 0;
+            queue[qt++] = src;
+
+            while (qh < qt) {
+                int u = queue[qh++];
+                int du = dist[u];
+                const int *nu = adj[u];
+                int degu = deg[u];
+
+                for (int i = 0; i < degu; i++) {
+                    int w = nu[i];
+                    if (p->community[w] != k)
+                        continue;
+                    if (dist[w] >= 0)
+                        continue;
+                    dist[w] = du + 1;
+                    queue[qt++] = w;
+                }
+            }
+
+            for (int mj = 0; mj < mcount; mj++) {
+                int dst = members[mj];
+                if (dst == src)
+                    continue;
+                int d = dist[dst];
+                if (d > 0)
+                    sum_inv += 1.0 / (double)d;
+            }
+        }
+
+        community_efficiency[k] = sum_inv / ((double)nk * (double)(nk - 1));
+    }
+
+    free(members);
+    free(dist);
+    free(queue);
+}
+
+/*
  * Preenche GraphStats a partir de arestas únicas e adjacências já construídas (adj não é libertado aqui).
  * deg é copiado para s.degree; pairs não é libertado aqui (pertence ao chamador).
  */
@@ -331,6 +412,13 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
             degree_sum[c] += degree[i];
     }
 
+    double *community_efficiency = calloc((size_t)C, sizeof(double));
+    if (!community_efficiency) {
+        fprintf(stderr, "graph_stats: falha ao alocar community_efficiency.\n");
+        exit(1);
+    }
+    compute_community_efficiency(n, adj, degree, p, C, community_size, community_efficiency);
+
     GraphStats s;
 
     s.n = n;
@@ -342,6 +430,7 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
     s.degree_sum = degree_sum;
     s.cut_edges = cut_edges;
     s.community_size = community_size;
+    s.community_efficiency = community_efficiency;
     s.dvk = dvk;
     s.tvk = tvk;
     s.inter_edges = inter_edges;
@@ -438,4 +527,5 @@ void free_graph_stats(GraphStats *s) {
     free(s->degree_sum);
     free(s->cut_edges);
     free(s->community_size);
+    free(s->community_efficiency);
 }

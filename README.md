@@ -22,7 +22,7 @@ Os alvos `optim`, `sim` e `eval_nmi` estão definidos no `Makefile`. Os programa
 
 ### Script `run_optim_plots.sh`
 
-Ordem: **`./optim`** → **`eval_nmi`** (ground truth vs `partitions.txt` no diretório de saída, se houver ground truth) → **`plot_partition.py`** para `Fase1.png`, `Fase2.png` e `partitions.png` (final; não gera `Fase3.png`/`Fase4.png` — o `optim` já grava `fase3_loopNN.*` / `fase4_loopNN.*`). Ficheiros `Fase3_debug.txt` / `Fase4_debug.txt` são só texto para análise.
+Ordem: **`./optim`** → **`eval_nmi`** (ground truth vs `partitions.txt` no diretório de saída, se houver ground truth) → **`plot_partition.py`** para `Fase1.png`, `Fase2.png` e `partitions.png` (final; não gera `Fase3.png`/`Fase4.png` — o `optim` já grava `fase3_loopNN.*` / `fase4_loopNN.*`). Ficheiros `Fase1_debug.txt`, `Fase2_debug.txt`, `Fase3_debug.txt` e `Fase4_debug.txt` são só texto para análise.
 
 ```bash
 chmod +x run_optim_plots.sh   # uma vez
@@ -71,10 +71,12 @@ Variável opcional: `PYTHON=/caminho/python3`. O script assume `optim`, `eval_nm
 |----------|----------|
 | `vertex_ids.txt` | Mapeamento índice denso → ID original do vértice nas arestas (linha `i` = ID do vértice interno `i`). |
 | `Fase1.txt` | Após gulosa e 2-core (`-1` onde aplicável); só com `--debug`. |
+| `Fase1_debug.txt` | Com `--debug`: triângulos por vértice (ordem gulosa), rótulo pós-2-core e resumo. |
 | `Fase2.txt` | Após órfãos de **triângulo** (twins); fora do 2-core continuam `-1`; só com `--debug`. |
+| `Fase2_debug.txt` | Com `--debug`: σ, τ e twins por candidatura de cada órfão; comunidade escolhida. |
 | `fase3_loopNN.txt` / `.png` | Com `--debug`: após Etapa 3 com migração na volta `NN` (sempre `fase3_loop01` na primeira volta). |
 | `fase4_loopNN.txt` / `.png` | Com `--debug`: após cada fusão na Etapa 4 (`NN` = índice da chamada). |
-| `Fase3_debug.txt` | Com `--debug`: refino de bordas (vértices **1…n**, σ, τ, twins por candidatura; comunidades afetadas por varredura; `[MIGRAÇÃO]` quando há mudança). |
+| `Fase3_debug.txt` | Com `--debug`: refino de bordas (vértices **0…n-1**, σ, τ, twins por candidatura; comunidades afetadas por varredura; `[MIGRAÇÃO]` quando há mudança). |
 | `Fase4_debug.txt` | Com `--debug`: fusões por insularidade (pares, T_in, T_cross, decisão). |
 | `partitions.txt` | Partição **completa** (após atribuir fora do 2-core); usada em NMI / `sim`. |
 
@@ -124,7 +126,7 @@ No fim, `optim` usa `compute_graph_stats` + `objective_metrics` para as métrica
 ## Métricas (`objective.c` / `objective.h`)
 
 - **Modularidade Q** — definida clássica a partir de arestas internas e graus por comunidade.
-- **Integridade σ** e **atratividade τ** — conforme `objective.c` (integridade: arestas internas e tamanhos por comunidade; atratividade: matriz **`tvk`** — intensidade triangular por vértice e comunidade —, engajamento **η** = fração de \(t_{v,k}\) sobre todas as comunidades).
+- **Integridade σ** e **atratividade τ** — conforme `objective.c` (integridade: eficiência global de Latora–Marchiori \(E_k\) no subgrafo induzido de cada comunidade, agregada como \(\sigma = \frac{1}{n}\sum_k n_k E_k\); atratividade: matriz **`tvk`** — intensidade triangular por vértice e comunidade —, engajamento **η** = \(t_{v,k}/(t_{v,k}+t_v^{\max})\) com \(t_v^{\max}=\max_{i\neq k}t_{v,i}\)).
 - **Twins** — σ·τ.
 
 A insularidade não é uma métrica numérica. Na Etapa 4, ela atua como filtro de fusão ao comparar **T_in** da comunidade menor com **T_cross** (triângulos com vértices apenas nas duas comunidades). O `Fase4_debug.txt` regista pares, tamanhos, T_in, T_cross e a decisão.

@@ -14,7 +14,7 @@ Os IDs nos ficheiros de arestas podem ser **quaisquer inteiros não negativos** 
 
 - **Primeiro argumento:** ficheiro de arestas (texto: um par `u v` por linha; ou `.bin` com pares `int32_t`, como em `graph_stats.c`). Os valores são IDs do dataset; o remapeamento denso é interno.
 - **Segundo argumento:** diretório de saída (criado se não existir). Pode ser omitido em chamadas programáticas (`output_dir = NULL`).
-- **`--debug` / `-d`:** diagnóstico no terminal, `Fase1.txt` / `Fase2.txt`, checkpoints `fase3_loop*` / `fase4_loop*`, `Fase3_debug.txt`, `Fase4_debug.txt`, PNGs e NMI (se existir ground truth).
+- **`--debug` / `-d`:** diagnóstico no terminal, `Fase1.txt` / `Fase2.txt`, `Fase1_debug.txt` / `Fase2_debug.txt`, checkpoints `fase3_loop*` / `fase4_loop*`, `Fase3_debug.txt`, `Fase4_debug.txt`, PNGs e NMI (se existir ground truth).
 
 No fim, o programa imprime **modularidade Q** e **twins (σ·τ)** sobre a partição **final** (incluindo vértices antes fora do 2-core), via `objective.c`.
 
@@ -31,7 +31,7 @@ No fim, o programa imprime **modularidade Q** e **twins (σ·τ)** sobre a parti
 |------|---------------------|----------------------|
 | **twins** | σ · τ | Etapa 2 e etapa final: todas as comunidades; Etapa 3: somente comunidades dos vizinhos diretos |
 
-- **σ (integridade)** e **τ (atratividade):** a partir de `GraphStats` (arestas internas, tamanhos, **`tvk`** [intensidade triangular por vértice e comunidade] para τ, etc.).
+- **σ (integridade)** e **τ (atratividade):** a partir de `GraphStats` (eficiência global \(E_k\) por comunidade via caminhos mínimos no subgrafo induzido; **`tvk`** [intensidade triangular por vértice e comunidade] para τ, etc.).
 - **Insularidade:** filtro de fusão da Etapa 4, baseado na comparação entre T_in e T_cross; não produz valor numérico.
 
 ## Etapas do algoritmo
@@ -104,11 +104,13 @@ Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** a
 |----------|------------|
 | `vertex_ids.txt` | Linha `i` = ID original do vértice denso `i` (uma vez por execução com saída; sobrescrito em cada checkpoint que grava partição). |
 | `Fase1.txt` | Gulosa + 2-core (`-1` onde aplicável); só com `--debug`. |
+| `Fase1_debug.txt` | Com `--debug`: triângulos por vértice (ordem gulosa), rótulo pós-2-core e resumo (órfãos, fora do 2-core). |
 | `Fase2.txt` | Após órfãos de triângulo (twins entre todas as comunidades); só com `--debug`. |
+| `Fase2_debug.txt` | Com `--debug`: σ, τ e twins por candidatura de cada órfão; comunidade escolhida. |
 | `fase3_loopNN.txt` / `.png` | Com `--debug`: após Etapa 3 com migração na volta `NN` (sempre `fase3_loop01` na primeira volta) |
 | `fase4_loopNN.txt` / `.png` | Com `--debug`: após cada lote não vazio de fusões disjuntas na Etapa 4 (`NN` = índice da chamada) |
 | `partitions.txt` | Partição completa (inclui antigos `-1` do 2-core até à atribuição final); formato `índice_denso comunidade`. |
-| `Fase3_debug.txt` | Com `--debug`: refino de bordas (nós **1…n**, σ, τ e twins por candidatura; `[MIGRAÇÃO]` só se migrou; comunidades afetadas por varredura interna) |
+| `Fase3_debug.txt` | Com `--debug`: refino de bordas (nós **0…n-1**, σ, τ e twins por candidatura; `[MIGRAÇÃO]` só se migrou; comunidades afetadas por varredura interna) |
 | `Fase4_debug.txt` | Com `--debug`: snapshot dos pares, T_in, T_cross, margem, seleção disjunta e fusões aplicadas |
 
 ## Avaliação externa

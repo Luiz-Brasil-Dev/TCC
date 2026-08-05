@@ -259,36 +259,94 @@ static void eval_objective_all(GraphCache *gc, const char *edges_file, Partition
     free_graph_stats(&s);
 }
 
-/* avalia twins (σ·τ). */
-
-static double eval_twins(GraphCache *gc, const char *edges_file, Partition *p) {
-
-    double sig, tau, tw;
-    eval_objective_all(gc, edges_file, p, &sig, &tau, &tw);
-    return tw;
-}
-
 /* Coloca v na comunidade, entre todas as existentes, que maximiza twins global. */
-static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Partition *p, int v) {
+static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Partition *p, int v, FILE *dbg) {
 
     int cur = p->community[v];
     int best_c = cur >= 0 ? cur : 0;
     double best_obj = -1.0;
+    double best_sig = 0.0;
+    double best_tau = 0.0;
 
     if (p->num_communities <= 0)
         return 0;
 
+    if (dbg)
+        fprintf(dbg, "\n  órfão %d\n", v);
+
     for (int c = 0; c < p->num_communities; c++) {
         p->community[v] = c;
-        double o = eval_twins(gc, edges_file, p);
-        if (o > best_obj) {
-            best_obj = o;
+        double sig, tau, tw;
+        eval_objective_all(gc, edges_file, p, &sig, &tau, &tw);
+        if (dbg)
+            fprintf(dbg, "    comunidade %d: σ=%.4f τ=%.4f twins=%.4f\n", c, sig, tau, tw);
+        if (tw > best_obj) {
+            best_obj = tw;
             best_c = c;
+            best_sig = sig;
+            best_tau = tau;
         }
     }
 
     p->community[v] = best_c;
+    if (dbg)
+        fprintf(dbg,
+                "    => escolhida comunidade %d (σ=%.4f τ=%.4f twins=%.4f)\n",
+                best_c, best_sig, best_tau, best_obj);
     return 1;
+}
+
+static void write_fase1_debug(const char *output_dir, int n, const NodeTri *order, const int *tri_count,
+                              const Partition *p, const unsigned char *is_orphan,
+                              const unsigned char *excluded_2core, int num_comm) {
+
+    char path[4096];
+    join_path(path, sizeof(path), output_dir, "Fase1_debug.txt");
+    FILE *dbg = fopen(path, "w");
+    if (!dbg) {
+        perror("Fase1_debug.txt");
+        return;
+    }
+
+    fprintf(dbg,
+            "Etapa 1 — debug da formação inicial de comunidades\n"
+            "Critério: quantidade de triângulos em que cada vértice participa (tri_count).\n"
+            "Ordem gulosa: maior tri_count primeiro.\n"
+            "Rótulos: 0…n-1 (índice denso, alinhado ao plot). Comunidade -1 = órfão ou fora do 2-core.\n\n");
+
+    int n_orphan = 0;
+    int n_out_core = 0;
+    int n_assigned = 0;
+
+    fprintf(dbg, "--- Vértices (ordem gulosa) ---\n");
+    for (int t = 0; t < n; t++) {
+        int v = order[t].idx;
+        const int vid = v;
+        int c = p->community[v];
+        const char *status;
+
+        if (excluded_2core[v]) {
+            status = "fora_2core";
+            n_out_core++;
+        } else if (is_orphan[v]) {
+            status = "órfão";
+            n_orphan++;
+        } else {
+            status = "atribuído";
+            n_assigned++;
+        }
+
+        fprintf(dbg,
+                "  vértice %d | triângulos = %d | comunidade = %d | %s\n",
+                vid, tri_count[v], c, status);
+    }
+
+    fprintf(dbg, "\n--- Resumo ---\n");
+    fprintf(dbg, "  comunidades abertas: %d\n", num_comm);
+    fprintf(dbg, "  órfãos de triângulo: %d\n", n_orphan);
+    fprintf(dbg, "  fora do 2-core: %d\n", n_out_core);
+    fprintf(dbg, "  atribuídos na gulosa: %d\n", n_assigned);
+    fclose(dbg);
 }
 
 static void partition_dbg_emit(FILE *dbg, const char *fmt, ...) {
@@ -678,7 +736,7 @@ static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition
                 continue;
 
             border_count++;
-            const int vid = v + 1;
+            const int vid = v;
 
             int cur = p->community[v];
             if (!objective_valid) {
@@ -1029,6 +1087,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
 
     if (output_dir && debug) {
         ensure_output_dir(output_dir);
+        write_fase1_debug(output_dir, n, order, tri_count, &p, is_orphan, excluded_2core, num_comm);
         save_partition_in_dir(output_dir, "Fase1.txt", &p, vertex_orig_ids);
     } else if (output_dir) {
         ensure_output_dir(output_dir);
@@ -1042,6 +1101,21 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     }
 
     /* Fase 2: órfãos (-1) — maximização de twins entre todas as comunidades. */
+    FILE *f2_dbg = NULL;
+    if (output_dir && debug) {
+        char path2[4096];
+        join_path(path2, sizeof(path2), output_dir, "Fase2_debug.txt");
+        f2_dbg = fopen(path2, "w");
+        if (!f2_dbg)
+            perror("Fase2_debug.txt");
+        else {
+            fprintf(f2_dbg,
+                    "Etapa 2 — debug da atribuição de órfãos por twins\n"
+                    "Objetivo: maximizar twins = σ·τ global; por candidatura listam-se σ, τ e twins.\n"
+                    "Órfãos: vértices sem triângulos na gulosa; rótulos 0…n-1 (índice denso, alinhado ao plot).\n\n");
+        }
+    }
+
     for (int v = 0; v < n; v++) {
         if (excluded_2core[v])
             continue;
@@ -1049,8 +1123,10 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             continue;
         if (p.community[v] >= 0)
             continue;
-        assign_vertex_max_twins(&gc, edges_file, &p, v);
+        assign_vertex_max_twins(&gc, edges_file, &p, v, f2_dbg);
     }
+    if (f2_dbg)
+        fclose(f2_dbg);
     free(is_orphan);
 
     if (debug) {
@@ -1083,7 +1159,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             fprintf(f3_dbg,
                     "Etapa 3 — debug do refino de bordas\n"
                     "Objetivo: maximizar twins = σ·τ global; por candidatura listam-se σ, τ e twins.\n"
-                    "Candidatos: nós de borda tocando comunidades afetadas; rótulos 1…n (índice + 1).\n"
+                    "Candidatos: nós de borda tocando comunidades afetadas; rótulos 0…n-1 (índice denso, alinhado ao plot).\n"
                     "Migração: linha \"=> [MIGRAÇÃO]\"; comunidade de origem entra na próxima varredura interna.\n\n");
         }
         f4_dbg = fopen(path4, "w");
@@ -1179,7 +1255,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         for (int v = 0; v < n; v++) {
             if (p.community[v] >= 0)
                 continue;
-            assign_vertex_max_twins(&gc, edges_file, &p, v);
+            assign_vertex_max_twins(&gc, edges_file, &p, v, NULL);
             n_out_core++;
         }
         if (n_out_core > 0 && debug)

@@ -21,7 +21,7 @@ typedef struct {
  * a comunidades afetadas) e depois um lote de fusões disjuntas pelo filtro de insularidade (T_in < T_cross);
  * repete enquanto houver migração de borda ou fusão (até 512 voltas).
  * Sem debug: apenas computa a partição e grava partitions.txt (se output_dir != NULL).
- * Com debug: grava Fase1/2, checkpoints fase3_loopNN / fase4_loopNN (.txt + .png),
+ * Com debug: grava Fase1/2, Fase1_debug.txt, Fase2_debug.txt, checkpoints fase3_loopNN / fase4_loopNN (.txt + .png),
  * Fase3_debug.txt, Fase4_debug.txt, imprime métricas por etapa (incl. NMI se ground_truth_file).
  */
 Partition partition_by_triangles(const char *edges_file, const PartitionerOptions *opts);

@@ -24,19 +24,13 @@ double modularity(GraphStats *s, Partition *p) {
     return Q;
 }
 
-/* Integridade da comunidade k: 2·E_in[k] / (n_k − 1); 0 se n_k ≤ 1. */
+/* Integridade da comunidade k: eficiência global E_k (Latora–Marchiori); 0 se n_k ≤ 1. */
 static double community_integrity_k(GraphStats *s, int k) {
 
-    int nk = s->community_size[k];
-
-    if (nk <= 1)
-        return 0.0;
-
-    long Dk = 2 * s->internal_edges[k];
-    return (double)Dk / (nk - 1);
+    return s->community_efficiency[k];
 }
 
-/* Atratividade τ_k: média do engajamento η_{v,k} = t_{v,k} / Σ_i t_{v,i}. */
+/* Atratividade τ_k: média do engajamento η_{v,k} = t_{v,k} / (t_{v,k} + t_v^max). */
 static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
 
     int num_communities = p->num_communities;
@@ -56,13 +50,17 @@ static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
             continue;
 
         double tvk_val = s->tvk[v][k];
-        double sum_all = 0.0;
+        double t_max = 0.0;
 
-        for (int i = 0; i < num_communities; i++)
-            sum_all += s->tvk[v][i];
+        for (int i = 0; i < num_communities; i++) {
+            if (i == k)
+                continue;
+            if (s->tvk[v][i] > t_max)
+                t_max = s->tvk[v][i];
+        }
 
-        if (sum_all > 1e-15)
-            sum_eta += tvk_val / sum_all;
+        if (tvk_val + t_max > 1e-15)
+            sum_eta += tvk_val / (tvk_val + t_max);
     }
 
     return sum_eta / (double)nk;
@@ -85,20 +83,17 @@ static double integrity(GraphStats *s, Partition *p) {
     int num_communities = p->num_communities;
     int n = s->n;
 
+    if (n <= 0)
+        return 0.0;
+
     double sigma = 0.0;
 
-    for (int k = 0; k < num_communities; k++)
-        sigma += community_integrity_k(s, k);
-
-    {
-        int denom = s->n_labeled > 0 ? s->n_labeled : n;
-        if (denom > 0)
-            sigma /= denom;
-        else
-            return 0.0;
+    for (int k = 0; k < num_communities; k++) {
+        int nk = s->community_size[k];
+        sigma += nk * s->community_efficiency[k];
     }
 
-    return sigma;
+    return sigma / (double)n;
 }
 
 static double attractivity(GraphStats *s, Partition *p) {
