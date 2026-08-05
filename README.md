@@ -113,10 +113,10 @@ Implementação em `partitioner.c` / `partitioner.h`. Resumo:
 3. **Fase gulosa** — ordem decrescente de participação em triângulos; cada semente livre **com** triângulos abre uma comunidade com **fecho triangular**. Vértices sem triângulos ficam sem rótulo (`-1` interno até gravar `Fase1.txt`).
 4. **2-core** — remoção iterativa de vértices com grau &lt; 2 no subgrafo induzido restante. **Fora do 2-core:** `community = -1`, excluídos das etapas 2–4 (não entram no refino de bordas nem nas fusões). Resumo `2-core: x / n` no terminal.
 5. **Etapa 1 (métricas)** — opcional `Fase1.txt` (com `--debug`); órfãos e fora do 2-core ficam em `-1`. Métricas no terminal (modo debug) usam só vértices já rotulados na gulosa.
-6. **Etapa 2 — órfãos de triângulo** — maximizar **twins** entre todas as comunidades existentes.
+6. **Etapa 2 — órfãos de triângulo** — maximizar **twins** entre todas as comunidades existentes; ordem por fronteira dinâmica (menos vizinhos sem rótulo primeiro).
 7. **Etapas 3 e 4** — em cada **volta**: Etapa 3 (refino de bordas, twins, destinos limitados às comunidades dos vizinhos diretos e só nós de fronteira tocando **comunidades afetadas**) → Etapa 4 (lote de fusões disjuntas selecionado por **T_in** vs **T_cross** sobre um único snapshot). As comunidades absorventes semeiam o refino seguinte. Repete enquanto houver **migração na Etapa 3 ou fusão na Etapa 4** (até 512 voltas).
 8. **Gravação intermédia** — com `output_dir` e `--debug`: `fase3_loopNN` quando a Etapa 3 migra (e na volta 01); `fase4_loopNN` após cada fusão na Etapa 4.
-9. **Etapa final — fora do 2-core** — cada vértice com `community < 0` é atribuído à comunidade que maximiza twins entre todas as comunidades existentes.
+9. **Etapa final — fora do 2-core** — cada vértice com `community < 0` é atribuído à comunidade que maximiza twins entre todas as comunidades existentes (mesma ordem por fronteira).
 10. **Saída final** — `partitions.txt` com a partição completa; `optim` imprime **Q** e **twins** sobre essa partição.
 
 No fim, `optim` usa `compute_graph_stats` + `objective_metrics` para as métricas finais no terminal (após o passo 9).

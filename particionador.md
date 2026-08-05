@@ -61,6 +61,7 @@ No fim, o programa imprime **modularidade Q** e **twins (σ·τ)** sobre a parti
 ### 5. Etapa 2 — órfãos de triângulo
 
 - Para cada órfão ainda com `-1`, testam-se todas as comunidades existentes e escolhe-se a que **maximiza twins** (σ·τ global).
+- **Ordem de processamento:** fronteira dinâmica — primeiro órfãos com **menos vizinhos ainda sem rótulo** (`community < 0`); empate por **mais vizinhos já atribuídos**; empate por índice. Após cada atribuição, os contadores dos vizinhos pendentes são atualizados.
 
 ### 6. Ciclo Etapa 3 ↔ Etapa 4 (até convergência)
 
@@ -93,6 +94,7 @@ Repete-se enquanto, numa **volta completa**, houver mudança na Etapa 3 **ou** a
 ### 8. Etapa final — fora do 2-core
 
 - Cada vértice com `community < 0` é atribuído à comunidade que maximiza **twins** entre todas as comunidades existentes.
+- Usa a mesma **ordem por fronteira dinâmica** da Etapa 2.
 
 ### 9. Ficheiros finais
 

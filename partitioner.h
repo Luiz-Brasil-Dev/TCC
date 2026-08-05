@@ -16,7 +16,7 @@ typedef struct {
  * Constrói uma partição a partir das arestas.
  * Após a gulosa por triângulos (com absorção por vizinhança), aplica-se o 2-core: vértices fora do núcleo ficam em -1 até à
  * atribuição final por twins (excluídos das etapas 2–4).
- * Etapa 2 (órfãos): maximizar twins entre todas as comunidades.
+ * Etapa 2 (órfãos): maximizar twins entre todas as comunidades; ordem por fronteira dinâmica.
  * Ciclo Etapas 3–4: em cada volta, refino de bordas (twins, destinos nas comunidades dos vizinhos e área restrita
  * a comunidades afetadas) e depois um lote de fusões disjuntas pelo filtro de insularidade (T_in < T_cross);
  * repete enquanto houver migração de borda ou fusão (até 512 voltas).

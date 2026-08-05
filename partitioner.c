@@ -11,10 +11,11 @@
  *      nessa comunidade em vez de abrir nova. Vértices sem triângulos → órfãos.
  *   5b) 2-core no grafo: remove-se iterativamente vértices de grau < 2 (cadeias / pendantes).
  *      Fora do 2-core → -1 (excluídos de F2–F4) até à etapa final (twins).
- *   6) Órfãos (triângulo): maximizar twins entre todas as comunidades.
+ *   6) Órfãos (triângulo): maximizar twins entre todas as comunidades;
+ *      ordem por fronteira dinâmica (menos vizinhos ainda sem rótulo primeiro).
  *   7–8) Ciclo até convergência: alterna Etapa 3 (bordas) e Etapa 4 (lote de fusões disjuntas);
  *      continua enquanto houver migração de borda ou fusão (não exige ambas na mesma volta).
- *   9) Vértices fora do 2-core: atribuir comunidade por maximização de twins (como F2).
+ *   9) Vértices fora do 2-core: atribuir comunidade por maximização de twins (mesma ordem por fronteira).
  */
 
 #include <stdio.h>
@@ -260,7 +261,8 @@ static void eval_objective_all(GraphCache *gc, const char *edges_file, Partition
 }
 
 /* Coloca v na comunidade, entre todas as existentes, que maximiza twins global. */
-static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Partition *p, int v, FILE *dbg) {
+static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Partition *p, int v, FILE *dbg,
+                                   int proc_order, int gray_nbr, int assigned_nbr) {
 
     int cur = p->community[v];
     int best_c = cur >= 0 ? cur : 0;
@@ -271,8 +273,14 @@ static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Parti
     if (p->num_communities <= 0)
         return 0;
 
-    if (dbg)
-        fprintf(dbg, "\n  órfão %d\n", v);
+    if (dbg) {
+        if (proc_order > 0)
+            fprintf(dbg,
+                    "\n  órfão %d | gray_nbr=%d assigned_nbr=%d | processamento #%d\n",
+                    v, gray_nbr, assigned_nbr, proc_order);
+        else
+            fprintf(dbg, "\n  órfão %d\n", v);
+    }
 
     for (int c = 0; c < p->num_communities; c++) {
         p->community[v] = c;
@@ -294,6 +302,92 @@ static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Parti
                 "    => escolhida comunidade %d (σ=%.4f τ=%.4f twins=%.4f)\n",
                 best_c, best_sig, best_tau, best_obj);
     return 1;
+}
+
+static int orphan_is_pending(int v, const Partition *p, const unsigned char *is_orphan,
+                             const unsigned char *excluded) {
+
+    if (excluded && excluded[v])
+        return 0;
+    if (is_orphan && !is_orphan[v])
+        return 0;
+    return p->community[v] < 0;
+}
+
+/*
+ * Atribui órfãos pendentes por fronteira dinâmica: menor gray_nbr primeiro;
+ * empate por maior assigned_nbr; empate por menor índice.
+ * is_orphan == NULL: qualquer vértice com community < 0 (etapa final fora do 2-core).
+ */
+static int assign_orphans_by_frontier(GraphCache *gc, const char *edges_file, Partition *p, int n, int **adj,
+                                      int *deg, const unsigned char *is_orphan, const unsigned char *excluded,
+                                      FILE *dbg) {
+
+    int *gray_nbr = calloc((size_t)n, sizeof(int));
+    int *assigned_nbr = calloc((size_t)n, sizeof(int));
+    unsigned char *pending = calloc((size_t)n, 1);
+    if (!gray_nbr || !assigned_nbr || !pending) {
+        free(gray_nbr);
+        free(assigned_nbr);
+        free(pending);
+        return 0;
+    }
+
+    int k = 0;
+    for (int v = 0; v < n; v++) {
+        if (!orphan_is_pending(v, p, is_orphan, excluded))
+            continue;
+        pending[v] = 1;
+        k++;
+        for (int i = 0; i < deg[v]; i++) {
+            int u = adj[v][i];
+            if (p->community[u] < 0)
+                gray_nbr[v]++;
+            else
+                assigned_nbr[v]++;
+        }
+    }
+
+    int proc = 0;
+    while (k > 0) {
+        int best_v = -1;
+        int best_gray = n + 1;
+        int best_assigned = -1;
+
+        for (int v = 0; v < n; v++) {
+            if (!pending[v])
+                continue;
+            if (best_v < 0 || gray_nbr[v] < best_gray ||
+                (gray_nbr[v] == best_gray && assigned_nbr[v] > best_assigned) ||
+                (gray_nbr[v] == best_gray && assigned_nbr[v] == best_assigned && v < best_v)) {
+                best_gray = gray_nbr[v];
+                best_assigned = assigned_nbr[v];
+                best_v = v;
+            }
+        }
+
+        if (best_v < 0)
+            break;
+
+        proc++;
+        assign_vertex_max_twins(gc, edges_file, p, best_v, dbg, proc, gray_nbr[best_v], assigned_nbr[best_v]);
+
+        pending[best_v] = 0;
+        k--;
+
+        for (int i = 0; i < deg[best_v]; i++) {
+            int u = adj[best_v][i];
+            if (!pending[u])
+                continue;
+            gray_nbr[u]--;
+            assigned_nbr[u]++;
+        }
+    }
+
+    free(gray_nbr);
+    free(assigned_nbr);
+    free(pending);
+    return proc;
 }
 
 static void write_fase1_debug(const char *output_dir, int n, const NodeTri *order, const int *tri_count,
@@ -1112,19 +1206,12 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             fprintf(f2_dbg,
                     "Etapa 2 — debug da atribuição de órfãos por twins\n"
                     "Objetivo: maximizar twins = σ·τ global; por candidatura listam-se σ, τ e twins.\n"
-                    "Órfãos: vértices sem triângulos na gulosa; rótulos 0…n-1 (índice denso, alinhado ao plot).\n\n");
+                    "Órfãos: vértices sem triângulos na gulosa; rótulos 0…n-1 (índice denso, alinhado ao plot).\n"
+                    "Ordem: fronteira dinâmica (menos vizinhos cinza primeiro; empate: mais vizinhos atribuídos).\n\n");
         }
     }
 
-    for (int v = 0; v < n; v++) {
-        if (excluded_2core[v])
-            continue;
-        if (!is_orphan[v])
-            continue;
-        if (p.community[v] >= 0)
-            continue;
-        assign_vertex_max_twins(&gc, edges_file, &p, v, f2_dbg);
-    }
+    assign_orphans_by_frontier(&gc, edges_file, &p, n, adj, deg, is_orphan, excluded_2core, f2_dbg);
     if (f2_dbg)
         fclose(f2_dbg);
     free(is_orphan);
@@ -1251,13 +1338,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
      * Fora do 2-core: ainda com community == -1; escolher, entre todas, a comunidade que maximiza twins.
      */
     {
-        int n_out_core = 0;
-        for (int v = 0; v < n; v++) {
-            if (p.community[v] >= 0)
-                continue;
-            assign_vertex_max_twins(&gc, edges_file, &p, v, NULL);
-            n_out_core++;
-        }
+        int n_out_core = assign_orphans_by_frontier(&gc, edges_file, &p, n, adj, deg, NULL, NULL, NULL);
         if (n_out_core > 0 && debug)
             fprintf(stdout,
                     "\n  Fora do 2-core: %d vértice(s) atribuído(s) por maximização de twins.\n",
