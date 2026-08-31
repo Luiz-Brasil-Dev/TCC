@@ -36,6 +36,8 @@ typedef struct {
     size_t np;
     int **adj;
     const int *deg;
+    AttractivityVariant attractivity;
+    InsularityVariant insularity;
 } GraphCache;
 
 static void join_path(char *out, size_t cap, const char *dir, const char *name);
@@ -45,9 +47,10 @@ static void print_partitioner_stage(const char *titulo, GraphCache *gc, const ch
 
 static GraphStats graph_stats_for_partition(GraphCache *gc, const char *edges_file, Partition *p) {
 
+    AttractivityVariant attr = (gc && gc->valid) ? gc->attractivity : ATTRACTIVITY_A1;
     if (gc && gc->valid)
-        return compute_graph_stats_from_graph(gc->n, gc->pairs, gc->np, gc->adj, gc->deg, p);
-    return compute_graph_stats(edges_file, p);
+        return compute_graph_stats_from_graph(gc->n, gc->pairs, gc->np, gc->adj, gc->deg, p, attr);
+    return compute_graph_stats(edges_file, p, attr);
 }
 
 /* --- ordenação auxiliar (vizinhos e pares u≤v) --- */
@@ -560,8 +563,8 @@ static int cmp_merge_candidate(const void *a, const void *b) {
 }
 
 /*
- * Fase 4 — filtro de insularidade em lote disjunto:
- * 1) Um único snapshot identifica todos os pares com aresta e T_in(from) < T_cross(from,into).
+ * Fase 4 — filtro de insularidade em lote disjunto (I1/I2/I3 via gc->insularity):
+ * 1) Um único snapshot identifica todos os pares candidatos.
  * 2) Ordena-os por margem decrescente e seleciona um emparelhamento: cada comunidade participa
  *    de no máximo uma fusão nesta chamada.
  * 3) Aplica o lote sem descobrir novos candidatos e compacta os rótulos uma única vez.
@@ -574,6 +577,7 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
                                               unsigned char **merged_communities, int *merged_C) {
 
     int C = p->num_communities;
+    InsularityVariant iv = (gc && gc->valid) ? gc->insularity : INSULARITY_I1;
 
     if (merged_communities)
         *merged_communities = NULL;
@@ -588,10 +592,18 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
 
     GraphStats s = graph_stats_for_partition(gc, edges_file, p);
 
-    partition_dbg_emit(dbg, "\n========== Fase 4 — filtro de insularidade / lote disjunto ==========\n");
+    partition_dbg_emit(dbg, "\n========== Fase 4 — filtro de insularidade %s / lote disjunto ==========\n",
+                       insularity_name(iv));
     partition_dbg_emit(dbg, "  comunidades K = %d\n", C);
-    partition_dbg_emit(dbg,
-                         "  Par (k,j): nk nj | T_in(from) | T_cross(from,into) | fundir se T_in < T_cross\n");
+    if (iv == INSULARITY_I1)
+        partition_dbg_emit(dbg,
+                           "  Par (k,j): nk nj | T_in(from) | T_cross(from,into) | fundir se T_in < T_cross\n");
+    else if (iv == INSULARITY_I2)
+        partition_dbg_emit(dbg,
+                           "  Par (k,j): nk nj | E_in(from) | e(from,into) | fundir se E_in <= e\n");
+    else
+        partition_dbg_emit(dbg,
+                           "  Par (k,j): nk nj | T_in(from) | E_tri(from,into) | fundir se T_in <= E_tri\n");
 
     size_t max_candidates = (size_t)C * (size_t)(C - 1) / 2;
     MergeCandidate *candidates = malloc(max_candidates * sizeof(MergeCandidate));
@@ -617,14 +629,31 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
                 into = j;
             }
 
-            long tin = s.internal_triangles[from];
-            long tcross = s.cross_triangles[from][into];
-            int merge_ok = (e_kj > 0 && tin < tcross);
-            long margin = tcross - tin;
+            long left = 0;
+            long right = 0;
+            int merge_ok = 0;
+            long margin = 0;
+
+            if (iv == INSULARITY_I1) {
+                left = s.internal_triangles[from];
+                right = s.cross_triangles[from][into];
+                merge_ok = (e_kj > 0 && left < right);
+                margin = right - left;
+            } else if (iv == INSULARITY_I2) {
+                left = s.internal_edges[from];
+                right = s.inter_edges[from][into];
+                merge_ok = (e_kj > 0 && left <= right);
+                margin = right - left;
+            } else {
+                left = s.internal_triangles[from];
+                right = s.cross_triangle_cut_edges[from][into];
+                merge_ok = (e_kj > 0 && left <= right);
+                margin = right - left;
+            }
 
             partition_dbg_emit(dbg,
                              "    (%2d,%2d) | %3d %3d | %4ld | %4ld | %s\n",
-                             k, j, nk, nj, tin, tcross, merge_ok ? "SIM" : "não");
+                             k, j, nk, nj, left, right, merge_ok ? "SIM" : "não");
 
             if (merge_ok) {
                 candidates[candidate_count].from = from;
@@ -639,8 +668,7 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
 
     if (candidate_count == 0) {
         free(candidates);
-        partition_dbg_emit(dbg,
-                         "  >>> Paragem: nenhum par com aresta e T_in(from) < T_cross(from,into).\n");
+        partition_dbg_emit(dbg, "  >>> Paragem: nenhum par candidato sob %s.\n", insularity_name(iv));
         partition_dbg_emit(dbg, "\n--- Fim do filtro (0 fusões) ---\n");
         return 0;
     }
@@ -1011,6 +1039,9 @@ static void print_partitioner_stage(const char *titulo, GraphCache *gc, const ch
         return;
 
     fprintf(stdout, "\n--- %s ---\n", titulo);
+    if (gc)
+        fprintf(stdout, "  variantes: %s × %s\n", attractivity_name(gc->attractivity),
+                insularity_name(gc->insularity));
 
     GraphStats s = graph_stats_for_partition(gc, edges_file, p);
 
@@ -1070,6 +1101,8 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     gc.np = np;
     gc.adj = adj;
     gc.deg = deg;
+    gc.attractivity = opts->attractivity;
+    gc.insularity = opts->insularity;
 
     int *tri_count = malloc((size_t)n * sizeof(int));
     count_triangle_incidence(n, adj, deg, tri_count);

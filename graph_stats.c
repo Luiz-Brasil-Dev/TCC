@@ -184,7 +184,8 @@ static void count_cut_edges_to_internal_triangle_vertices(int n, int **adj, cons
  * presentes (2 vértices numa comunidade, 1 na outra). Três rótulos distintos: ignora.
  */
 static void count_partition_triangles(int n, int **adj, const int *deg, const Partition *p, int C, long *internal_tri,
-                                      long **cross_tri, double **tvk, int *tri_work, size_t tri_work_cap) {
+                                      long **cross_tri, double **tvk, int *tri_work, size_t tri_work_cap,
+                                      AttractivityVariant attractivity) {
 
     for (int c = 0; c < C; c++) {
         internal_tri[c] = 0;
@@ -219,19 +220,30 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
                 } else if (cu != cv && cv != cw && cu != cw) {
                     continue;
                 } else {
-                    int k2, j1;
+                    int k2, j1, singleton;
                     if (cu == cv) {
                         k2 = cu;
                         j1 = cw;
+                        singleton = w;
                     } else if (cu == cw) {
                         k2 = cu;
                         j1 = cv;
+                        singleton = v;
                     } else {
                         k2 = cv;
                         j1 = cu;
+                        singleton = u;
                     }
                     cross_tri[k2][j1]++;
                     cross_tri[j1][k2]++;
+
+                    /* A3: T={singleton}∪C_k2 com |T∩C_k2|=2 → contribui só em t_{singleton,k2}. */
+                    if (attractivity == ATTRACTIVITY_A3) {
+                        int overlap =
+                            tri_vertices_in_closed_neighborhood(singleton, u, v, w, adj, deg);
+                        if (overlap > 0)
+                            tvk[singleton][k2] += (double)overlap;
+                    }
                 }
             }
         }
@@ -324,7 +336,7 @@ static void compute_community_efficiency(int n, int **adj, const int *deg, const
  * deg é copiado para s.degree; pairs não é libertado aqui (pertence ao chamador).
  */
 static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t np, int **adj, const int *deg,
-                                                 Partition *p) {
+                                                 Partition *p, AttractivityVariant attractivity) {
 
     int C = p->num_communities;
 
@@ -353,7 +365,8 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
         tri_work_cap = 16;
     int *tri_work = malloc(tri_work_cap * sizeof(int));
 
-    count_partition_triangles(n, adj, degree, p, C, internal_tri, cross_tri, tvk, tri_work, tri_work_cap);
+    count_partition_triangles(n, adj, degree, p, C, internal_tri, cross_tri, tvk, tri_work, tri_work_cap,
+                              attractivity);
     count_cut_edges_to_internal_triangle_vertices(n, adj, degree, p, C, cross_cut_tri);
     free(tri_work);
 
@@ -437,17 +450,18 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
     s.internal_triangles = internal_tri;
     s.cross_triangles = cross_tri;
     s.cross_triangle_cut_edges = cross_cut_tri;
+    s.attractivity = attractivity;
 
     return s;
 }
 
 GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, int **adj, const int *deg,
-                                          Partition *p) {
+                                          Partition *p, AttractivityVariant attractivity) {
 
-    return fill_stats_from_partition_data(n, pairs, np, adj, deg, p);
+    return fill_stats_from_partition_data(n, pairs, np, adj, deg, p, attractivity);
 }
 
-GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
+GraphStats compute_graph_stats(const char *edges_file, Partition *p, AttractivityVariant attractivity) {
 
     int n;
     int *pairs = NULL;
@@ -481,7 +495,7 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p) {
     }
     build_adj(n, pairs, np, adj, degree);
 
-    GraphStats s = fill_stats_from_partition_data(n, pairs, np, adj, degree, p);
+    GraphStats s = fill_stats_from_partition_data(n, pairs, np, adj, degree, p, attractivity);
 
     for (int i = 0; i < n; i++)
         free(adj[i]);

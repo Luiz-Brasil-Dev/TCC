@@ -32,14 +32,16 @@ plot_partition_file() {
 }
 
 usage() {
-    echo "Uso: $0 edges.txt diretorio_saida/ [ground_truth.txt] [--debug|-d]" >&2
+    echo "Uso: $0 edges.txt diretorio_saida/ [ground_truth.txt] [--debug|-d] [--A1|--A2|--A3] [--I1|--I2|--I3]" >&2
     echo "  1) optim  2) eval_nmi ground_truth vs partitions.txt (se possível)  3) figuras PNG." >&2
     echo "  Por defeito corre optim sem --debug (rápido; só partitions.txt)." >&2
     echo "  Com --debug: optim verboso + Fase1/2, loops, *_debug.txt e PNGs intermédios." >&2
+    echo "  Variantes: --A1|--A2|--A3 (default A1) e --I1|--I2|--I3 (default I1)." >&2
     echo "  Ground truth: 3º argumento posicional ou <pasta_de_edges>/communities.txt se existir." >&2
 }
 
 DEBUG=0
+VARIANT_FLAGS=()
 POSITIONAL=()
 for arg in "$@"; do
     case "$arg" in
@@ -49,6 +51,9 @@ for arg in "$@"; do
             ;;
         --debug|-d)
             DEBUG=1
+            ;;
+        --A1|--A2|--A3|--I1|--I2|--I3)
+            VARIANT_FLAGS+=("$arg")
             ;;
         *)
             POSITIONAL+=("$arg")
@@ -98,11 +103,12 @@ OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 EDGES_ABS="$(cd "$(dirname "$EDGES")" && pwd)/$(basename "$EDGES")"
 
 OPTIM_ARGS=("$EDGES" "$OUT_DIR")
+OPTIM_ARGS+=("${VARIANT_FLAGS[@]}")
 if [[ "$DEBUG" -eq 1 ]]; then
     OPTIM_ARGS+=("--debug")
     echo "==> optim ${OPTIM_ARGS[*]}"
 else
-    echo "==> optim $EDGES $OUT_DIR/"
+    echo "==> optim ${OPTIM_ARGS[*]}"
 fi
 "$OPTIM" "${OPTIM_ARGS[@]}"
 

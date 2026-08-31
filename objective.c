@@ -30,7 +30,33 @@ static double community_integrity_k(GraphStats *s, int k) {
     return s->community_efficiency[k];
 }
 
-/* Atratividade τ_k: média do engajamento η_{v,k} = t_{v,k} / (t_{v,k} + t_v^max). */
+/* A1/A3: η = t/(t+tmax); A2: η = 1/|{i : t_i >= t_k}|. */
+static double engagement_eta(GraphStats *s, int v, int k, int num_communities) {
+
+    double tvk_val = s->tvk[v][k];
+
+    if (s->attractivity == ATTRACTIVITY_A2) {
+        int n_ge = 0;
+        for (int i = 0; i < num_communities; i++) {
+            if (s->tvk[v][i] >= tvk_val)
+                n_ge++;
+        }
+        return n_ge > 0 ? 1.0 / (double)n_ge : 0.0;
+    }
+
+    double t_max = 0.0;
+    for (int i = 0; i < num_communities; i++) {
+        if (i == k)
+            continue;
+        if (s->tvk[v][i] > t_max)
+            t_max = s->tvk[v][i];
+    }
+
+    if (tvk_val + t_max > 1e-15)
+        return tvk_val / (tvk_val + t_max);
+    return 0.0;
+}
+
 static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
 
     int num_communities = p->num_communities;
@@ -49,18 +75,7 @@ static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
         if (p->community[v] != k)
             continue;
 
-        double tvk_val = s->tvk[v][k];
-        double t_max = 0.0;
-
-        for (int i = 0; i < num_communities; i++) {
-            if (i == k)
-                continue;
-            if (s->tvk[v][i] > t_max)
-                t_max = s->tvk[v][i];
-        }
-
-        if (tvk_val + t_max > 1e-15)
-            sum_eta += tvk_val / (tvk_val + t_max);
+        sum_eta += engagement_eta(s, v, k, num_communities);
     }
 
     return sum_eta / (double)nk;

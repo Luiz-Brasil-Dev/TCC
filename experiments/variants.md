@@ -4,12 +4,12 @@ Registo das definições usadas na matriz de experimentos (permutação 3×3). C
 
 | Código | Estado |
 |--------|--------|
-| **A1** — Atratividade 1 | Especificada (substituída por A2 no código activo) |
-| **A2** — Atratividade 2 | Implementada (critério activo em objective.c) |
-| **A3** — Atratividade 3 | Especificada (η/τ iguais a A1; muda o conjunto de triângulos em `tvk`) |
-| **I1** — Insularidade 1 | Implementada (critério activo na Etapa 4) |
-| **I2** — Insularidade 2 | Especificada (substituída por I1 no código activo) |
-| **I3** — Insularidade 3 | Especificada (substituída por I1 no código activo) |
+| **A1** — Atratividade 1 | Implementada (`--A1`; default) |
+| **A2** — Atratividade 2 | Implementada (`--A2`) |
+| **A3** — Atratividade 3 | Implementada (`--A3`; η/τ iguais a A1; `tvk` alargado) |
+| **I1** — Insularidade 1 | Implementada (`--I1`; default) |
+| **I2** — Insularidade 2 | Implementada (`--I2`) |
+| **I3** — Insularidade 3 | Implementada (`--I3`) |
 
 Convenção de pastas de saída sugerida: `results/<instância>/A1_I1/`, `A1_I2/`, `A3_I1/`, …
 
@@ -17,7 +17,7 @@ Convenção de pastas de saída sugerida: `results/<instância>/A1_I1/`, `A1_I2/
 
 ## Atratividade 1 (A1) — definição original
 
-**Estado no código:** especificada neste documento; substituída por A2 como critério activo.
+**Estado no código:** implementada (`--A1`); η em [`objective.c`](../objective.c); `tvk` em [`graph_stats.c`](../graph_stats.c).
 
 **Onde:** [`objective.c`](../objective.c) (`community_attractivity_k`, `attractivity`); alimenta **twins = σ·τ** nas Etapas 2, 3 e nas métricas finais.
 
@@ -127,15 +127,15 @@ Agregação igual a A1:
 | Vértice sem evidência (\(t_{v,\cdot}=0\)) | η = 0 | η = \(1/c\) |
 | Interpretação | Quão perto está \(C_k\) de ser a única dominante | Inverso do nº de comunidades “competitivas” para \(v\) |
 
-**Estado no código:** implementada em [`objective.c`](../objective.c) (`community_attractivity_k`); critério activo para twins nas Etapas 2, 3 e métricas finais.
+**Estado no código:** implementada (`--A2`) em [`objective.c`](../objective.c) (`engagement_eta`); mesma `tvk` de A1.
 
 ---
 
 ## Atratividade 3 (A3) — ativismo com triângulos «quase contidos»
 
-**Estado no código:** especificada neste documento; ainda não activa. η e agregação τ são **idênticas a A1**; a mudança está só em como se constrói \(t_{v,k}\).
+**Estado no código:** implementada (`--A3`) em [`graph_stats.c`](../graph_stats.c) (`count_partition_triangles`); η igual a A1 em [`objective.c`](../objective.c).
 
-**Onde (previsto):** [`graph_stats.c`](../graph_stats.c) (construção de `tvk`); [`objective.c`](../objective.c) reutiliza o mesmo `community_attractivity_k` de A1.
+**Onde:** [`graph_stats.c`](../graph_stats.c) (construção de `tvk`); [`objective.c`](../objective.c) reutiliza η de A1.
 
 **Ideia:** além dos triângulos já internos a \(C_k\), conta-se o ativismo de \(v\) também sobre triângulos que **contêm \(v\)** e cuja restante parte já está em \(C_k\) — estruturas que ficariam totalmente contidas em \(C_k\) caso \(v\) integrasse a comunidade.
 
@@ -258,7 +258,7 @@ O par \((k,j)\) é candidato **se e só se**:
 - Cada comunidade participa de **no máximo uma fusão** por chamada.
 - Após o lote: uma única compactação de rótulos (`relabel_compact_map`).
 
-**Estado no código:** implementada em `refine_insularity_community_merges` (critério activo na Etapa 4).
+**Estado no código:** implementada (`--I1`) em `refine_insularity_community_merges`.
 
 ---
 
@@ -317,7 +317,7 @@ Mesma regra operacional de I1:
 | Ligação ao par | \(T_{\mathrm{cross}}(\mathrm{from},\mathrm{into})\) | \(e_{\mathrm{from},\mathrm{into}}\) |
 | Fusão quando | \(T_{\mathrm{in}} < T_{\mathrm{cross}}\) (estrita) | \(E_{\mathrm{in}} \leq e_{\mathrm{from},\mathrm{into}}\) (fraca ou igual) |
 
-**Estado no código:** especificada neste documento; substituída por I1 como critério activo na Etapa 4.
+**Estado no código:** implementada (`--I2`) em `refine_insularity_community_merges`.
 
 ---
 
@@ -379,7 +379,19 @@ Mesma regra operacional de I1/I2:
 
 I1 compara triângulo com triângulo cruzado; I3 compara triângulos internos com **arestas** que tocam a malha triangular da outra comunidade.
 
-**Estado no código:** especificada neste documento; substituída por I1 como critério activo na Etapa 4.
+**Estado no código:** implementada (`--I3`) em `refine_insularity_community_merges`.
+
+---
+
+## CLI e pastas TestsA*I*
+
+```bash
+./optim Tests/Karate/edges.txt TestsA3I2/Karate/ --A3 --I2
+./run_optim_plots.sh Tests/Karate/edges.txt TestsA1I1/Karate/ --A1 --I1
+./sim edges.txt partitions.txt --A2   # só reavalia τ (sem Etapa 4)
+```
+
+Default sem flags: **A1 × I1**.
 
 ---
 
@@ -387,7 +399,7 @@ I1 compara triângulo com triângulo cruzado; I3 compara triângulos internos co
 
 | Run | Atratividade | Insularidade | Partição | Notas |
 |-----|--------------|--------------|----------|-------|
-| A1_I1 | A1 | I1 | baseline | Configuração actual do repositório |
+| A1_I1 | A1 | I1 | baseline | Default do `optim` |
 | A1_I2 | A1 | I2 | | |
 | A1_I3 | A1 | I3 | | |
 | A2_I1 | A2 | I1 | | |
@@ -410,9 +422,10 @@ I1 compara triângulo com triângulo cruzado; I3 compara triângulos internos co
 
 | Variante | Ficheiro principal |
 |----------|-------------------|
-| A1 | `objective.c`, `graph_stats.c` (`tvk`) |
-| A2 | `objective.c` (`community_attractivity_k`); mesma `tvk` de A1 |
-| A3 | `graph_stats.c` (`tvk` alargado, previsto); `objective.c` igual a A1 |
+| A1 | `objective.c` (η razão); `graph_stats.c` (`tvk` internos) |
+| A2 | `objective.c` (`engagement_eta` 1/N); mesma `tvk` de A1 |
+| A3 | `graph_stats.c` (`tvk` + wedges); η = A1 |
 | I1 | `partitioner.c` (`refine_insularity_community_merges`) |
-| I2 | `partitioner.c` (previsto); `graph_stats.c` (`internal_edges`, `inter_edges`) |
-| I3 | `partitioner.c` (`refine_insularity_community_merges`); `graph_stats.c` (`internal_triangles`, `cross_triangle_cut_edges`) |
+| I2 | `partitioner.c` (arestas internas vs corte) |
+| I3 | `partitioner.c` (`T_in` vs `cross_triangle_cut_edges`) |
+| Flags | `variants.h`, `optim.c`, `sim.c`, `run_optim_plots.sh` |
