@@ -14,6 +14,22 @@ OPTIM="${SCRIPT_DIR}/optim"
 EVAL_NMI="${SCRIPT_DIR}/eval_nmi"
 PLOT="${SCRIPT_DIR}/plot_partition.py"
 PYTHON="${PYTHON:-python3}"
+export MPLBACKEND=Agg
+
+plot_partition_file() {
+    local part="$1"
+    local png="$2"
+    local title="$3"
+    if [[ ! -f "$part" ]]; then
+        return 1
+    fi
+    if ! "$PYTHON" "$PLOT" "$EDGES_ABS" "$part" -o "$png" --title "$title"; then
+        echo "Erro: plot falhou — $part -> $png" >&2
+        return 1
+    fi
+    echo "  PNG: $png"
+    return 0
+}
 
 usage() {
     echo "Uso: $0 edges.txt diretorio_saida/ [ground_truth.txt] [--debug|-d]" >&2
@@ -79,6 +95,7 @@ fi
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+EDGES_ABS="$(cd "$(dirname "$EDGES")" && pwd)/$(basename "$EDGES")"
 
 OPTIM_ARGS=("$EDGES" "$OUT_DIR")
 if [[ "$DEBUG" -eq 1 ]]; then
@@ -89,27 +106,56 @@ else
 fi
 "$OPTIM" "${OPTIM_ARGS[@]}"
 
+echo "==> figuras PNG"
+PLOT_COUNT=0
+
+# Fase1, Fase2 — checkpoints fase3_loop / fase4_loop — partitions (final).
+for i in 1 2; do
+    part="${OUT_DIR}/Fase${i}.txt"
+    if [[ ! -f "$part" ]]; then
+        echo "  (omitido Fase${i}.png — ${part} inexistente; use --debug no optim)" >&2
+        continue
+    fi
+    if plot_partition_file "$part" "${OUT_DIR}/Fase${i}.png" "Fase${i}"; then
+        PLOT_COUNT=$((PLOT_COUNT + 1))
+    fi
+done
+
+shopt -s nullglob
+for part in "$OUT_DIR"/fase3_loop*.txt "$OUT_DIR"/fase4_loop*.txt; do
+    base="$(basename "$part" .txt)"
+    if plot_partition_file "$part" "${OUT_DIR}/${base}.png" "$base"; then
+        PLOT_COUNT=$((PLOT_COUNT + 1))
+    fi
+done
+shopt -u nullglob
+
+if [[ -f "$OUT_DIR/partitions.txt" ]]; then
+    if plot_partition_file "$OUT_DIR/partitions.txt" "$OUT_DIR/partitions.png" "partitions (final)"; then
+        PLOT_COUNT=$((PLOT_COUNT + 1))
+    fi
+else
+    echo "  (omitido partitions.png — partitions.txt inexistente)" >&2
+fi
+
+if [[ -n "$GT" && -f "$GT" ]]; then
+    if plot_partition_file "$GT" "${OUT_DIR}/communities.png" "communities (GT)"; then
+        PLOT_COUNT=$((PLOT_COUNT + 1))
+    fi
+fi
+
 if [[ -f "$OUT_DIR/partitions.txt" && -n "$GT" && -f "$GT" ]]; then
     if [[ ! -f "$EVAL_NMI" ]]; then
         echo "Aviso: não encontrado $EVAL_NMI — corre 'make'. NMI não calculado." >&2
     else
-        "$EVAL_NMI" "$GT" "$OUT_DIR/partitions.txt"
+        "$EVAL_NMI" "$GT" "$OUT_DIR/partitions.txt" || echo "Aviso: eval_nmi falhou (código $?)" >&2
     fi
 elif [[ -z "$GT" ]]; then
     echo "Aviso: sem ground truth — NMI não calculado (3º arg ou communities.txt junto de edges)." >&2
 fi
 
-# Fase1, Fase2 — não gerar Fase3/Fase4.png (ciclo: fase3_loop*/fase4_loop*; final: partitions.png).
-for i in 1 2; do
-    part="${OUT_DIR}/Fase${i}.txt"
-    if [[ ! -f "$part" ]]; then
-        continue
-    fi
-    "$PYTHON" "$PLOT" "$EDGES" "$part" -o "${OUT_DIR}/Fase${i}.png" --title "Fase${i}"
-done
-
-if [[ -f "$OUT_DIR/partitions.txt" ]]; then
-    "$PYTHON" "$PLOT" "$EDGES" "$OUT_DIR/partitions.txt" -o "$OUT_DIR/partitions.png" --title "partitions (final)"
+if [[ ! -f "${OUT_DIR}/fase4_loop01.txt" && ! -f "${OUT_DIR}/fase4_loop01.png" ]]; then
+    echo "  (sem fase4_loop*.png — nenhuma fusão na Etapa 4 nesta execução)" >&2
 fi
 
-echo "Concluído."
+echo "Concluído ($PLOT_COUNT figura(s) PNG)."

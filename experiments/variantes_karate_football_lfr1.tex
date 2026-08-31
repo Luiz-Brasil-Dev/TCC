@@ -1,0 +1,333 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{geometry}
+\usepackage{hyperref}
+
+\geometry{margin=2.5cm}
+
+\title{Resultados das variantes de atratividade e insularidade\\
+       (Karate, Football e LFR1)}
+\author{TCC --- Particionador}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Introdução}
+
+Este documento consolida os resultados experimentais das seis combinações
+\(\mathrm{A1/A2} \times \mathrm{I1/I2/I3}\) nas instâncias
+\textbf{Karate}, \textbf{Football} e \textbf{LFR1}.
+As métricas \(\sigma\), \(\tau\) e \textit{twins} foram reavaliadas com a
+fórmula de atratividade \textbf{A2} activa no utilitário \texttt{sim}.
+
+\section{Definição das variantes}
+
+A matriz de experimentos combina duas variantes de \textbf{atratividade}
+(A1/A2) com três variantes de \textbf{insularidade} (I1/I2/I3), totalizando
+seis configurações. Ambas as famílias partilham pré-requisitos estatísticos
+(\(t_{v,k}\) para atratividade; contagens de triângulos e arestas para
+insularidade), mas alteram critérios distintos no pipeline:
+
+\begin{itemize}
+  \item \textbf{A*} altera \(\tau\) e, portanto, \textit{twins} $= \sigma \cdot \tau$
+        nas Etapas~2 e~3 (atribuição de órfãos e refino de bordas).
+  \item \textbf{I*} altera \emph{apenas} o filtro de fusão na Etapa~4
+        (\texttt{refine\_insularity\_community\_merges}), sem produzir valor
+        numérico agregado.
+\end{itemize}
+
+\subsection{Atratividade}
+
+A intensidade triangular \(t_{v,k}\) é comum a A1 e A2: para cada triângulo
+interno \(T\) de \(C_k\), soma-se \(|\,T \cap N[v]\,|\) sobre todos os
+vértices \(v\) cuja vizinhança fechada intersecta \(T\).
+A diferença entre variantes está no engajamento estrutural \(\eta_{v,k}\) e,
+consequentemente, em \(\tau\):
+
+\[
+\tau_k = \frac{1}{n_k} \sum_{v \in C_k} \eta_{v,k},
+\qquad
+\tau = \frac{1}{n} \sum_{k=1}^{c} n_k \, \tau_k .
+\]
+
+\subsubsection{A1 --- razão normalizada (\(t_{v,k}/(t_{v,k}+t_v^{\max})\))}
+
+Para cada vértice \(v \in C_k\), define-se
+\(t_v^{\max} = \max_{i \neq k} t_{v,i}\) e
+\[
+\eta_{v,k}
+=
+\begin{cases}
+\dfrac{t_{v,k}}{t_{v,k} + t_v^{\max}},
+& \text{se } t_{v,k} + t_v^{\max} > 0,\\[6pt]
+0, & \text{caso contrário.}
+\end{cases}
+\]
+
+\textbf{Interpretação:} mede quão perto \(C_k\) está de ser a única comunidade
+dominante para \(v\) em termos de evidência triangular.
+Vértices sem evidência (\(t_{v,\cdot}=0\)) contribuem com \(\eta_{v,k}=0\).
+
+\subsubsection{A2 --- inverso do número de empates (\(1/N_{v,k}\))}
+
+Conta-se quantas comunidades empatam ou superam a intensidade actual:
+\[
+N_{v,k}
+=
+\bigl|\{\, i : t_{v,i} \geq t_{v,k} \,\}\bigr|,
+\qquad
+\eta_{v,k} = \frac{1}{N_{v,k}} .
+\]
+
+\textbf{Interpretação:} penaliza ambiguidade estrutural --- se \(v\) é
+``competitivo'' em \(m\) comunidades, \(\eta_{v,k}=1/m\).
+Se \(t_{v,k}\) domina estritamente todas as outras, \(N_{v,k}=1\) e
+\(\eta_{v,k}=1\).
+Quando \(t_{v,\cdot}=0\) em todas as comunidades, \(N_{v,k}=c\) e
+\(\eta_{v,k}=1/c\) (diferente de A1, que atribui zero).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparação das variantes de atratividade.}
+  \label{tab:comparacao-atratividade}
+  \small
+  \begin{tabular}{l p{4.5cm} p{6.5cm}}
+    \toprule
+    & \textbf{A1} & \textbf{A2} \\
+    \midrule
+    Intensidade \(t_{v,k}\) & Triângulos internos (\texttt{tvk}) & Igual a A1 \\
+    Engajamento \(\eta_{v,k}\) &
+      \(t_{v,k}/(t_{v,k}+t_v^{\max})\) &
+      \(1/N_{v,k}\), \(N_{v,k}=\#\{i: t_{v,i}\geq t_{v,k}\}\) \\
+    Sem evidência (\(t_{v,\cdot}=0\)) & \(\eta=0\) & \(\eta=1/c\) \\
+    Efeito no pipeline & Twins nas Etapas~2 e~3 & Idem \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Insularidade}
+
+As três variantes actuam na \textbf{Etapa~4} como filtro de fusão entre pares
+de comunidades adjacentes. Para cada par \((k,j)\) com aresta de corte
+(\(e_{kj}>0\)):
+
+\begin{itemize}
+  \item \textbf{from} = comunidade de \emph{menor cardinalidade}
+        (empate: menor índice);
+  \item \textbf{into} = a outra comunidade.
+\end{itemize}
+
+A comparação usa sempre a comunidade \textbf{from} (a menor).
+Candidatos aprovados são ordenados por margem decrescente; cada comunidade
+participa de no máximo uma fusão por chamada; segue-se compactação de rótulos.
+
+\subsubsection{I1 --- triângulos internos vs.\ triângulos cruzados}
+
+\textbf{Fusão quando:}
+\[
+T_{\mathrm{in}}(\mathrm{from})
+<
+T_{\mathrm{cross}}(\mathrm{from},\mathrm{into}),
+\]
+em que \(T_{\mathrm{in}}(k)\) conta triângulos totalmente em \(C_k\) e
+\(T_{\mathrm{cross}}(k,j)\) conta triângulos com vértices apenas em
+\(C_k \cup C_j\) e rótulos de ambas as comunidades presentes.
+
+\textbf{Interpretação:} a comunidade menor está menos consolidada
+internamente do que estruturalmente ligada ao par --- funde-se.
+
+\subsubsection{I2 --- arestas internas vs.\ arestas de corte}
+
+\textbf{Fusão quando:}
+\[
+e_{\mathrm{from},\mathrm{into}} \geq E_{\mathrm{in}}(\mathrm{from}),
+\]
+em que \(E_{\mathrm{in}}(k)\) é o número de arestas internas de \(C_k\) e
+\(e_{kj}\) o número de arestas entre \(C_k\) e \(C_j\).
+
+\textbf{Interpretação:} compara densidade por \emph{arestas} em vez de
+triângulos --- se a comunidade menor tem mais (ou tantas) ligações à vizinha
+do que internamente, o par funde-se.
+
+\subsubsection{I3 --- triângulos internos vs.\ arestas a triângulos da vizinha}
+
+\textbf{Fusão quando:}
+\[
+E_{\mathrm{tri}}(\mathrm{from},\mathrm{into})
+\geq
+T_{\mathrm{in}}(\mathrm{from}),
+\]
+em que \(E_{\mathrm{tri}}(k,j)\) conta arestas \(u \in C_k\), \(v \in C_j\)
+em que \(v\) pertence a algum triângulo interno de \(C_j\).
+
+\textbf{Interpretação:} mede se a comunidade menor está mais ancorada em
+triângulos internos ou ligada, por arestas de corte, a vértices que
+participam da malha triangular da vizinha.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparação das variantes de insularidade (Etapa~4).}
+  \label{tab:comparacao-insularidade}
+  \small
+  \begin{tabular}{l p{3.2cm} p{3.5cm} p{4.8cm}}
+    \toprule
+    & \textbf{Estrutura interna} & \textbf{Ligação ao par} & \textbf{Condição de fusão} \\
+    \midrule
+    I1 &
+      \(T_{\mathrm{in}}(\mathrm{from})\) &
+      \(T_{\mathrm{cross}}(\mathrm{from},\mathrm{into})\) &
+      \(T_{\mathrm{in}} < T_{\mathrm{cross}}\) \\
+    I2 &
+      \(E_{\mathrm{in}}(\mathrm{from})\) &
+      \(e_{\mathrm{from},\mathrm{into}}\) &
+      \(E_{\mathrm{in}} \leq e_{\mathrm{from},\mathrm{into}}\) \\
+    I3 &
+      \(T_{\mathrm{in}}(\mathrm{from})\) &
+      \(E_{\mathrm{tri}}(\mathrm{from},\mathrm{into})\) &
+      \(T_{\mathrm{in}} \leq E_{\mathrm{tri}}(\mathrm{from},\mathrm{into})\) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Resultados por variante}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Resultados por variante (A1/A2 $\times$ I1/I2/I3) nas instâncias Karate, Football e LFR1.
+           Valores em negrito indicam o melhor NMI por coluna de instância.}
+  \label{tab:variantes-karate-football-lfr1}
+  \small
+  \begin{tabular}{ll rrr rrr rrr}
+    \toprule
+    & & \multicolumn{3}{c}{\textbf{Karate}} & \multicolumn{3}{c}{\textbf{Football}} & \multicolumn{3}{c}{\textbf{LFR1}} \\
+    \cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11}
+    \textbf{Attr.} & \textbf{Insul.} & NMI & \textit{twins} & $K$ & NMI & \textit{twins} & $K$ & NMI & \textit{twins} & $K$ \\
+    \midrule
+    A1 & I1 & 0.8365 & 0.5975 & 2  & 0.9151 & 0.8805 & 11 & 0.8393 & 0.5975 & 11 \\
+    A1 & I2 & 0.8365 & 0.5975 & 2  & 0.9151 & 0.8805 & 11 & \textbf{0.8789} & 0.5763 & 9 \\
+    A1 & I3 & 0.8365 & 0.5975 & 2  & 0.9151 & 0.8805 & 11 & 0.8568 & 0.5522 & 8 \\
+    A2 & I1 & \textbf{1.0000} & 0.6078 & 2  & 0.9151 & 0.8805 & 11 & 0.8393 & 0.5975 & 11 \\
+    A2 & I2 & \textbf{1.0000} & 0.6078 & 2  & 0.9151 & 0.8805 & 11 & 0.8629 & 0.5792 & 9 \\
+    A2 & I3 & \textbf{1.0000} & 0.6078 & 2  & 0.9151 & 0.8805 & 11 & 0.8629 & 0.5792 & 9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Partições distintas}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Número de partições distintas entre as seis combinações.}
+  \label{tab:particoes-distintas}
+  \begin{tabular}{l r l}
+    \toprule
+    \textbf{Instância} & \textbf{\# distintas} & \textbf{Agrupamentos equivalentes} \\
+    \midrule
+    Karate   & 2 & \{A1I1, A1I2, A1I3\} e \{A2I1, A2I2, A2I3\} \\
+    Football & 1 & todas as seis combinações \\
+    LFR1     & 4 & \{A1I1, A2I1\}, \{A1I2\}, \{A1I3\}, \{A2I2, A2I3\} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Ganhos relativos ao baseline A1I1}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ganhos relativos ao baseline A1I1 ($\Delta$NMI, $\Delta$\textit{twins}, $\Delta K$).}
+  \label{tab:ganhos-a1i1}
+  \small
+  \begin{tabular}{l rrr rrr rrr}
+    \toprule
+    & \multicolumn{3}{c}{\textbf{Karate}} & \multicolumn{3}{c}{\textbf{Football}} & \multicolumn{3}{c}{\textbf{LFR1}} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+    \textbf{Combo} & $\Delta$NMI & $\Delta$\textit{twins} & $\Delta K$ & $\Delta$NMI & $\Delta$\textit{twins} & $\Delta K$ & $\Delta$NMI & $\Delta$\textit{twins} & $\Delta K$ \\
+    \midrule
+    A1I2 & 0.0000 & 0.0000 & 0  & 0.0000 & 0.0000 & 0 & +0.0396 & $-$0.0212 & $-$2 \\
+    A1I3 & 0.0000 & 0.0000 & 0  & 0.0000 & 0.0000 & 0 & +0.0176 & $-$0.0453 & $-$3 \\
+    A2I1 & +0.1635 & +0.0103 & 0  & 0.0000 & 0.0000 & 0 & 0.0000 & 0.0000 & 0 \\
+    A2I2 & +0.1635 & +0.0103 & 0  & 0.0000 & 0.0000 & 0 & +0.0236 & $-$0.0183 & $-$2 \\
+    A2I3 & +0.1635 & +0.0103 & 0  & 0.0000 & 0.0000 & 0 & +0.0236 & $-$0.0183 & $-$2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Resumo dos ganhos}
+
+\subsection{Karate}
+\begin{itemize}
+  \item \textbf{Único ganho relevante:} passar de A1 para A2
+        ($\Delta$NMI $= +0{,}1635$, de 0{,}8365 para 1{,}0000).
+  \item \textbf{\textit{Twins}} sobe ligeiramente ($+0{,}0103$); \textbf{$K$} mantém-se em 2.
+  \item \textbf{Insularidade} (I1/I2/I3) não altera o resultado.
+  \item A diferença concentra-se no vértice~2, realocado para a comunidade
+        correcta face ao \textit{ground truth}.
+\end{itemize}
+
+\subsection{Football}
+\begin{itemize}
+  \item \textbf{Nenhum ganho} em qualquer variante:
+        NMI $= 0{,}9151$, \textit{twins} $= 0{,}8805$, $K = 11$ em todas as combinações.
+  \item A matriz $2 \times 3$ não discrimina neste grafo.
+\end{itemize}
+
+\subsection{LFR1}
+\begin{itemize}
+  \item \textbf{Insularidade} é o factor dominante (4 partições distintas).
+  \item \textbf{Melhor NMI:} A1I2 (0{,}8789), $+0{,}0396$ face a A1I1,
+        com fusão de 11 para 9 comunidades (\textit{twins} desce para 0{,}5763).
+  \item \textbf{I3} funde mais (8 comunidades), mas \textit{twins} mais baixo
+        (0{,}5522) e NMI intermédio (0{,}8568).
+  \item \textbf{A2 vs A1:} equivalente com I1; com I2/I3, A1I2 ainda supera
+        A2I2/A2I3 em NMI ($+0{,}0160$).
+  \item \textbf{I1} (triângulos) é conservadora: mantém $K = 11$ e
+        NMI $= 0{,}8393$, independentemente de A1 ou A2.
+\end{itemize}
+
+\subsection{Síntese global}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Síntese dos efeitos por instância.}
+  \label{tab:sintese-global}
+  \small
+  \begin{tabular}{l p{3.2cm} p{3.2cm} p{3.8cm}}
+    \toprule
+    \textbf{Efeito} & \textbf{Karate} & \textbf{Football} & \textbf{LFR1} \\
+    \midrule
+    A2 vs A1 &
+      Ganho forte (NMI perfeito) &
+      Nulo &
+      Nulo com I1; pequeno com I2/I3 \\
+    I2 vs I1 &
+      Nulo &
+      Nulo &
+      $+0{,}0396$ NMI (A1); funde mais \\
+    I3 vs I1 &
+      Nulo &
+      Nulo &
+      $+0{,}0176$ NMI; mais fusões, \textit{twins} mais baixo \\
+    Melhor combo &
+      A2I* &
+      qualquer &
+      A1I2 (NMI) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Nota metodológica}
+
+Os valores de $\sigma$, $\tau$ e \textit{twins} foram obtidos via \texttt{sim}
+com a fórmula de atratividade \textbf{A2} activa. Isso permite comparar
+partições de forma consistente, mas não reproduz exactamente o $\tau$ usado
+na optimização quando a partição foi gerada com A1.
+
+\end{document}

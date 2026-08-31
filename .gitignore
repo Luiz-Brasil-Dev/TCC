@@ -13,6 +13,12 @@
 
 # Pasta de testes local
 /Tests/
+/TestsA1I1/
+/TestsA1I2/
+/TestsA1I3/
+/TestsA2I1/
+/TestsA2I2/
+/TestsA2I3/
 
 # Python (visualização do grafo)
 .venv/
