@@ -3,16 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "reader.h"
-
-static int cmp_int(const void *a, const void *b) {
-    int x = *(const int *)a;
-    int y = *(const int *)b;
-    if (x < y)
-        return -1;
-    if (x > y)
-        return 1;
-    return 0;
-}
+#include "util.h"
 
 /* Reetiqueta 0 .. K-1 preservando a partição. */
 static int relabel_compact(const int *a, int n, int **out) {

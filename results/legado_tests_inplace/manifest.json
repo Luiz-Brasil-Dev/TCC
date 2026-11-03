@@ -1,0 +1,8 @@
+{
+  "rodada": "legado_tests_inplace",
+  "modo": "desconhecido",
+  "legado": true,
+  "criada": "2026-10-26T00:00:00-03:00",
+  "descricao": "Saídas antigas do optim que estavam dentro de Tests/<grafo>/ (variante e data desconhecidas; sem summary).",
+  "invocacoes": []
+}

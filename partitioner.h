@@ -10,25 +10,29 @@ typedef struct {
     const char *ground_truth_file; /* opcional: communities.txt para NMI em debug */
     AttractivityVariant attractivity;
     InsularityVariant insularity;
+    IntegrityVariant integrity;
+    InitialPartitionVariant initial;
 } PartitionerOptions;
 
 #define PARTITIONER_OPTIONS_DEFAULT                                                        \
     {                                                                                      \
         .output_dir = NULL, .debug = 0, .ground_truth_file = NULL,                        \
-        .attractivity = ATTRACTIVITY_A1, .insularity = INSULARITY_I1                       \
+        .attractivity = ATTRACTIVITY_A1, .insularity = INSULARITY_I1,                       \
+        .integrity = INTEGRITY_S1, .initial = INITIAL_P1                                    \
     }
 
 /*
- * Constrói uma partição a partir das arestas.
- * Após a gulosa por triângulos (com absorção por vizinhança), aplica-se o 2-core: vértices fora do núcleo ficam em -1 até à
- * atribuição final por twins (excluídos das etapas 2–4).
- * Etapa 2 (órfãos): maximizar twins entre todas as comunidades; ordem por fronteira dinâmica.
- * Ciclo Etapas 3–4: em cada volta, refino de bordas (twins, destinos nas comunidades dos vizinhos e área restrita
- * a comunidades afetadas) e depois um lote de fusões disjuntas pelo filtro de insularidade (I1/I2/I3);
- * repete enquanto houver migração de borda ou fusão (até 512 voltas).
- * Sem debug: apenas computa a partição e grava partitions.txt (se output_dir != NULL).
- * Com debug: grava Fase1/2, Fase1_debug.txt, Fase2_debug.txt, checkpoints fase3_loopNN / fase4_loopNN (.txt + .png),
- * Fase3_debug.txt, Fase4_debug.txt, Fase5_debug.txt, imprime métricas por etapa (incl. NMI se ground_truth_file).
+ * Constrói uma partição a partir das arestas (pipeline completo em docs/algoritmo.md):
+ *   Etapa 1  partição inicial (P1 gulosa por fecho triangular | P2 singletons) + 2-core;
+ *            vértices fora do 2-core ficam -1 e são excluídos das Etapas 2–4;
+ *   Etapa 2  órfãos de triângulo → comunidade que maximiza twins (ordem por fronteira dinâmica);
+ *   Etapas 3↔4  refino de bordas (twins) e fusões pelo filtro de insularidade (I1/I2/I3),
+ *            repetidos enquanto houver migração ou fusão (até 512 voltas);
+ *   Etapa 5  (final) vértices fora do 2-core → comunidade que maximiza twins.
+ * Sem debug: só calcula a partição e grava partitions.txt + vertex_ids.txt (se output_dir != NULL).
+ * Com debug: grava também Fase1/2.txt, Fase{1..5}_debug.txt, checkpoints fase3_loopNN / fase4_loopNN
+ * (.txt + .png via plot_partition.py) e imprime métricas por etapa.
+ * O chamador liberta o resultado com free_partition().
  */
 Partition partition_by_triangles(const char *edges_file, const PartitionerOptions *opts);
 

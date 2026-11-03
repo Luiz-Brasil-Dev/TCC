@@ -1,0 +1,306 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{pdflscape}
+
+\geometry{margin=2.2cm}
+
+\title{Comparação SOTA vs.\ matriz A$\times$I}
+\author{TCC --- Particionador por triângulos}
+\date{24/09/2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Baselines (\texttt{sota\_summary.csv}) e matriz local A1--A3 $\times$ I1--I3 
+(\texttt{matrix\_summary.csv} + \texttt{TestsA*I*/.../partitions.txt}). 
+Snapshot: 270 pares; soma dos tempos 9261\,s.
+\end{abstract}
+
+\section{Dados dos testes locais (matriz A$\times$I)}
+Combina\c{c}\~oes \textbf{A1--A3 $\times$ I1--I3}: sa\'idas em \texttt{TestsA*I*/<grafo>/partitions.txt}. NMI e tempo: \texttt{matrix\_summary.csv} (\'ultima linha por par); AMI local: recalculada das parti\c{c}\~oes. Detalhe das flags: \texttt{experiments/variants.md}.
+
+\begin{itemize}
+  \item \textbf{A1 × I1 … A3 × I3:} Matriz 3×3 de atratividade (A1, A2, A3) × insularidade (I1, I2, I3).
+  \item \textbf{A1:} η clássica a partir de intensidade triangular \(t_{v,k}\) (default).
+  \item \textbf{A2:} η por *engagement* (comunidades onde \(t_{v,k}\) é máximo relativo).
+  \item \textbf{A3:} Mesmo η que A1; contagem alargada de triângulos em \(t_{v,k}\).
+  \item \textbf{I1:} Insularidade original (critério base de fusão).
+  \item \textbf{I2:} Fusões guiadas por arestas internas vs arestas de corte.
+  \item \textbf{I3:} Fusões com triângulos internos vs ligações a triângulos na outra comunidade.
+\end{itemize}
+
+\section{Baselines SOTA escolhidos}
+Baselines via \texttt{run\_sota\_baselines.py} e \textbf{cdlib} no mesmo \texttt{edges.txt} denso do particionador. Qualidade: \texttt{eval\_nmi} e AMI (sklearn); estrutura: modularidade $Q$ e \emph{twins} via \texttt{sim}.
+
+\begin{itemize}
+  \item \textbf{Louvain (10 seeds).} Heurística modularidade de Blondel et al.; aglomerativa, escala bem em grafos reais. Reportamos média ± desvio de 10 execuções (seeds 42…51) por instabilidade conhecida.
+  \item \textbf{Leiden-Q (10 seeds).} Leiden (Traag et al.) optimizando modularidade, com garantia de comunidades conectadas (melhoria sobre Louvain). Mesmo protocolo de 10 seeds.
+  \item \textbf{Greedy modularity.} Guloso CNM (Clauset–Newman–Moore): constrói hierarquia fundindo pares que mais aumentam Q; referência clássica e determinística (uma corrida).
+  \item \textbf{Label propagation.} Propagação de rótulos (Raghavan et al.): cada nó adopta a etiqueta majoritária entre vizinhos; rápido, poucos hiperparâmetros, boa referência em grafos com GT.
+  \item \textbf{Infomap.} Minimiza a equação mapa (Rosvall–Bergstrom): codificação de random walks; comunidades interpretadas como módulos de fluxo de informação.
+  \item \textbf{Leiden-CPM γ=0,1.} Leiden com Constant Potts Model (resolução γ): controla tamanho/número de comunidades. Na tabela principal usamos γ=0,1 (meio-termo entre fragmentação e colapso; γ=1 tende a over-splitting nestes benchmarks).
+  \item \textbf{Walktrap.} Distâncias entre nós via random walks curtos (Pons–Latapy); aglomerativo; limitado a grafos médios (cdlib; aqui todos os benchmarks cabem no limite).
+\end{itemize}
+
+\section{Métricas}
+\begin{itemize}
+  \item \textbf{NMI:} \texttt{eval\_nmi}.
+  \item \textbf{AMI:} \texttt{sklearn}.
+  \item \textbf{Tempo:} \texttt{matrix\_summary.csv}.
+\end{itemize}
+
+\section{NMI --- baselines SOTA}
+
+\begin{table}[htbp]
+  \centering
+  \caption{NMI nos grafos principais (Celegans omitido; LFR2--Polblogs na Tabela~\ref{tab:nmi-sota-extra}).}
+  \label{tab:nmi-sota}
+  \footnotesize
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Método & Karate & Football & Dolphins & Polbooks & LFR1 \\
+    \midrule
+    Louvain (10 seeds) & 0{,}614$\pm$0{,}039 & 0{,}877$\pm$0{,}017 & 0{,}525$\pm$0{,}049 & 0{,}548$\pm$0{,}023 & 0{,}983 \\
+    Leiden-Q (10 seeds) & 0{,}687 & 0{,}880$\pm$0{,}017 & 0{,}553$\pm$0{,}044 & 0{,}561$\pm$0{,}018 & 1{,}000 \\
+    Greedy modularity & 0{,}692 & 0{,}744 & 0{,}573 & 0{,}531 & 0{,}944 \\
+    Label propagation & 1{,}000 & 0{,}881 & 0{,}584 & 0{,}524 & 0{,}904 \\
+    Infomap & 0{,}699 & 0{,}875 & 0{,}586 & 0{,}529 & 0{,}440 \\
+    Leiden-CPM γ=0,1 & 0{,}671 & 0{,}890 & 0{,}415 & 0{,}492 & 0{,}935 \\
+    Walktrap & 0{,}504 & 0{,}887 & 0{,}537 & 0{,}543 & 0{,}983 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{NMI --- LFR2, LFR3, LFR4, Email-Eu-core (GT SNAP, 42 dept.) e Polblogs (lib./cons.).}
+  \label{tab:nmi-sota-extra}
+  \footnotesize
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Método & LFR2 & LFR3 & LFR4 & Email-Eu-core & Polblogs \\
+    \midrule
+    Louvain (10 seeds) & 0{,}639$\pm$0{,}041 & 0{,}424$\pm$0{,}036 & 0{,}260$\pm$0{,}035 & 0{,}573$\pm$0{,}022 & 0{,}638$\pm$0{,}007 \\
+    Leiden-Q (10 seeds) & 0{,}663$\pm$0{,}026 & 0{,}438$\pm$0{,}028 & 0{,}250$\pm$0{,}034 & 0{,}575$\pm$0{,}014 & 0{,}641$\pm$0{,}014 \\
+    Greedy modularity & 0{,}375 & 0{,}405 & 0{,}249 & 0{,}427 & 0{,}650 \\
+    Label propagation & 0{,}000 & 0{,}124 & 0{,}229 & 0{,}000 & 0{,}696 \\
+    Infomap & 0{,}713 & 0{,}443 & 0{,}354 & 0{,}550 & 0{,}525 \\
+    Leiden-CPM γ=0,1 & 0{,}679 & 0{,}498 & 0{,}402 & 0{,}653 & 0{,}222 \\
+    Walktrap & 0{,}560 & 0{,}388 & 0{,}263 & 0{,}568 & 0{,}640 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{NMI --- matriz local (A$\times$I)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{NMI do particionador por combinação A$\times$I.}
+  \label{tab:nmi-matrix}
+  \footnotesize
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    Comb. & Karate & Football & Dolphins & Polbooks & LFR1 & LFR2 & LFR3 & LFR4 & Email-Eu-core & Polblogs \\
+    \midrule
+    A1I1 & 0{,}836 & 0{,}875 & 0{,}583 & 0{,}525 & 0{,}851 & 0{,}000 & 0{,}403 & 0{,}113 & 0{,}000 & 0{,}712 \\
+    A1I2 & 0{,}836 & 0{,}875 & 0{,}583 & 0{,}529 & 0{,}863 & 0{,}000 & 0{,}368 & 0{,}171 & 0{,}000 & 0{,}712 \\
+    A1I3 & 0{,}836 & 0{,}875 & 0{,}583 & 0{,}545 & 0{,}863 & 0{,}000 & 0{,}343 & 0{,}000 & 0{,}000 & 0{,}707 \\
+    A2I1 & 1{,}000 & 0{,}901 & 0{,}581 & 0{,}545 & 0{,}851 & 0{,}000 & 0{,}403 & 0{,}143 & 0{,}000 & 0{,}710 \\
+    A2I2 & 1{,}000 & 0{,}901 & 0{,}581 & 0{,}564 & 0{,}863 & 0{,}000 & 0{,}368 & 0{,}143 & 0{,}000 & 0{,}710 \\
+    A2I3 & 1{,}000 & 0{,}901 & 0{,}581 & 0{,}545 & 0{,}863 & 0{,}000 & 0{,}332 & 0{,}000 & 0{,}221 & 0{,}705 \\
+    A3I1 & 0{,}836 & 0{,}875 & 0{,}581 & 0{,}525 & 0{,}901 & 0{,}000 & 0{,}403 & 0{,}090 & 0{,}000 & 0{,}712 \\
+    A3I2 & 0{,}836 & 0{,}875 & 0{,}581 & 0{,}529 & 0{,}914 & 0{,}000 & 0{,}368 & 0{,}171 & 0{,}000 & 0{,}718 \\
+    A3I3 & 0{,}836 & 0{,}875 & 0{,}581 & 0{,}545 & 0{,}857 & 0{,}000 & 0{,}343 & 0{,}000 & 0{,}000 & 0{,}707 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{AMI --- baselines SOTA}
+
+\begin{table}[htbp]
+  \centering
+  \caption{AMI (sklearn; LFR2--Polblogs na Tabela~\ref{tab:ami-sota-extra}).}
+  \label{tab:ami-sota}
+  \footnotesize
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Método & Karate & Football & Dolphins & Polbooks & LFR1 \\
+    \midrule
+    Louvain (10 seeds) & 0{,}594$\pm$0{,}042 & 0{,}845$\pm$0{,}020 & 0{,}510$\pm$0{,}051 & 0{,}532$\pm$0{,}025 & 0{,}980 \\
+    Leiden-Q (10 seeds) & 0{,}671 & 0{,}848$\pm$0{,}020 & 0{,}538$\pm$0{,}046 & 0{,}546$\pm$0{,}020 & 1{,}000 \\
+    Greedy modularity & 0{,}681 & 0{,}703 & 0{,}559 & 0{,}516 & 0{,}936 \\
+    Label propagation & 1{,}000 & 0{,}852 & 0{,}573 & 0{,}506 & 0{,}885 \\
+    Infomap & 0{,}687 & 0{,}841 & 0{,}572 & 0{,}510 & 0{,}423 \\
+    Leiden-CPM γ=0,1 & 0{,}646 & 0{,}860 & 0{,}363 & 0{,}459 & 0{,}920 \\
+    Walktrap & 0{,}473 & 0{,}856 & 0{,}523 & 0{,}528 & 0{,}980 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{AMI --- LFR2, LFR3, LFR4, Email-Eu-core e Polblogs.}
+  \label{tab:ami-sota-extra}
+  \footnotesize
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Método & LFR2 & LFR3 & LFR4 & Email-Eu-core & Polblogs \\
+    \midrule
+    Louvain (10 seeds) & 0{,}611$\pm$0{,}042 & 0{,}323$\pm$0{,}038 & 0{,}124$\pm$0{,}035 & 0{,}548$\pm$0{,}022 & 0{,}635$\pm$0{,}007 \\
+    Leiden-Q (10 seeds) & 0{,}637$\pm$0{,}028 & 0{,}341$\pm$0{,}037 & 0{,}130$\pm$0{,}027 & 0{,}550$\pm$0{,}013 & 0{,}638$\pm$0{,}014 \\
+    Greedy modularity & 0{,}344 & 0{,}292 & 0{,}123 & 0{,}401 & 0{,}648 \\
+    Label propagation & 0{,}000 & 0{,}091 & 0{,}114 & 0{,}000 & 0{,}695 \\
+    Infomap & 0{,}676 & 0{,}274 & 0{,}159 & 0{,}516 & 0{,}517 \\
+    Leiden-CPM γ=0,1 & 0{,}573 & 0{,}302 & 0{,}184 & 0{,}484 & 0{,}152 \\
+    Walktrap & 0{,}518 & 0{,}226 & 0{,}110 & 0{,}476 & 0{,}637 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{AMI --- matriz local (A$\times$I)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{AMI do particionador por combinação.}
+  \label{tab:ami-matrix}
+  \footnotesize
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    Comb. & Karate & Football & Dolphins & Polbooks & LFR1 & LFR2 & LFR3 & LFR4 & Email-Eu-core & Polblogs \\
+    \midrule
+    A1I1 & 0{,}833 & 0{,}836 & 0{,}571 & 0{,}505 & 0{,}820 & 0{,}000 & 0{,}329 & 0{,}061 & 0{,}000 & 0{,}712 \\
+    A1I2 & 0{,}833 & 0{,}836 & 0{,}571 & 0{,}515 & 0{,}837 & 0{,}000 & 0{,}303 & 0{,}128 & 0{,}000 & 0{,}711 \\
+    A1I3 & 0{,}833 & 0{,}836 & 0{,}571 & 0{,}534 & 0{,}837 & 0{,}000 & 0{,}310 & 0{,}000 & 0{,}000 & 0{,}707 \\
+    A2I1 & 1{,}000 & 0{,}873 & 0{,}569 & 0{,}530 & 0{,}820 & 0{,}000 & 0{,}329 & 0{,}078 & 0{,}000 & 0{,}709 \\
+    A2I2 & 1{,}000 & 0{,}873 & 0{,}569 & 0{,}554 & 0{,}837 & 0{,}000 & 0{,}303 & 0{,}078 & 0{,}000 & 0{,}709 \\
+    A2I3 & 1{,}000 & 0{,}873 & 0{,}569 & 0{,}534 & 0{,}837 & 0{,}000 & 0{,}298 & 0{,}000 & 0{,}183 & 0{,}705 \\
+    A3I1 & 0{,}833 & 0{,}836 & 0{,}569 & 0{,}505 & 0{,}881 & 0{,}000 & 0{,}329 & 0{,}063 & 0{,}000 & 0{,}711 \\
+    A3I2 & 0{,}833 & 0{,}836 & 0{,}569 & 0{,}515 & 0{,}897 & 0{,}000 & 0{,}303 & 0{,}128 & 0{,}000 & 0{,}718 \\
+    A3I3 & 0{,}833 & 0{,}836 & 0{,}569 & 0{,}534 & 0{,}833 & 0{,}000 & 0{,}310 & 0{,}000 & 0{,}000 & 0{,}707 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Tempo de execução (segundos)}
+
+\begin{landscape}
+\begin{table}[htbp]
+  \centering
+  \caption{Tempo por grafo e combinação A$\times$I.}
+  \label{tab:tempo}
+  \scriptsize
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    Grafo & A1I1 & A1I2 & A1I3 & A2I1 & A2I2 & A2I3 & A3I1 & A3I2 & A3I3 & Média \\
+    \midrule
+    Karate & 2 & 2 & 2 & 2 & 1 & 2 & 1 & 4 & 5 & 2 \\
+    Football & 2 & 3 & 2 & 2 & 3 & 2 & 2 & 6 & 5 & 3 \\
+    Dolphins & 2 & 2 & 2 & 2 & 2 & 2 & 2 & 6 & 6 & 3 \\
+    Polbooks & 3 & 2 & 2 & 2 & 2 & 2 & 9 & 9 & 12 & 5 \\
+    LFR1 & 2 & 2 & 2 & 2 & 2 & 2 & 2 & 7 & 9 & 3 \\
+    LFR2 & 19 & 16 & 16 & 15 & 16 & 16 & 13 & 110 & 86 & 34 \\
+    LFR3 & 2 & 2 & 2 & 2 & 2 & 2 & 2 & 8 & 7 & 3 \\
+    LFR4 & 2 & 2 & 2 & 2 & 2 & 2 & 1 & 8 & 7 & 3 \\
+    Email-Eu-core & 435 & 419 & 414 & 588 & 590 & 790 & 151318 & 382 & 381 & 17257 \\
+    Polblogs & 509 & 517 & 521 & 747 & 694 & 703 & 473 & --- & 517 & 585 \\
+    Celegans & 13 & 11 & 9 & 11 & 12 & 11 & 10 & 51 & 47 & 19 \\
+    F22 & 1 & 1 & 1 & 1 & 1 & 0 & 1 & 4 & 4 & 2 \\
+    F23 & 1 & 1 & 1 & 1 & 0 & 1 & 1 & 3 & 3 & 1 \\
+    F13 & 2 & 2 & 1 & 2 & 2 & 2 & 1 & 3 & 4 & 2 \\
+    F16 & 2 & 2 & 2 & 2 & 2 & 2 & 2 & 4 & 4 & 2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\end{landscape}
+
+\subsection{NMI --- matriz local com integridade S2 (--S2, sem debug)}
+
+\begin{table}[htbp]
+  \centering
+  \caption{NMI A$\times$I + S2 ($\sigma$ densidade); grafos cl\'asicos e LFR1.}
+  \label{tab:nmi-matrix-s2a}
+  \footnotesize
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Comb. & Karate & Football & Dolphins & Polbooks & LFR1 \\
+    \midrule
+    A1I1S2 & 0{,}836 & 0{,}889 & 0{,}583 & 0{,}540 & 0{,}875 \\
+    A1I2S2 & 0{,}836 & 0{,}889 & 0{,}583 & 0{,}545 & 0{,}902 \\
+    A1I3S2 & 0{,}836 & 0{,}889 & 0{,}583 & 0{,}534 & 0{,}902 \\
+    A2I1S2 & 1{,}000 & 0{,}872 & 0{,}581 & 0{,}540 & 0{,}875 \\
+    A2I2S2 & 1{,}000 & 0{,}888 & 0{,}581 & 0{,}545 & 0{,}902 \\
+    A2I3S2 & 1{,}000 & 0{,}872 & 0{,}581 & 0{,}534 & 0{,}902 \\
+    A3I1S2 & 0{,}836 & 0{,}889 & 0{,}583 & 0{,}540 & 0{,}893 \\
+    A3I2S2 & 0{,}836 & 0{,}889 & 0{,}583 & 0{,}575 & 0{,}920 \\
+    A3I3S2 & 0{,}836 & 0{,}889 & 0{,}583 & 0{,}534 & 0{,}908 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{NMI A$\times$I + S2 --- LFR2--LFR4, Email-Eu-core e Polblogs.}
+  \label{tab:nmi-matrix-s2b}
+  \footnotesize
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Comb. & LFR2 & LFR3 & LFR4 & Email-Eu-core & Polblogs \\
+    \midrule
+    A1I1S2 & 0{,}133 & 0{,}437 & 0{,}141 & 0{,}000 & 0{,}005 \\
+    A1I2S2 & 0{,}000 & 0{,}342 & 0{,}127 & 0{,}121 & 0{,}713 \\
+    A1I3S2 & 0{,}000 & 0{,}237 & 0{,}000 & 0{,}525 & 0{,}635 \\
+    A2I1S2 & 0{,}062 & 0{,}435 & 0{,}147 & 0{,}000 & 0{,}005 \\
+    A2I2S2 & 0{,}000 & 0{,}347 & 0{,}135 & 0{,}000 & 0{,}703 \\
+    A2I3S2 & 0{,}000 & 0{,}303 & 0{,}000 & 0{,}450 & 0{,}605 \\
+    A3I1S2 & 0{,}120 & 0{,}437 & 0{,}141 & 0{,}000 & 0{,}005 \\
+    A3I2S2 & 0{,}000 & 0{,}342 & 0{,}127 & 0{,}117 & 0{,}713 \\
+    A3I3S2 & 0{,}000 & 0{,}237 & 0{,}000 & 0{,}527 & 0{,}635 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Tempo de execução --- integridade S2 (segundos, sem debug)}
+
+\begin{landscape}
+\begin{table}[htbp]
+  \centering
+  \caption{Tempo por grafo e combinação A$\times$I com \texttt{--S2}.}
+  \label{tab:tempo-s2}
+  \scriptsize
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    Grafo & A1I1S2 & A1I2S2 & A1I3S2 & A2I1S2 & A2I2S2 & A2I3S2 & A3I1S2 & A3I2S2 & A3I3S2 & Média \\
+    \midrule
+    Karate & 2 & 1 & 1 & 1 & 2 & 1 & 1 & 1 & 2 & 1 \\
+    Football & 1 & 2 & 2 & 2 & 2 & 2 & 3 & 2 & 2 & 2 \\
+    Dolphins & 2 & 2 & 2 & 1 & 1 & 2 & 1 & 2 & 1 & 1 \\
+    Polbooks & 1 & 2 & 1 & 3 & 2 & 1 & 2 & 1 & 2 & 1 \\
+    LFR1 & 2 & 2 & 2 & 1 & 1 & 2 & 1 & 2 & 1 & 1 \\
+    LFR2 & 9 & 8 & 8 & 7 & 9 & 8 & 8 & 9 & 8 & 8 \\
+    LFR3 & 2 & 2 & 3 & 2 & 1 & 2 & 2 & 2 & 1 & 1 \\
+    LFR4 & 1 & 1 & 1 & 1 & 2 & 1 & 1 & 2 & 2 & 1 \\
+    Email-Eu-core & 104 & 166 & 124 & 140 & 137 & 177 & 99 & 132 & 119 & 133 \\
+    Polblogs & 114 & 166 & 165 & 101 & 138 & 142 & 103 & 151 & 139 & 135 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\end{landscape}
+
+\section{Reprodutibilidade}
+\begin{verbatim}
+./run_tests_matrix.sh --summary experiments/runs/debug_full/run_summary.csv
+./scripts/run_matrix_s2.sh
+./run_sota_compare.sh
+python3 scripts/generate_comparacao_sota_md.py
+\end{verbatim}
+
+\end{document}

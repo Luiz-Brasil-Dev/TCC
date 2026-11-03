@@ -8,8 +8,8 @@
 
 static void usage(const char *prog) {
     fprintf(stderr,
-            "Usage: %s edges.txt communities.txt [--A1|--A2|--A3]\n"
-            "  Reavalia σ, τ, twins na partição dada (default --A1).\n",
+            "Usage: %s edges.txt communities.txt [--A1|--A2|--A3] [--S1|--S2]\n"
+            "  Reavalia σ, τ, twins na partição dada (default --A1, --S1).\n",
             prog);
 }
 
@@ -20,24 +20,14 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    AttractivityVariant attractivity = ATTRACTIVITY_A1;
-    int seen_A = 0;
+    VariantSet v = VARIANT_SET_DEFAULT;
+    unsigned seen = 0;
 
     for (int i = 3; i < argc; i++) {
-        if (strcmp(argv[i], "--A1") == 0 || strcmp(argv[i], "--A2") == 0 ||
-            strcmp(argv[i], "--A3") == 0) {
-            AttractivityVariant a;
-            if (!parse_attractivity(argv[i] + 2, &a)) {
-                fprintf(stderr, "Flag inválida: %s\n", argv[i]);
-                return 1;
-            }
-            if (seen_A && a != attractivity) {
-                fprintf(stderr, "Erro: só uma flag de atratividade.\n");
-                return 1;
-            }
-            attractivity = a;
-            seen_A = 1;
-        } else {
+        int rc = parse_variant_flag(argv[i], "AS", &v, &seen);
+        if (rc < 0)
+            return 1;
+        if (rc == 0) {
             fprintf(stderr, "Argumento desconhecido: %s\n", argv[i]);
             usage(argv[0]);
             return 1;
@@ -46,19 +36,19 @@ int main(int argc, char *argv[]) {
 
     Partition p = load_partition(argv[2]);
 
-    GraphStats stats = compute_graph_stats(argv[1], &p, attractivity);
+    GraphStats stats = compute_graph_stats(argv[1], &p, v.attractivity, v.integrity);
 
     double sigma, tau;
     objective_metrics(&stats, &p, &sigma, &tau);
 
     double Q = modularity(&stats, &p);
-    double Omega = sigma * tau;
 
-    printf("Attractivity variant: %s\n", attractivity_name(attractivity));
+    printf("Attractivity variant: %s\n", attractivity_name(v.attractivity));
+    printf("Integrity variant: %s\n", integrity_name(v.integrity));
     printf("Modularity: %.4f\n", Q);
     printf("Integrity: %.4f\n", sigma);
     printf("Attractivity: %.4f\n", tau);
-    printf("Twins: %.4f\n", Omega);
+    printf("Twins: %.4f\n", sigma * tau);
 
     int K = p.num_communities;
     double *sigma_k = (double *)malloc((size_t)K * sizeof(double));

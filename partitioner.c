@@ -1,23 +1,23 @@
 /*
- * Particionamento por triângulos + duas fases objetivas.
+ * Particionador por triângulos (partition_by_triangles). Ver docs/algoritmo.md.
  *
- * Fluxo principal (partition_by_triangles):
- *   1) Ler arestas → grafo simples (sem laços, sem arestas repetidas).
- *   2) Graus e listas de adjacência ordenadas (busca binária em vizinhança).
- *   3) Contar quantos triângulos cada vértice participa.
- *   4) Ordenar vértices por essa contagem (mais triângulos primeiro).
- *   5) Fase gulosa: sementes com triângulos formam comunidades pelo fecho triangular;
- *      se a semente tem vizinhos suficientes numa comunidade existente, absorve-se
- *      nessa comunidade em vez de abrir nova. Vértices sem triângulos → órfãos.
- *   5b) 2-core no grafo: remove-se iterativamente vértices de grau < 2 (cadeias / pendantes).
- *      Fora do 2-core → -1 (excluídos de F2–F4) até à etapa final (twins).
- *   6) Órfãos (triângulo): maximizar twins entre todas as comunidades;
- *      ordem por fronteira dinâmica (menos vizinhos ainda sem rótulo primeiro).
- *   7–8) Ciclo até convergência: alterna Etapa 3 (bordas) e Etapa 4 (lote de fusões disjuntas);
- *      continua enquanto houver migração de borda ou fusão (não exige ambas na mesma volta).
- *   9) Vértices fora do 2-core: atribuir comunidade por maximização de twins (mesma ordem por fronteira).
+ * Etapas (os ficheiros de debug usam "Fase N" com a mesma numeração):
+ *   0) Ler arestas → grafo simples denso; adjacências ordenadas; triângulos por vértice.
+ *   1) Partição inicial:
+ *        P1 — gulosa: semente = vértice vivo com mais triângulos; o seu fecho triangular vira
+ *             nova comunidade; remove-se do restante e actualiza tri_count por delta.
+ *             Vértices sem triângulos no restante → órfãos (-1).
+ *        P2 — um singleton por vértice do 2-core.
+ *      2-core: vértices fora do núcleo → -1, excluídos das Etapas 2–4.
+ *   2) Órfãos de triângulo: comunidade que maximiza twins (σ·τ), ordem por fronteira dinâmica.
+ *   3↔4) Ciclo até convergência (≤ 512 voltas):
+ *        3) refino de bordas por twins, restrito às comunidades afetadas;
+ *        4) fusões sequenciais pelo filtro de insularidade (I1/I2/I3).
+ *      Continua enquanto houver migração (Etapa 3) ou fusão (Etapa 4).
+ *   5) Etapa final: vértices fora do 2-core recebem a comunidade que maximiza twins.
  */
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -27,10 +27,10 @@
 #include "graph_stats.h"
 #include "graph_load.h"
 #include "objective.h"
+#include "util.h"
 
 /* Grafo já carregado em partition_by_triangles — evita reler arestas em cada métrica. */
 typedef struct {
-    int valid;
     int n;
     const int *pairs;
     size_t np;
@@ -38,91 +38,18 @@ typedef struct {
     const int *deg;
     AttractivityVariant attractivity;
     InsularityVariant insularity;
+    IntegrityVariant integrity;
 } GraphCache;
 
-static void join_path(char *out, size_t cap, const char *dir, const char *name);
+static void print_partitioner_stage(const char *titulo, GraphCache *gc, Partition *p, int debug);
 
-static void print_partitioner_stage(const char *titulo, GraphCache *gc, const char *edges_file, Partition *p,
-                                    int debug);
-
-static GraphStats graph_stats_for_partition(GraphCache *gc, const char *edges_file, Partition *p) {
-
-    AttractivityVariant attr = (gc && gc->valid) ? gc->attractivity : ATTRACTIVITY_A1;
-    if (gc && gc->valid)
-        return compute_graph_stats_from_graph(gc->n, gc->pairs, gc->np, gc->adj, gc->deg, p, attr);
-    return compute_graph_stats(edges_file, p, attr);
-}
-
-/* --- ordenação auxiliar (vizinhos e pares u≤v) --- */
-
-static int cmp_int(const void *a, const void *b) {
-    int x = *(const int *)a;
-    int y = *(const int *)b;
-    if (x < y)
-        return -1;
-    if (x > y)
-        return 1;
-    return 0;
-}
-
-/* Vizinhança está ordenada → teste de aresta em O(log grau). */
-
-static int edge_in_sorted_list(const int *adj, int len, int x) {
-    int lo = 0, hi = len - 1;
-    while (lo <= hi) {
-        int mid = (lo + hi) / 2;
-        if (adj[mid] == x)
-            return 1;
-        if (adj[mid] < x)
-            lo = mid + 1;
-        else
-            hi = mid - 1;
-    }
-    return 0;
-}
-
-/* Grau de cada vértice a partir da lista de arestas únicas. */
-
-static void degree_from_pairs(int n, const int *pairs, size_t np, int *deg) {
-    memset(deg, 0, (size_t)n * sizeof(int));
-    for (size_t k = 0; k < np; k++) {
-        int u = pairs[2 * k];
-        int v = pairs[2 * k + 1];
-        deg[u]++;
-        deg[v]++;
-    }
+static GraphStats graph_stats_for_partition(GraphCache *gc, Partition *p) {
+    return compute_graph_stats_from_graph(gc->n, gc->pairs, gc->np, gc->adj, gc->deg, p, gc->attractivity,
+                                          gc->integrity);
 }
 
 /*
- * Preenche adj[i] com os vizinhos de i (cada aresta insere u em adj[v] e v em adj[u]),
- * depois ordena cada lista para busca binária e enumeração de triângulos.
- */
-
-static void build_adj(int n, const int *pairs, size_t np, int **adj, const int *deg) {
-
-    int *scratch = calloc((size_t)n, sizeof(int));
-
-    for (size_t k = 0; k < np; k++) {
-        int u = pairs[2 * k];
-        int v = pairs[2 * k + 1];
-        int pu = scratch[u]++;
-        int pv = scratch[v]++;
-        adj[u][pu] = v;
-        adj[v][pv] = u;
-    }
-    free(scratch);
-
-    for (int i = 0; i < n; i++) {
-        int *a = adj[i];
-        int d = deg[i];
-        if (d <= 1)
-            continue;
-        qsort(a, (size_t)d, sizeof(int), cmp_int);
-    }
-}
-
-/*
- * Etapa 2 — Triângulos
+ * Triângulos por vértice
  * Para cada vértice u, pares de vizinhos (v,w) com v,w > u e aresta v–w formam
  * um triângulo; cada um incrementa tri_count em u, v e w (participação por vértice).
  */
@@ -142,7 +69,7 @@ static void count_triangle_incidence(int n, int **adj, const int *deg, int *tri_
                 int w = nu[j];
                 if (w <= v)
                     continue;
-                if (edge_in_sorted_list(adj[v], deg[v], w)) {
+                if (sorted_contains(adj[v], deg[v], w)) {
                     tri_count[u]++;
                     tri_count[v]++;
                     tri_count[w]++;
@@ -152,40 +79,29 @@ static void count_triangle_incidence(int n, int **adj, const int *deg, int *tri_
     }
 }
 
-/* Mínimo de vizinhos já atribuídos à mesma comunidade para absorver em vez de semear. */
-#define GREEDY_ABSORB_MIN_NEIGHBORS 2
-
-/* Ordenação para a fase gulosa: mais triângulos primeiro; empate por índice. */
-
-typedef struct {
-    int idx;
-    int tri;
-} NodeTri;
-
-static int cmp_node_tri_desc(const void *a, const void *b) {
-    const NodeTri *na = (const NodeTri *)a;
-    const NodeTri *nb = (const NodeTri *)b;
-    if (na->tri != nb->tri)
-        return nb->tri - na->tri;
-    return na->idx - nb->idx;
-}
-
 /*
- * Conjunto usado ao abrir ou absorver numa comunidade a partir de u:
- * u e todo par de vizinhos (v,w) de u que formam triângulo (aresta v–w).
+ * Fecho triangular de u no subgrafo induzido por alive:
+ * u e todo par de vizinhos vivos (v,w) de u com aresta v–w.
  */
-static void mark_triangle_closure(int u, int n, int **adj, const int *deg, unsigned char *mark) {
+static void mark_triangle_closure(int u, int n, int **adj, const int *deg, const unsigned char *alive,
+                                  unsigned char *mark) {
 
     memset(mark, 0, (size_t)n);
+    if (!alive[u])
+        return;
     mark[u] = 1;
 
     const int *nu = adj[u];
     int du = deg[u];
     for (int i = 0; i < du; i++) {
         int v = nu[i];
+        if (!alive[v])
+            continue;
         for (int j = i + 1; j < du; j++) {
             int w = nu[j];
-            if (edge_in_sorted_list(adj[v], deg[v], w)) {
+            if (!alive[w])
+                continue;
+            if (sorted_contains(adj[v], deg[v], w)) {
                 mark[v] = 1;
                 mark[w] = 1;
             }
@@ -194,81 +110,108 @@ static void mark_triangle_closure(int u, int n, int **adj, const int *deg, unsig
 }
 
 /*
- * 1 se existir triângulo (u,v,w) com v e w vizinhos de u já na comunidade c.
+ * Ao remover u do subgrafo restante (alive[u] já false), decrementa tri_count de cada
+ * par de vizinhos vivos (v,w) de u que formam triângulo com u.
  */
-static int shares_triangle_with_community(int u, int c, int **adj, const int *deg, const int *assigned) {
+static void remove_vertex_from_triangle_counts(int u, int **adj, const int *deg, int *tri_count,
+                                               const unsigned char *alive) {
 
     const int *nu = adj[u];
     int du = deg[u];
-
     for (int i = 0; i < du; i++) {
         int v = nu[i];
-        if (assigned[v] != c)
+        if (!alive[v])
             continue;
         for (int j = i + 1; j < du; j++) {
             int w = nu[j];
-            if (assigned[w] != c)
+            if (!alive[w])
                 continue;
-            if (edge_in_sorted_list(adj[v], deg[v], w))
-                return 1;
+            if (sorted_contains(adj[v], deg[v], w)) {
+                tri_count[v]--;
+                tri_count[w]--;
+            }
         }
     }
-    return 0;
 }
 
-/*
- * Comunidade dominante entre vizinhos já atribuídos de u.
- * Absorve só se houver ≥ GREEDY_ABSORB_MIN_NEIGHBORS vizinhos em c e triângulo com c.
- */
-static int greedy_absorb_target(int u, int **adj, const int *deg, const int *assigned, int num_comm) {
+#ifdef PARTITIONER_GREEDY_SELF_CHECK
+static void count_triangle_incidence_alive(int n, int **adj, const int *deg, const unsigned char *alive,
+                                           int *out) {
 
-    if (num_comm <= 0)
+    memset(out, 0, (size_t)n * sizeof(int));
+    for (int u = 0; u < n; u++) {
+        if (!alive[u])
+            continue;
+        const int *nu = adj[u];
+        int du = deg[u];
+        for (int i = 0; i < du; i++) {
+            int v = nu[i];
+            if (v <= u || !alive[v])
+                continue;
+            for (int j = i + 1; j < du; j++) {
+                int w = nu[j];
+                if (w <= v || !alive[w])
+                    continue;
+                if (sorted_contains(adj[v], deg[v], w)) {
+                    out[u]++;
+                    out[v]++;
+                    out[w]++;
+                }
+            }
+        }
+    }
+}
+
+static void assert_tri_count_matches_alive(int n, int **adj, const int *deg, const unsigned char *alive,
+                                           const int *tri_count) {
+
+    int *expect = malloc((size_t)n * sizeof(int));
+    count_triangle_incidence_alive(n, adj, deg, alive, expect);
+    for (int v = 0; v < n; v++) {
+        if (!alive[v])
+            continue;
+        assert(tri_count[v] == expect[v]);
+    }
+    free(expect);
+}
+#endif
+
+static int pick_max_tri_alive(int n, const int *tri_count, const unsigned char *alive) {
+
+    int best_u = -1;
+    int best_tri = 0;
+    for (int v = 0; v < n; v++) {
+        if (!alive[v])
+            continue;
+        if (tri_count[v] > best_tri || (tri_count[v] == best_tri && tri_count[v] > 0 && (best_u < 0 || v < best_u))) {
+            best_tri = tri_count[v];
+            best_u = v;
+        }
+    }
+    if (best_u < 0 || best_tri <= 0)
         return -1;
-
-    int *nbr_count = calloc((size_t)num_comm, sizeof(int));
-    const int *nu = adj[u];
-    int du = deg[u];
-
-    for (int i = 0; i < du; i++) {
-        int c = assigned[nu[i]];
-        if (c >= 0 && c < num_comm)
-            nbr_count[c]++;
-    }
-
-    int best_c = -1;
-    int best_n = 0;
-    for (int c = 0; c < num_comm; c++) {
-        if (nbr_count[c] > best_n || (nbr_count[c] == best_n && best_c >= 0 && c < best_c)) {
-            best_n = nbr_count[c];
-            best_c = c;
-        }
-    }
-
-    free(nbr_count);
-
-    if (best_n >= GREEDY_ABSORB_MIN_NEIGHBORS && best_c >= 0 &&
-        shares_triangle_with_community(u, best_c, adj, deg, assigned))
-        return best_c;
-    return -1;
+    return best_u;
 }
 
-/* σ, τ e twins — usa grafo em memória quando GraphCache válido. */
-static void eval_objective_all(GraphCache *gc, const char *edges_file, Partition *p, double *out_sigma,
-                               double *out_tau, double *out_twins) {
+static void live_stats_rebuild(GraphStats *live, GraphCache *gc, Partition *p) {
 
-    GraphStats s = graph_stats_for_partition(gc, edges_file, p);
-    objective_metrics(&s, p, out_sigma, out_tau);
+    free_graph_stats(live);
+    *live = graph_stats_for_partition(gc, p);
+}
+
+static void eval_objective_live(GraphStats *live, Partition *p, double *out_sigma, double *out_tau, double *out_twins) {
+
+    objective_metrics(live, p, out_sigma, out_tau);
     if (out_twins)
         *out_twins = *out_sigma * *out_tau;
-    free_graph_stats(&s);
 }
 
 /* Coloca v na comunidade, entre todas as existentes, que maximiza twins global. */
-static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Partition *p, int v, FILE *dbg,
-                                   int proc_order, int gray_nbr, int assigned_nbr) {
+static int assign_vertex_max_twins(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *w, Partition *p, int v,
+                                   FILE *dbg, int proc_order, int gray_nbr, int assigned_nbr) {
 
-    int cur = p->community[v];
-    int best_c = cur >= 0 ? cur : 0;
+    int old_c = p->community[v];
+    int best_c = old_c >= 0 ? old_c : 0;
     double best_obj = -1.0;
     double best_sig = 0.0;
     double best_tau = 0.0;
@@ -277,7 +220,6 @@ static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Parti
         return 0;
 
     if (dbg) {
-        /* Rótulo 1…n como no plot_partition.py (índice denso + 1). */
         if (proc_order > 0)
             fprintf(dbg,
                     "\n  vértice %d | gray_nbr=%d assigned_nbr=%d | processamento #%d\n",
@@ -287,9 +229,10 @@ static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Parti
     }
 
     for (int c = 0; c < p->num_communities; c++) {
-        p->community[v] = c;
+        graph_stats_move_vertex(live, w, gc->adj, gc->deg, p, v, c);
         double sig, tau, tw;
-        eval_objective_all(gc, edges_file, p, &sig, &tau, &tw);
+        eval_objective_live(live, p, &sig, &tau, &tw);
+        graph_stats_move_vertex(live, w, gc->adj, gc->deg, p, v, old_c);
         if (dbg)
             fprintf(dbg, "    comunidade %d: σ=%.4f τ=%.4f twins=%.4f\n", c, sig, tau, tw);
         if (tw > best_obj) {
@@ -300,7 +243,7 @@ static int assign_vertex_max_twins(GraphCache *gc, const char *edges_file, Parti
         }
     }
 
-    p->community[v] = best_c;
+    graph_stats_move_vertex(live, w, gc->adj, gc->deg, p, v, best_c);
     if (dbg)
         fprintf(dbg,
                 "    => escolhida comunidade %d (σ=%.4f τ=%.4f twins=%.4f)\n",
@@ -323,9 +266,9 @@ static int orphan_is_pending(int v, const Partition *p, const unsigned char *is_
  * empate por maior assigned_nbr; empate por menor índice.
  * is_orphan == NULL: qualquer vértice com community < 0 (etapa final fora do 2-core).
  */
-static int assign_orphans_by_frontier(GraphCache *gc, const char *edges_file, Partition *p, int n, int **adj,
-                                      int *deg, const unsigned char *is_orphan, const unsigned char *excluded,
-                                      FILE *dbg) {
+static int assign_orphans_by_frontier(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *w, Partition *p, int n,
+                                      int **adj, int *deg, const unsigned char *is_orphan,
+                                      const unsigned char *excluded, FILE *dbg) {
 
     int *gray_nbr = calloc((size_t)n, sizeof(int));
     int *assigned_nbr = calloc((size_t)n, sizeof(int));
@@ -374,7 +317,7 @@ static int assign_orphans_by_frontier(GraphCache *gc, const char *edges_file, Pa
             break;
 
         proc++;
-        assign_vertex_max_twins(gc, edges_file, p, best_v, dbg, proc, gray_nbr[best_v], assigned_nbr[best_v]);
+        assign_vertex_max_twins(gc, live, w, p, best_v, dbg, proc, gray_nbr[best_v], assigned_nbr[best_v]);
 
         pending[best_v] = 0;
         k--;
@@ -394,9 +337,9 @@ static int assign_orphans_by_frontier(GraphCache *gc, const char *edges_file, Pa
     return proc;
 }
 
-static void write_fase1_debug(const char *output_dir, int n, const NodeTri *order, const int *tri_count,
-                              const Partition *p, const unsigned char *is_orphan,
-                              const unsigned char *excluded_2core, int num_comm) {
+static void write_fase1_debug(const char *output_dir, int n, const int *tri_count_initial, const int *seeds,
+                              const int *tri_at_seed, int n_seeds, const Partition *p,
+                              const unsigned char *is_orphan, const unsigned char *excluded_2core, int num_comm) {
 
     char path[4096];
     join_path(path, sizeof(path), output_dir, "Fase1_debug.txt");
@@ -408,18 +351,25 @@ static void write_fase1_debug(const char *output_dir, int n, const NodeTri *orde
 
     fprintf(dbg,
             "Etapa 1 — debug da formação inicial de comunidades\n"
-            "Critério: quantidade de triângulos em que cada vértice participa (tri_count).\n"
-            "Ordem gulosa: maior tri_count primeiro.\n"
+            "Critério: tri_count no subgrafo restante; re-ranking após cada fecho.\n"
+            "Sementes: ordem de processamento (tri_count no momento da escolha).\n"
             "Rótulos: 1…n (índice denso + 1, como no plot). Comunidade -1 = órfão ou fora do 2-core.\n\n");
 
     int n_orphan = 0;
     int n_out_core = 0;
     int n_assigned = 0;
 
-    fprintf(dbg, "--- Vértices (ordem gulosa) ---\n");
-    for (int t = 0; t < n; t++) {
-        int v = order[t].idx;
-        const int vid = v;
+    fprintf(dbg, "--- Sementes (ordem de processamento) ---\n");
+    for (int t = 0; t < n_seeds; t++) {
+        int v = seeds[t];
+        int c = p->community[v];
+        fprintf(dbg,
+                "  semente #%d: vértice %d | triângulos (no restante) = %d | comunidade = %d\n",
+                t + 1, v + 1, tri_at_seed[t], c);
+    }
+
+    fprintf(dbg, "\n--- Vértices (tri_count inicial no grafo completo) ---\n");
+    for (int v = 0; v < n; v++) {
         int c = p->community[v];
         const char *status;
 
@@ -436,7 +386,7 @@ static void write_fase1_debug(const char *output_dir, int n, const NodeTri *orde
 
         fprintf(dbg,
                 "  vértice %d | triângulos = %d | comunidade = %d | %s\n",
-                vid + 1, tri_count[v], c, status);
+                v + 1, tri_count_initial[v], c, status);
     }
 
     fprintf(dbg, "\n--- Resumo ---\n");
@@ -530,175 +480,200 @@ static void affected_dbg_list(FILE *dbg, const unsigned char *affected, int C) {
     fprintf(dbg, "\n");
 }
 
-/* Todos os vértices de `from` passam a `into`; não altera num_communities até compactar. */
+typedef struct {
+    int id;
+    int size;
+} CommOrder;
 
-static void merge_community_into(Partition *p, int from, int into) {
-
-    if (from == into)
-        return;
-
-    for (int i = 0; i < p->n; i++) {
-        if (p->community[i] == from)
-            p->community[i] = into;
-    }
+static int cmp_comm_size_asc(const void *a, const void *b) {
+    const CommOrder *ca = (const CommOrder *)a;
+    const CommOrder *cb = (const CommOrder *)b;
+    if (ca->size != cb->size)
+        return ca->size < cb->size ? -1 : 1;
+    return ca->id < cb->id ? -1 : (ca->id > cb->id ? 1 : 0);
 }
 
-typedef struct {
-    int from;
-    int into;
-    long margin;
-} MergeCandidate;
+static int cmp_comm_size_desc(const void *a, const void *b) {
+    const CommOrder *ca = (const CommOrder *)a;
+    const CommOrder *cb = (const CommOrder *)b;
+    if (ca->size != cb->size)
+        return ca->size > cb->size ? -1 : 1;
+    return ca->id < cb->id ? -1 : (ca->id > cb->id ? 1 : 0);
+}
 
-static int cmp_merge_candidate(const void *a, const void *b) {
-    const MergeCandidate *ca = (const MergeCandidate *)a;
-    const MergeCandidate *cb = (const MergeCandidate *)b;
+static int insularity_orient_pair(const GraphStats *s, int c, int nb, int *out_from, int *out_into) {
 
-    if (ca->margin != cb->margin)
-        return ca->margin > cb->margin ? -1 : 1;
-    if (ca->from != cb->from)
-        return ca->from < cb->from ? -1 : 1;
-    if (ca->into != cb->into)
-        return ca->into < cb->into ? -1 : 1;
-    return 0;
+    int nk = s->community_size[c];
+    int nj = s->community_size[nb];
+
+    if (nk < nj) {
+        *out_from = c;
+        *out_into = nb;
+    } else if (nj < nk) {
+        *out_from = nb;
+        *out_into = c;
+    } else {
+        *out_from = c < nb ? c : nb;
+        *out_into = c < nb ? nb : c;
+    }
+    return 1;
+}
+
+static int insularity_merge_ok(const GraphStats *s, int c, int nb, InsularityVariant iv, int *out_from, int *out_into,
+                               long *out_left, long *out_right) {
+
+    if (c == nb || s->community_size[c] <= 0 || s->community_size[nb] <= 0)
+        return 0;
+    if (s->inter_edges[c][nb] <= 0)
+        return 0;
+
+    insularity_orient_pair(s, c, nb, out_from, out_into);
+
+    long left = 0;
+    long right = 0;
+    int merge_ok = 0;
+
+    if (iv == INSULARITY_I1) {
+        left = s->internal_triangles[*out_from];
+        right = s->cross_triangles[*out_from][*out_into];
+        merge_ok = (left < right);
+    } else if (iv == INSULARITY_I2) {
+        left = s->internal_edges[*out_from];
+        right = s->inter_edges[*out_from][*out_into];
+        merge_ok = (left <= right);
+    } else {
+        left = s->internal_triangles[*out_from];
+        right = s->cross_triangle_cut_edges[*out_from][*out_into];
+        merge_ok = (left <= right);
+    }
+
+    if (out_left)
+        *out_left = left;
+    if (out_right)
+        *out_right = right;
+    return merge_ok;
 }
 
 /*
- * Fase 4 — filtro de insularidade em lote disjunto (I1/I2/I3 via gc->insularity):
- * 1) Um único snapshot identifica todos os pares candidatos.
- * 2) Ordena-os por margem decrescente e seleciona um emparelhamento: cada comunidade participa
- *    de no máximo uma fusão nesta chamada.
- * 3) Aplica o lote sem descobrir novos candidatos e compacta os rótulos uma única vez.
- * Retorna a quantidade de fusões. Se merged_communities != NULL, devolve um vetor recém-alocado
- * que marca, após a compactação, todas as comunidades que absorveram outra; merged_C recebe
- * o tamanho do vetor. O chamador deve libertá-lo.
- * `dbg` é opcional; o chamador abre/fecha o ficheiro (vários ciclos externos).
+ * Fase 4 — filtro de insularidade sequencial (I1/I2/I3):
+ * comunidades da menor para a maior; vizinhos da maior para a menor; várias fusões por chamada;
+ * stats actualizadas incrementalmente entre fusões; compactação única no fim.
  */
-static int refine_insularity_community_merges(Partition *p, GraphCache *gc, const char *edges_file, FILE *dbg,
+static int refine_insularity_community_merges(Partition *p, GraphCache *gc, GraphStats *live, GraphStatsWorkspace *w,
+                                              int **adj, const int *deg, FILE *dbg,
                                               unsigned char **merged_communities, int *merged_C) {
 
     int C = p->num_communities;
-    InsularityVariant iv = (gc && gc->valid) ? gc->insularity : INSULARITY_I1;
+    InsularityVariant iv = gc->insularity;
 
     if (merged_communities)
         *merged_communities = NULL;
     if (merged_C)
         *merged_C = C;
 
-    if (C <= 1) {
+    if (C <= 1 || !live) {
         partition_dbg_emit(dbg,
                          "\n--- Fase 4 debug: uma comunidade; fim do filtro neste passo. ---\n");
         return 0;
     }
 
-    GraphStats s = graph_stats_for_partition(gc, edges_file, p);
-
-    partition_dbg_emit(dbg, "\n========== Fase 4 — filtro de insularidade %s / lote disjunto ==========\n",
+    partition_dbg_emit(dbg, "\n========== Fase 4 — filtro de insularidade %s / varredura sequencial ==========\n",
                        insularity_name(iv));
     partition_dbg_emit(dbg, "  comunidades K = %d\n", C);
+    partition_dbg_emit(dbg,
+                       "  Ordem: comunidades activas (tamanho asc); vizinhos (tamanho desc); passagens até estabilizar.\n");
     if (iv == INSULARITY_I1)
         partition_dbg_emit(dbg,
-                           "  Par (k,j): nk nj | T_in(from) | T_cross(from,into) | fundir se T_in < T_cross\n");
+                           "  Teste: T_in(from) vs T_cross(from,into); fundir se T_in < T_cross\n");
     else if (iv == INSULARITY_I2)
         partition_dbg_emit(dbg,
-                           "  Par (k,j): nk nj | E_in(from) | e(from,into) | fundir se E_in <= e\n");
+                           "  Teste: E_in(from) vs e(from,into); fundir se E_in <= e\n");
     else
         partition_dbg_emit(dbg,
-                           "  Par (k,j): nk nj | T_in(from) | E_tri(from,into) | fundir se T_in <= E_tri\n");
+                           "  Teste: T_in(from) vs E_tri(from,into); fundir se T_in <= E_tri\n");
 
-    size_t max_candidates = (size_t)C * (size_t)(C - 1) / 2;
-    MergeCandidate *candidates = malloc(max_candidates * sizeof(MergeCandidate));
-    size_t candidate_count = 0;
-
-    for (int k = 0; k < C; k++) {
-        for (int j = k + 1; j < C; j++) {
-
-            int nk = s.community_size[k];
-            int nj = s.community_size[j];
-            long e_kj = s.inter_edges[k][j];
-            int from;
-            int into;
-
-            if (nk < nj) {
-                from = k;
-                into = j;
-            } else if (nj < nk) {
-                from = j;
-                into = k;
-            } else {
-                from = k;
-                into = j;
-            }
-
-            long left = 0;
-            long right = 0;
-            int merge_ok = 0;
-            long margin = 0;
-
-            if (iv == INSULARITY_I1) {
-                left = s.internal_triangles[from];
-                right = s.cross_triangles[from][into];
-                merge_ok = (e_kj > 0 && left < right);
-                margin = right - left;
-            } else if (iv == INSULARITY_I2) {
-                left = s.internal_edges[from];
-                right = s.inter_edges[from][into];
-                merge_ok = (e_kj > 0 && left <= right);
-                margin = right - left;
-            } else {
-                left = s.internal_triangles[from];
-                right = s.cross_triangle_cut_edges[from][into];
-                merge_ok = (e_kj > 0 && left <= right);
-                margin = right - left;
-            }
-
-            partition_dbg_emit(dbg,
-                             "    (%2d,%2d) | %3d %3d | %4ld | %4ld | %s\n",
-                             k, j, nk, nj, left, right, merge_ok ? "SIM" : "não");
-
-            if (merge_ok) {
-                candidates[candidate_count].from = from;
-                candidates[candidate_count].into = into;
-                candidates[candidate_count].margin = margin;
-                candidate_count++;
-            }
-        }
+    unsigned char *survivor_old = calloc((size_t)C, 1);
+    CommOrder *order = malloc((size_t)C * sizeof(CommOrder));
+    CommOrder *nbrs = malloc((size_t)C * sizeof(CommOrder));
+    if (!survivor_old || !order || !nbrs) {
+        fprintf(stderr, "refine_insularity_community_merges: falha ao alocar.\n");
+        exit(1);
     }
 
-    free_graph_stats(&s);
+    int merge_count = 0;
+    int pass = 0;
 
-    if (candidate_count == 0) {
-        free(candidates);
-        partition_dbg_emit(dbg, "  >>> Paragem: nenhum par candidato sob %s.\n", insularity_name(iv));
+    for (;;) {
+        int pass_merged = 0;
+        pass++;
+        partition_dbg_emit(dbg, "\n  --- Passagem %d ---\n", pass);
+
+        int n_active = 0;
+        for (int c = 0; c < C; c++) {
+            if (live->community_size[c] > 0) {
+                order[n_active].id = c;
+                order[n_active].size = live->community_size[c];
+                n_active++;
+            }
+        }
+        qsort(order, (size_t)n_active, sizeof(CommOrder), cmp_comm_size_asc);
+
+        for (int ti = 0; ti < n_active; ti++) {
+            int c = order[ti].id;
+            if (live->community_size[c] <= 0)
+                continue;
+
+            int nn = 0;
+            for (int j = 0; j < C; j++) {
+                if (j == c || live->community_size[j] <= 0)
+                    continue;
+                if (live->inter_edges[c][j] > 0) {
+                    nbrs[nn].id = j;
+                    nbrs[nn].size = live->community_size[j];
+                    nn++;
+                }
+            }
+            qsort(nbrs, (size_t)nn, sizeof(CommOrder), cmp_comm_size_desc);
+
+            for (int ni = 0; ni < nn; ni++) {
+                int nb = nbrs[ni].id;
+                int from;
+                int into;
+                long left = 0;
+                long right = 0;
+
+                if (!insularity_merge_ok(live, c, nb, iv, &from, &into, &left, &right)) {
+                    partition_dbg_emit(dbg,
+                                     "    c=%d nb=%d | %ld vs %ld | não\n",
+                                     c, nb, left, right);
+                    continue;
+                }
+
+                partition_dbg_emit(dbg,
+                                 "    c=%d nb=%d | %ld vs %ld | FUNDIR %d -> %d\n",
+                                 c, nb, left, right, from, into);
+                graph_stats_merge_communities(live, w, adj, deg, p, from, into);
+#ifdef PARTITIONER_MERGE_SELF_CHECK
+                graph_stats_assert_insularity_slice(live, adj, deg, gc->pairs, gc->np, p);
+#endif
+                survivor_old[into] = 1;
+                merge_count++;
+                pass_merged = 1;
+                break;
+            }
+        }
+
+        if (!pass_merged)
+            break;
+    }
+
+    if (merge_count == 0) {
+        free(nbrs);
+        free(order);
+        free(survivor_old);
+        partition_dbg_emit(dbg, "  >>> Paragem: nenhuma fusão sob %s.\n", insularity_name(iv));
         partition_dbg_emit(dbg, "\n--- Fim do filtro (0 fusões) ---\n");
         return 0;
-    }
-
-    qsort(candidates, candidate_count, sizeof(MergeCandidate), cmp_merge_candidate);
-
-    unsigned char *touched = calloc((size_t)C, 1);
-    unsigned char *survivor_old = calloc((size_t)C, 1);
-    int merge_count = 0;
-
-    partition_dbg_emit(dbg, "  Candidatos aprovados no snapshot: %zu\n", candidate_count);
-    for (size_t i = 0; i < candidate_count; i++) {
-        int from = candidates[i].from;
-        int into = candidates[i].into;
-
-        if (touched[from] || touched[into]) {
-            partition_dbg_emit(dbg,
-                             "  >>> Ignorar %d -> %d (margem %ld): comunidade já usada no lote\n",
-                             from, into, candidates[i].margin);
-            continue;
-        }
-
-        touched[from] = 1;
-        touched[into] = 1;
-        survivor_old[into] = 1;
-        partition_dbg_emit(dbg,
-                         "  >>> Fundir comunidade %d na %d (margem congelada = %ld)\n",
-                         from, into, candidates[i].margin);
-        merge_community_into(p, from, into);
-        merge_count++;
     }
 
     int *old_to_new = malloc((size_t)C * sizeof(int));
@@ -716,11 +691,11 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, cons
     }
 
     free(old_to_new);
+    free(nbrs);
+    free(order);
     free(survivor_old);
-    free(touched);
-    free(candidates);
 
-    partition_dbg_emit(dbg, "\n--- Fim do filtro (%d fusão(ões) disjunta(s) aplicada(s)) ---\n", merge_count);
+    partition_dbg_emit(dbg, "\n--- Fim do filtro (%d fusão(ões) sequencial(is) aplicada(s)) ---\n", merge_count);
     return merge_count;
 }
 
@@ -738,6 +713,17 @@ static int touches_affected_community(int v, int **adj, const int *deg, const in
         int nb = adj[v][i];
         int cn = community[nb];
         if (cn >= 0 && cn < C && affected[cn])
+            return 1;
+    }
+    return 0;
+}
+
+static int is_border_vertex(int v, int **adj, const int *deg, const int *community) {
+
+    int cv = community[v];
+    for (int i = 0; i < deg[v]; i++) {
+        int nb = adj[v][i];
+        if (community[nb] != cv)
             return 1;
     }
     return 0;
@@ -790,17 +776,232 @@ static unsigned char *compute_2core_membership(int n, int **adj, const int *deg)
     return in_core;
 }
 
-/* Tem pelo menos um vizinho noutra comunidade → candidato ao refinamento. */
+typedef struct {
+    int **lists;
+    int *size;
+    int *pos_in_list;
+} CommMemberIndex;
 
-static int is_border_vertex(int v, int **adj, const int *deg, const int *community) {
+static void comm_index_free(CommMemberIndex *idx, int C) {
 
-    int cv = community[v];
-    for (int i = 0; i < deg[v]; i++) {
-        int nb = adj[v][i];
-        if (community[nb] != cv)
-            return 1;
+    if (!idx->lists)
+        return;
+    for (int c = 0; c < C; c++)
+        free(idx->lists[c]);
+    free(idx->lists);
+    free(idx->size);
+    free(idx->pos_in_list);
+    memset(idx, 0, sizeof(*idx));
+}
+
+static void comm_index_build(CommMemberIndex *idx, const Partition *p, int C, int n) {
+
+    idx->size = calloc((size_t)C, sizeof(int));
+    idx->pos_in_list = malloc((size_t)n * sizeof(int));
+    idx->lists = malloc((size_t)C * sizeof(int *));
+    if (!idx->size || !idx->pos_in_list || !idx->lists) {
+        fprintf(stderr, "comm_index_build: falha ao alocar.\n");
+        exit(1);
     }
-    return 0;
+
+    for (int c = 0; c < C; c++) {
+        idx->lists[c] = malloc((size_t)n * sizeof(int));
+        if (!idx->lists[c]) {
+            fprintf(stderr, "comm_index_build: falha ao alocar lista.\n");
+            exit(1);
+        }
+    }
+
+    for (int v = 0; v < n; v++)
+        idx->pos_in_list[v] = -1;
+
+    for (int v = 0; v < n; v++) {
+        int c = p->community[v];
+        if (c < 0 || c >= C)
+            continue;
+        int slot = idx->size[c];
+        idx->lists[c][slot] = v;
+        idx->pos_in_list[v] = slot;
+        idx->size[c]++;
+    }
+}
+
+static void comm_index_remove(CommMemberIndex *idx, int v, int c) {
+
+    if (c < 0 || idx->pos_in_list[v] < 0)
+        return;
+
+    int i = idx->pos_in_list[v];
+    int last = idx->lists[c][idx->size[c] - 1];
+    idx->lists[c][i] = last;
+    idx->pos_in_list[last] = i;
+    idx->pos_in_list[v] = -1;
+    idx->size[c]--;
+}
+
+static void comm_index_add(CommMemberIndex *idx, int v, int c) {
+
+    int slot = idx->size[c];
+    idx->lists[c][slot] = v;
+    idx->pos_in_list[v] = slot;
+    idx->size[c]++;
+}
+
+static int border_refine_candidate(int v, int **adj, int *deg, const int *community,
+                                   const unsigned char *excluded_2core, const unsigned char *sweep_affected, int C) {
+
+    if (excluded_2core[v])
+        return 0;
+    if (!is_border_vertex(v, adj, deg, community))
+        return 0;
+    if (!touches_affected_community(v, adj, deg, community, sweep_affected, C))
+        return 0;
+    return 1;
+}
+
+static int dirty_queue_build(int *queue, unsigned char *in_gen, int n, int C, const CommMemberIndex *idx,
+                             const unsigned char *sweep_affected, const unsigned char *excluded_2core, int **adj,
+                             int *deg, const int *community) {
+
+    memset(in_gen, 0, (size_t)n);
+    int len = 0;
+
+    for (int k = 0; k < C; k++) {
+        if (!sweep_affected[k])
+            continue;
+        for (int mi = 0; mi < idx->size[k]; mi++) {
+            int v = idx->lists[k][mi];
+            if (!border_refine_candidate(v, adj, deg, community, excluded_2core, sweep_affected, C))
+                continue;
+            if (in_gen[v])
+                continue;
+            in_gen[v] = 1;
+            queue[len++] = v;
+        }
+        for (int mi = 0; mi < idx->size[k]; mi++) {
+            int v = idx->lists[k][mi];
+            for (int i = 0; i < deg[v]; i++) {
+                int u = adj[v][i];
+                if (!border_refine_candidate(u, adj, deg, community, excluded_2core, sweep_affected, C))
+                    continue;
+                if (in_gen[u])
+                    continue;
+                in_gen[u] = 1;
+                queue[len++] = u;
+            }
+        }
+    }
+
+    if (len > 1)
+        qsort(queue, (size_t)len, sizeof(int), cmp_int);
+    return len;
+}
+
+static void dirty_queue_insert_sorted(int *queue, int *gen_len, unsigned char *in_gen, int u) {
+
+    if (in_gen[u])
+        return;
+
+    int len = *gen_len;
+    int pos = 0;
+    while (pos < len && queue[pos] < u)
+        pos++;
+
+    for (int j = len; j > pos; j--)
+        queue[j] = queue[j - 1];
+    queue[pos] = u;
+    in_gen[u] = 1;
+    (*gen_len)++;
+}
+
+typedef struct {
+    unsigned long dirty_candidates;
+    unsigned long border_trials;
+} BorderRefineDiag;
+
+/*
+ * Avalia migração de v (borda) com detach único da origem e rollback barato de E_c.
+ * Retorna 1 se houve migração; best_* só válidos se retorno 1 ou best==cur.
+ */
+static int border_vertex_pick_twins(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *w, Partition *p,
+                                    CommMemberIndex *idx, int v, int **adj, int *deg, FILE *dbg,
+                                    int *out_best, double *out_sig, double *out_tau, double *out_twins,
+                                    BorderRefineDiag *diag, double base_sig, double base_tau, double base_twins) {
+
+    int C = p->num_communities;
+    int cur = p->community[v];
+    int best = cur;
+    double best_val = base_twins;
+    double best_sig = base_sig;
+    double best_tau = base_tau;
+
+    int need_eff = live->integrity == INTEGRITY_S1;
+    double e_cur_saved = need_eff ? live->community_efficiency[cur] : 0.0;
+
+    graph_stats_move_vertex_structural(live, w, gc->adj, gc->deg, p, v, -1);
+    if (need_eff)
+        graph_stats_recompute_efficiency(live, w, gc->adj, gc->deg, p, cur);
+
+    unsigned char *candidate_seen = calloc((size_t)C, 1);
+    if (!candidate_seen) {
+        fprintf(stderr, "border_vertex_pick_twins: falha ao alocar.\n");
+        exit(1);
+    }
+
+    for (int i = 0; i < deg[v]; i++) {
+        int c = p->community[adj[v][i]];
+        if (c < 0 || c >= C || c == cur || candidate_seen[c])
+            continue;
+        candidate_seen[c] = 1;
+        diag->border_trials++;
+
+        double e_c_saved = need_eff ? live->community_efficiency[c] : 0.0;
+        graph_stats_move_vertex_structural(live, w, gc->adj, gc->deg, p, v, c);
+        if (need_eff)
+            graph_stats_recompute_efficiency(live, w, gc->adj, gc->deg, p, c);
+
+        double sigc, tauc, twc;
+        eval_objective_live(live, p, &sigc, &tauc, &twc);
+
+        graph_stats_move_vertex_structural(live, w, gc->adj, gc->deg, p, v, -1);
+        if (need_eff)
+            live->community_efficiency[c] = e_c_saved;
+
+        if (dbg)
+            fprintf(dbg, "    mover para %d: σ=%.4f τ=%.4f twins=%.4f\n", c, sigc, tauc, twc);
+        if (twc > best_val) {
+            best_val = twc;
+            best = c;
+            best_sig = sigc;
+            best_tau = tauc;
+        }
+    }
+
+    free(candidate_seen);
+
+    if (best == cur) {
+        graph_stats_move_vertex_structural(live, w, gc->adj, gc->deg, p, v, cur);
+        if (need_eff)
+            live->community_efficiency[cur] = e_cur_saved;
+        *out_best = cur;
+        *out_sig = base_sig;
+        *out_tau = base_tau;
+        *out_twins = base_twins;
+        return 0;
+    }
+
+    graph_stats_move_vertex_structural(live, w, gc->adj, gc->deg, p, v, best);
+    if (need_eff)
+        graph_stats_recompute_efficiency(live, w, gc->adj, gc->deg, p, best);
+
+    comm_index_remove(idx, v, cur);
+    comm_index_add(idx, v, best);
+
+    *out_best = best;
+    *out_sig = best_sig;
+    *out_tau = best_tau;
+    *out_twins = best_val;
+    return 1;
 }
 
 /*
@@ -814,9 +1015,9 @@ static int is_border_vertex(int v, int **adj, const int *deg, const int *communi
  * Em varreduras internas, cada migração marca a comunidade de origem para a próxima varredura.
  * Se dbg != NULL, escreve em Fase3_debug.txt (aberto pelo chamador).
  */
-static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition *p, int n, int **adj, int *deg,
-                               unsigned char *excluded_2core, unsigned char *affected_seed, FILE *dbg,
-                               int outer_macro_cycle) {
+static int refine_border_twins(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *ws, Partition *p, int n,
+                               int **adj, int *deg, unsigned char *excluded_2core, unsigned char *affected_seed,
+                               FILE *dbg, int outer_macro_cycle) {
 
     int C = p->num_communities;
 
@@ -825,11 +1026,23 @@ static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition
                 "\n############ Etapa 3 — refino de bordas | ciclo externo #%d ############\n",
                 outer_macro_cycle);
 
+    graph_stats_workspace_reset_diag(ws);
+
+    CommMemberIndex comm_idx;
+    memset(&comm_idx, 0, sizeof(comm_idx));
+    comm_index_build(&comm_idx, p, C, n);
+
     unsigned char *sweep_affected = calloc((size_t)C, 1);
     unsigned char *next_sweep = calloc((size_t)C, 1);
-    unsigned char *candidate_seen = calloc((size_t)C, 1);
+    int *gen_queue = malloc((size_t)n * sizeof(int));
+    unsigned char *in_gen = calloc((size_t)n, 1);
+    if (!sweep_affected || !next_sweep || !gen_queue || !in_gen) {
+        fprintf(stderr, "refine_border_twins: falha ao alocar.\n");
+        exit(1);
+    }
     memcpy(sweep_affected, affected_seed, (size_t)C);
 
+    BorderRefineDiag diag = {0, 0};
     int changed_any = 0;
     int changed = 1;
     int guard = 0;
@@ -842,70 +1055,50 @@ static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition
         changed = 0;
 
         int border_count = 0;
+        int gen_len = dirty_queue_build(gen_queue, in_gen, n, C, &comm_idx, sweep_affected, excluded_2core, adj,
+                                        deg, p->community);
 
         if (dbg) {
             fprintf(dbg, "\n--- Varredura interna %d ---\n", guard);
             affected_dbg_list(dbg, sweep_affected, C);
+            fprintf(dbg, "  candidatos sujos nesta geração: %d\n", gen_len);
         }
 
         memset(next_sweep, 0, (size_t)C);
 
-        for (int v = 0; v < n; v++) {
-            if (excluded_2core[v])
-                continue;
-            if (!is_border_vertex(v, adj, deg, p->community))
-                continue;
-            if (!touches_affected_community(v, adj, deg, p->community, sweep_affected, C))
-                continue;
+        for (int qi = 0; qi < gen_len; qi++) {
+            int v = gen_queue[qi];
+            int cur = p->community[v];
 
             border_count++;
-            const int vid = v;
+            diag.dirty_candidates++;
 
-            int cur = p->community[v];
             if (!objective_valid) {
-                eval_objective_all(gc, edges_file, p, &current_sig, &current_tau, &current_twins);
+                eval_objective_live(live, p, &current_sig, &current_tau, &current_twins);
                 objective_valid = 1;
             }
             double sig0 = current_sig;
             double tau0 = current_tau;
             double base = current_twins;
-            int best = cur;
-            double best_val = base;
-            double best_sig = sig0;
-            double best_tau = tau0;
 
             if (dbg) {
-                fprintf(dbg, "\n  vértice %d | comunidade atual = %d\n", vid + 1, cur);
+                fprintf(dbg, "\n  vértice %d | comunidade atual = %d\n", v + 1, cur);
                 fprintf(dbg,
                         "    ficar em %d: σ=%.4f τ=%.4f twins=%.4f\n",
                         cur, sig0, tau0, base);
             }
 
-            memset(candidate_seen, 0, (size_t)C);
-            for (int i = 0; i < deg[v]; i++) {
-                int c = p->community[adj[v][i]];
-                if (c < 0 || c >= C || c == cur || candidate_seen[c])
-                    continue;
-                candidate_seen[c] = 1;
-                p->community[v] = c;
-                double sigc, tauc, twc;
-                eval_objective_all(gc, edges_file, p, &sigc, &tauc, &twc);
-                if (dbg)
-                    fprintf(dbg, "    mover para %d: σ=%.4f τ=%.4f twins=%.4f\n", c, sigc, tauc, twc);
-                if (twc > best_val) {
-                    best_val = twc;
-                    best = c;
-                    best_sig = sigc;
-                    best_tau = tauc;
-                }
-            }
+            int best = cur;
+            double best_sig = sig0;
+            double best_tau = tau0;
+            double best_val = base;
+            int migrated = border_vertex_pick_twins(gc, live, ws, p, &comm_idx, v, adj, deg, dbg, &best,
+                                                    &best_sig, &best_tau, &best_val, &diag, sig0, tau0, base);
 
-            p->community[v] = best;
-
-            if (dbg && best != cur)
+            if (dbg && migrated)
                 fprintf(dbg, "    => [MIGRAÇÃO]\n");
 
-            if (best != cur) {
+            if (migrated) {
                 changed = 1;
                 changed_any = 1;
                 current_sig = best_sig;
@@ -913,6 +1106,14 @@ static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition
                 current_twins = best_val;
                 if (cur >= 0 && cur < C)
                     next_sweep[cur] = 1;
+
+                for (int i = 0; i < deg[v]; i++) {
+                    int u = adj[v][i];
+                    if (u <= v)
+                        continue;
+                    if (border_refine_candidate(u, adj, deg, p->community, excluded_2core, sweep_affected, C))
+                        dirty_queue_insert_sorted(gen_queue, &gen_len, in_gen, u);
+                }
             }
         }
 
@@ -921,16 +1122,26 @@ static int refine_border_twins(GraphCache *gc, const char *edges_file, Partition
                     "  nenhum candidato de borda na área afetada\n");
 
         memcpy(sweep_affected, next_sweep, (size_t)C);
+        memset(in_gen, 0, (size_t)n);
     }
 
-    free(next_sweep);
-    free(sweep_affected);
-    free(candidate_seen);
+    if (getenv("GRAPH_STATS_SELF_CHECK"))
+        graph_stats_self_check_objective(live, gc->adj, gc->deg, gc->pairs, gc->np, p, 1e-9);
 
-    if (dbg)
+    if (dbg) {
         fprintf(dbg,
                 "\n--- Fim Etapa 3 neste ciclo externo — alguma migração ocorreu: %s ---\n",
                 changed_any ? "sim" : "não");
+        fprintf(dbg,
+                "  diagnóstico: candidatos=%lu trials=%lu bfs=%lu\n",
+                diag.dirty_candidates, diag.border_trials, ws->bfs_calls);
+    }
+
+    free(in_gen);
+    free(gen_queue);
+    free(next_sweep);
+    free(sweep_affected);
+    comm_index_free(&comm_idx, C);
 
     return changed_any;
 }
@@ -965,15 +1176,6 @@ static void ensure_output_dir(const char *dir) {
         perror(dir);
         exit(1);
     }
-}
-
-static void join_path(char *out, size_t cap, const char *dir, const char *name) {
-
-    size_t n = strlen(dir);
-    if (n > 0 && dir[n - 1] == '/')
-        snprintf(out, cap, "%s%s", dir, name);
-    else
-        snprintf(out, cap, "%s/%s", dir, name);
 }
 
 static void write_vertex_ids_if_needed(const char *output_dir, Partition *p, const int *vertex_orig_ids) {
@@ -1026,24 +1228,22 @@ static void checkpoint_partition_and_plot(const char *output_dir, const char *ed
     join_path(png_path, sizeof(png_path), output_dir, png_fname);
     save_partition(part_path, p);
     write_vertex_ids_if_needed(output_dir, p, vertex_orig_ids);
-    print_partitioner_stage(stage_title, gc, edges_file, p, debug);
+    print_partitioner_stage(stage_title, gc, p, debug);
     try_run_partition_plot(edges_file, part_path, png_path, plot_title ? plot_title : stage_title);
 }
 
 /* Métricas no terminal (só com debug); ficheiros por fase são opcionais (output_dir + debug). */
 
-static void print_partitioner_stage(const char *titulo, GraphCache *gc, const char *edges_file, Partition *p,
-                                    int debug) {
+static void print_partitioner_stage(const char *titulo, GraphCache *gc, Partition *p, int debug) {
 
     if (!debug)
         return;
 
     fprintf(stdout, "\n--- %s ---\n", titulo);
-    if (gc)
-        fprintf(stdout, "  variantes: %s × %s\n", attractivity_name(gc->attractivity),
-                insularity_name(gc->insularity));
+    fprintf(stdout, "  variantes: %s × %s × %s\n", attractivity_name(gc->attractivity),
+            insularity_name(gc->insularity), integrity_name(gc->integrity));
 
-    GraphStats s = graph_stats_for_partition(gc, edges_file, p);
+    GraphStats s = graph_stats_for_partition(gc, p);
 
     double sigma, tau;
     objective_metrics(&s, p, &sigma, &tau);
@@ -1092,10 +1292,18 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     int **adj = malloc((size_t)n * sizeof(int *));
     for (int i = 0; i < n; i++)
         adj[i] = malloc((size_t)deg[i] * sizeof(int));
-    build_adj(n, pairs, np, adj, deg);
+    build_sorted_adj(n, pairs, np, adj, deg);
+
+    int max_deg = 0;
+    for (int i = 0; i < n; i++) {
+        if (deg[i] > max_deg)
+            max_deg = deg[i];
+    }
+    /* Um único workspace para todos os moves incrementais (Etapas 2–5). */
+    GraphStatsWorkspace ws;
+    graph_stats_workspace_init(&ws, n, max_deg);
 
     GraphCache gc;
-    gc.valid = 1;
     gc.n = n;
     gc.pairs = pairs;
     gc.np = np;
@@ -1103,72 +1311,79 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     gc.deg = deg;
     gc.attractivity = opts->attractivity;
     gc.insularity = opts->insularity;
+    gc.integrity = opts->integrity;
 
     int *tri_count = malloc((size_t)n * sizeof(int));
     count_triangle_incidence(n, adj, deg, tri_count);
 
-    NodeTri *order = malloc((size_t)n * sizeof(NodeTri));
-    for (int i = 0; i < n; i++) {
-        order[i].idx = i;
-        order[i].tri = tri_count[i];
-    }
-    qsort(order, (size_t)n, sizeof(NodeTri), cmp_node_tri_desc);
+    int *tri_count_initial = malloc((size_t)n * sizeof(int));
+    memcpy(tri_count_initial, tri_count, (size_t)n * sizeof(int));
 
     int *assigned = malloc((size_t)n * sizeof(int));
     for (int i = 0; i < n; i++)
         assigned[i] = -1;
 
+    unsigned char *alive = calloc((size_t)n, 1);
+    for (int i = 0; i < n; i++)
+        alive[i] = 1;
+
     unsigned char *mark = malloc((size_t)n);
+    int *seeds = malloc((size_t)n * sizeof(int));
+    int *tri_at_seed = malloc((size_t)n * sizeof(int));
+    int n_seeds = 0;
 
-    /*
-     * Fase gulosa — sementes com absorção por vizinhança.
-     * Candidato a absorção: ≥ GREEDY_ABSORB_MIN_NEIGHBORS vizinhos na comunidade dominante e
-     * triângulo com essa comunidade; funde o fecho só se a maioria do fecho já estiver nela;
-     * caso contrário abre nova comunidade pelo fecho triangular.
-     */
     int num_comm = 0;
-    for (int t = 0; t < n; t++) {
-        int u = order[t].idx;
-        if (assigned[u] >= 0)
-            continue;
-        if (tri_count[u] == 0)
-            continue;
+    if (opts->initial == INITIAL_P2) {
+        /*
+         * P2: cada vértice no 2-core é a sua comunidade; fora do núcleo permanece -1
+         * (Fase 5 usa vizinhos cinza — community < 0).
+         */
+        unsigned char *in_2core = compute_2core_membership(n, adj, deg);
+        for (int v = 0; v < n; v++) {
+            if (in_2core[v])
+                assigned[v] = num_comm++;
+        }
+        free(in_2core);
+        free(alive);
+        free(mark);
+    } else {
+        /*
+         * P1 — fase gulosa: semente com maior tri_count, fecho triangular,
+         * nova comunidade; remove vértices do restante e atualiza tri_count por delta.
+         */
+        for (;;) {
+            int u = pick_max_tri_alive(n, tri_count, alive);
+            if (u < 0)
+                break;
 
-        int absorb = greedy_absorb_target(u, adj, deg, assigned, num_comm);
-        mark_triangle_closure(u, n, adj, deg, mark);
+            seeds[n_seeds] = u;
+            tri_at_seed[n_seeds] = tri_count[u];
+            n_seeds++;
 
-        if (absorb >= 0) {
-            int in_absorb = 0;
-            int free_in_closure = 0;
+            mark_triangle_closure(u, n, adj, deg, alive, mark);
+
             for (int v = 0; v < n; v++) {
                 if (!mark[v])
                     continue;
-                if (assigned[v] == absorb)
-                    in_absorb++;
-                else if (assigned[v] < 0)
-                    free_in_closure++;
+                if (assigned[v] < 0)
+                    assigned[v] = num_comm;
             }
-            if (in_absorb >= GREEDY_ABSORB_MIN_NEIGHBORS && in_absorb > free_in_closure) {
-                for (int v = 0; v < n; v++) {
-                    if (!mark[v])
-                        continue;
-                    if (assigned[v] < 0)
-                        assigned[v] = absorb;
-                }
-                continue;
+            num_comm++;
+
+            for (int v = 0; v < n; v++) {
+                if (!mark[v])
+                    continue;
+                alive[v] = 0;
+                remove_vertex_from_triangle_counts(v, adj, deg, tri_count, alive);
             }
+#ifdef PARTITIONER_GREEDY_SELF_CHECK
+            assert_tri_count_matches_alive(n, adj, deg, alive, tri_count);
+#endif
         }
 
-        for (int v = 0; v < n; v++) {
-            if (!mark[v])
-                continue;
-            if (assigned[v] < 0)
-                assigned[v] = num_comm;
-        }
-        num_comm++;
+        free(alive);
+        free(mark);
     }
-
-    free(mark);
 
     if (num_comm == 0)
         num_comm = 1;
@@ -1215,17 +1430,22 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
 
     if (output_dir && debug) {
         ensure_output_dir(output_dir);
-        write_fase1_debug(output_dir, n, order, tri_count, &p, is_orphan, excluded_2core, num_comm);
+        write_fase1_debug(output_dir, n, tri_count_initial, seeds, tri_at_seed, n_seeds, &p, is_orphan,
+                          excluded_2core, num_comm);
         save_partition_in_dir(output_dir, "Fase1.txt", &p, vertex_orig_ids);
     } else if (output_dir) {
         ensure_output_dir(output_dir);
     }
 
+    GraphStats live = graph_stats_for_partition(&gc, &p);
+    if (getenv("GRAPH_STATS_SELF_CHECK"))
+        graph_stats_self_check_objective(&live, adj, deg, pairs, np, &p, 1e-9);
+
     if (debug) {
         fprintf(stdout, "\n========== Particionador: diagnóstico por etapa ==========\n");
         print_partitioner_stage(
-            "Etapa 1 — Pós gulosa (absorção) e 2-core (órfãos; fora 2-core = -1 até etapa final)",
-            &gc, edges_file, &p, debug);
+            "Etapa 1 — Pós gulosa (re-ranking) e 2-core (órfãos; fora 2-core = -1 até etapa final)",
+            &gc, &p, debug);
     }
 
     /* Fase 2: órfãos (-1) — maximização de twins entre todas as comunidades. */
@@ -1245,25 +1465,27 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         }
     }
 
-    assign_orphans_by_frontier(&gc, edges_file, &p, n, adj, deg, is_orphan, excluded_2core, f2_dbg);
+    assign_orphans_by_frontier(&gc, &live, &ws, &p, n, adj, deg, is_orphan, excluded_2core, f2_dbg);
+    if (getenv("GRAPH_STATS_SELF_CHECK"))
+        graph_stats_self_check_objective(&live, adj, deg, pairs, np, &p, 1e-9);
     if (f2_dbg)
         fclose(f2_dbg);
     free(is_orphan);
 
     if (debug) {
-        print_partitioner_stage("Etapa 2 — Após órfãos por twins", &gc, edges_file, &p, debug);
+        print_partitioner_stage("Etapa 2 — Após órfãos por twins", &gc, &p, debug);
         if (output_dir)
             save_partition_in_dir(output_dir, "Fase2.txt", &p, vertex_orig_ids);
     }
 
     free(tri_count);
-    free(order);
+    free(tri_count_initial);
+    free(seeds);
+    free(tri_at_seed);
 
     /*
      * Etapas 3 e 4:
-     *   Cada volta: Etapa 3 (refino de bordas) → Etapa 4 (lote de fusões disjuntas).
-     *   Os candidatos do lote vêm de um único snapshot; novos candidatos só podem surgir
-     *   depois do refino de borda da volta seguinte.
+     *   Cada volta: Etapa 3 (refino de bordas) → Etapa 4 (fusões sequenciais I1/I2/I3).
      */
 
     FILE *f3_dbg = NULL;
@@ -1290,7 +1512,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
 
     int round = 0;
     int fase4_round = 0;
-    int extra_rounds = 0;
+    int total_merges = 0;
     int guard = 0;
     int affected_C = p.num_communities;
     unsigned char *affected_seed = calloc((size_t)affected_C, 1);
@@ -1304,7 +1526,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
 
         round++;
         borders_changed =
-            refine_border_twins(&gc, edges_file, &p, n, adj, deg, excluded_2core, affected_seed, f3_dbg, round);
+            refine_border_twins(&gc, &live, &ws, &p, n, adj, deg, excluded_2core, affected_seed, f3_dbg, round);
         if (output_dir && debug && (borders_changed || round == 1)) {
             char part_name[128];
             char plot_name[128];
@@ -1322,10 +1544,11 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         if (f4_dbg && fase4_round > 1)
             fprintf(f4_dbg, "\n########## Fase 4 — chamada #%d ##########\n", fase4_round);
 
-        merged_count =
-            refine_insularity_community_merges(&p, &gc, edges_file, f4_dbg, &merged_communities, &merged_C);
+        merged_count = refine_insularity_community_merges(&p, &gc, &live, &ws, adj, deg, f4_dbg,
+                                                          &merged_communities, &merged_C);
         if (merged_count > 0) {
-            extra_rounds += merged_count;
+            total_merges += merged_count;
+            live_stats_rebuild(&live, &gc, &p);
             free(affected_seed);
             affected_C = merged_C;
             affected_seed = merged_communities;
@@ -1336,7 +1559,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
                 char pl_title[160];
                 snprintf(part_name, sizeof(part_name), "fase4_loop%02d.txt", fase4_round);
                 snprintf(plot_name, sizeof(plot_name), "fase4_loop%02d.png", fase4_round);
-                snprintf(st_title, sizeof(st_title), "Loop %d — Etapa 4 (%d fusões disjuntas)", fase4_round,
+                snprintf(st_title, sizeof(st_title), "Loop %d — Etapa 4 (%d fusões sequenciais)", fase4_round,
                          merged_count);
                 snprintf(pl_title, sizeof(pl_title), "fase4 loop %d (%d fusões)", fase4_round, merged_count);
                 checkpoint_partition_and_plot(output_dir, edges_file, &gc, &p, part_name, plot_name, st_title,
@@ -1363,7 +1586,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     if (debug)
         fprintf(stdout,
                 "\n  Etapa 3↔4: %d volta(s), %d fusão(ões) na Etapa 4.\n",
-                round, extra_rounds);
+                round, total_merges);
     if (guard >= 512 && debug)
         fprintf(stderr,
                 "  Aviso: limite de 512 voltas Etapa 3↔4 — possível não convergência.\n");
@@ -1389,7 +1612,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             }
         }
 
-        int n_out_core = assign_orphans_by_frontier(&gc, edges_file, &p, n, adj, deg, NULL, NULL, f5_dbg);
+        int n_out_core = assign_orphans_by_frontier(&gc, &live, &ws, &p, n, adj, deg, NULL, NULL, f5_dbg);
         if (f5_dbg)
             fclose(f5_dbg);
         if (n_out_core > 0 && debug)
@@ -1403,10 +1626,13 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     if (debug)
         print_partitioner_stage(
             "Etapa final — Após bordas, insularidade e atribuição fora do 2-core (twins)",
-            &gc, edges_file, &p, debug);
+            &gc, &p, debug);
 
     if (output_dir)
         save_partition_in_dir(output_dir, "partitions.txt", &p, vertex_orig_ids);
+
+    free_graph_stats(&live);
+    graph_stats_workspace_free(&ws);
 
     for (int i = 0; i < n; i++)
         free(adj[i]);

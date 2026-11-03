@@ -1,9 +1,17 @@
 #ifndef VARIANTS_H
 #define VARIANTS_H
 
+#include <stdio.h>
+#include <string.h>
+
 /*
- * Matriz de experimentos: atratividade A1|A2|A3 × insularidade I1|I2|I3.
- * Ver experiments/variants.md.
+ * Variantes do particionador (eixos independentes). Registo completo, fórmulas e estado
+ * de cada uma em docs/variantes.md.
+ *
+ *   P — partição inicial   (P1 default)
+ *   A — atratividade τ     (A1 default)
+ *   I — insularidade       (I1 default; só Etapa 4)
+ *   S — integridade σ      (S1 default)
  */
 
 typedef enum {
@@ -18,69 +26,107 @@ typedef enum {
     INSULARITY_I3 = 3  /* T_in(from) <= E_tri(from,into) */
 } InsularityVariant;
 
-static inline const char *attractivity_name(AttractivityVariant a) {
-    switch (a) {
-    case ATTRACTIVITY_A1:
-        return "A1";
-    case ATTRACTIVITY_A2:
-        return "A2";
-    case ATTRACTIVITY_A3:
-        return "A3";
-    }
-    return "?";
+typedef enum {
+    INTEGRITY_S1 = 1, /* eficiência Latora–Marchiori E_k */
+    INTEGRITY_S2 = 2  /* densidade ρ_k = 2m_k/(n_k(n_k-1)) */
+} IntegrityVariant;
+
+typedef enum {
+    INITIAL_P1 = 1, /* fecho triangular guloso */
+    INITIAL_P2 = 2  /* singleton por vértice no 2-core; fora do núcleo = -1 */
+} InitialPartitionVariant;
+
+/* Seleção completa de variantes de uma execução. */
+typedef struct {
+    InitialPartitionVariant initial;
+    AttractivityVariant attractivity;
+    InsularityVariant insularity;
+    IntegrityVariant integrity;
+} VariantSet;
+
+#define VARIANT_SET_DEFAULT                                                                         \
+    { .initial = INITIAL_P1, .attractivity = ATTRACTIVITY_A1, .insularity = INSULARITY_I1,          \
+      .integrity = INTEGRITY_S1 }
+
+/* "A1", "I3", … — valores fora do enum devolvem "?". */
+static inline const char *variant_code_name(char letter, int value) {
+    static const char *const names[4][4] = {
+        {"?", "P1", "P2", "?"},
+        {"?", "A1", "A2", "A3"},
+        {"?", "I1", "I2", "I3"},
+        {"?", "S1", "S2", "?"},
+    };
+    const char *letters = "PAIS";
+    const char *pos = strchr(letters, letter);
+    if (!pos || letter == '\0' || value < 0 || value > 3)
+        return "?";
+    return names[pos - letters][value];
 }
 
-static inline const char *insularity_name(InsularityVariant i) {
-    switch (i) {
-    case INSULARITY_I1:
-        return "I1";
-    case INSULARITY_I2:
-        return "I2";
-    case INSULARITY_I3:
-        return "I3";
-    }
-    return "?";
-}
+static inline const char *initial_name(InitialPartitionVariant p) { return variant_code_name('P', (int)p); }
+static inline const char *attractivity_name(AttractivityVariant a) { return variant_code_name('A', (int)a); }
+static inline const char *insularity_name(InsularityVariant i) { return variant_code_name('I', (int)i); }
+static inline const char *integrity_name(IntegrityVariant s) { return variant_code_name('S', (int)s); }
 
-/* Aceita "A1"/"a1"/"1". Devolve 0 se inválido. */
-static inline int parse_attractivity(const char *s, AttractivityVariant *out) {
-    if (!s || !out)
-        return 0;
-    if ((s[0] == 'A' || s[0] == 'a') && s[1] && !s[2]) {
-        if (s[1] == '1') {
-            *out = ATTRACTIVITY_A1;
-            return 1;
-        }
-        if (s[1] == '2') {
-            *out = ATTRACTIVITY_A2;
-            return 1;
-        }
-        if (s[1] == '3') {
-            *out = ATTRACTIVITY_A3;
-            return 1;
-        }
+/* Número de variantes por eixo (P2, A3, I3, S2). */
+static inline int variant_axis_max(char letter) {
+    switch (letter) {
+    case 'P':
+    case 'S':
+        return 2;
+    case 'A':
+    case 'I':
+        return 3;
     }
     return 0;
 }
 
-static inline int parse_insularity(const char *s, InsularityVariant *out) {
-    if (!s || !out)
+/*
+ * Interpreta uma flag de linha de comando "--X<n>" (X ∈ allowed_axes, ex. "PAIS" ou "AS").
+ * Devolve 0 se arg não é flag de variante, 1 se aplicou, -1 em erro (já reportado em stderr):
+ * valor fora do intervalo ou duas flags diferentes no mesmo eixo.
+ * seen_mask guarda os eixos já fixados (bit por posição em "PAIS").
+ */
+static inline int parse_variant_flag(const char *arg, const char *allowed_axes, VariantSet *v, unsigned *seen_mask) {
+
+    if (!arg || arg[0] != '-' || arg[1] != '-' || arg[2] == '\0' || !strchr(allowed_axes, arg[2]))
         return 0;
-    if ((s[0] == 'I' || s[0] == 'i') && s[1] && !s[2]) {
-        if (s[1] == '1') {
-            *out = INSULARITY_I1;
-            return 1;
-        }
-        if (s[1] == '2') {
-            *out = INSULARITY_I2;
-            return 1;
-        }
-        if (s[1] == '3') {
-            *out = INSULARITY_I3;
-            return 1;
-        }
+
+    char axis = arg[2];
+    int max = variant_axis_max(axis);
+    if (max == 0 || arg[3] < '1' || arg[3] > '0' + max || arg[4] != '\0') {
+        fprintf(stderr, "Flag inválida: %s\n", arg);
+        return -1;
     }
-    return 0;
+
+    int value = arg[3] - '0';
+    int current = axis == 'P' ? (int)v->initial
+                : axis == 'A' ? (int)v->attractivity
+                : axis == 'I' ? (int)v->insularity
+                              : (int)v->integrity;
+
+    unsigned bit = 1u << (strchr("PAIS", axis) - "PAIS");
+    if ((*seen_mask & bit) && current != value) {
+        fprintf(stderr, "Erro: só uma flag por eixo de variante (--%c1…).\n", axis);
+        return -1;
+    }
+
+    switch (axis) {
+    case 'P':
+        v->initial = (InitialPartitionVariant)value;
+        break;
+    case 'A':
+        v->attractivity = (AttractivityVariant)value;
+        break;
+    case 'I':
+        v->insularity = (InsularityVariant)value;
+        break;
+    default:
+        v->integrity = (IntegrityVariant)value;
+        break;
+    }
+    *seen_mask |= bit;
+    return 1;
 }
 
 #endif

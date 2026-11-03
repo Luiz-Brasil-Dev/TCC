@@ -1,0 +1,350 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{multirow}
+
+\geometry{margin=2.2cm}
+
+\title{Particionador \emph{twins} ($\sigma\cdot\tau$): variantes A/I,\\
+       benchmarks e comparação com métodos de referência}
+\author{TCC --- Particionador por triângulos}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Documento consolidado para apresentação ao orientador. Inclui:
+(i)~matriz experimental $\mathrm{A1/A2/A3}\times\mathrm{I1/I2/I3}$ do
+particionador \emph{twins};
+(ii)~comparação com particionadores de referência (Louvain, Leiden,
+label propagation, fast-greedy, Infomap, Walktrap, Leiden--CPM) nos mesmos
+grafos, com \textbf{NMI} (\texttt{eval\_nmi}: $2I/(H_X+H_Y)$) e
+\textbf{AMI} (\texttt{sklearn}, ajustada ao acaso);
+(iii)~suite de articulação \texttt{F12}--\texttt{F21}.
+Representantes \emph{twins}: \textbf{A1I1} (baseline) e \textbf{A3I2}
+(melhor NMI em LFR1 na matriz). Grafos LFR adicionais LFR3 ($\mu{=}0{,}3$) e
+LFR4 ($\mu{=}0{,}5$). \textbf{Celegans} e \textbf{Polblogs/Email} têm
+ressalvas de GT (Secção~\ref{sec:gt}).
+\end{abstract}
+
+\section{Pedidos e entregas}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cobertura face aos pedidos do orientador.}
+  \label{tab:cobertura}
+  \small
+  \begin{tabular}{p{5.2cm} p{8.5cm}}
+    \toprule
+    \textbf{Pedido} & \textbf{Entrega} \\
+    \midrule
+    Ampliar atratividades; testes + GT &
+      Matriz $3\times 3$ + comparação SOTA (NMI/AMI). \\
+    \(t_{v,k}\) com \(\triangle\) mistos &
+      Variante \textbf{A3} (\texttt{docs/variantes.md}). \\
+    Articulação; \(\sigma\)/\(\tau\) &
+      Suite \texttt{F12}--\texttt{F21} (Secção~\ref{sec:articulacao}). \\
+    Comparar com estado da arte &
+      \texttt{./run\_sota\_compare.sh} $\to$
+      \texttt{sota\_summary.csv} + tabelas abaixo. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Variantes (resumo)}
+
+\textit{Twins}\(=\sigma\cdot\tau\). \textbf{A*} altera \(\tau\) (Etapas~2--3);
+\textbf{I*} altera fusões na Etapa~4 (insularidade).
+
+\begin{itemize}
+  \item \textbf{A1}: \(\eta_{v,k}=t_{v,k}/(t_{v,k}+t_v^{\max})\),
+        \(t_{v,k}\) só com \(\triangle\subseteq C_k\).
+  \item \textbf{A2}: \(\eta_{v,k}=1/N_{v,k}\) (empates; mesma \(t_{v,k}\)).
+  \item \textbf{A3}: mesmo \(\eta\) que A1; \(t_{v,k}\) alargado (ativismo:
+        \(\triangle\) mistos com \(v\in T\), resto em \(C_k\)).
+  \item \textbf{I1/I2/I3}: fusão por triângulos cruzados / arestas /
+        arestas a triângulos internos da vizinha.
+\end{itemize}
+
+\section{Benchmarks e \textit{ground truth}}
+\label{sec:gt}
+
+\begin{center}
+\small
+\begin{tabular}{llrrp{5.5cm}}
+  \toprule
+  \textbf{Instância} & \textbf{Tipo} & \(n\) & \(K_{\mathrm{GT}}\) & \textbf{GT} \\
+  \midrule
+  Karate & pequeno & 34 & 2 & Facções Zachary \\
+  Dolphins & pequeno & 62 & 2 & Facções Lusseau \\
+  Football & pequeno & 115 & 12 & Conferências NCAA \\
+  Polbooks & pequeno & 105 & 3 & Liberal / neutro / conservador \\
+  LFR1 & sintético & 100 & 8 & Plantado ($\mu{=}0{,}1$, seed~7) \\
+  LFR2 & sintético & 500 & 17 & Plantado (mesma família) \\
+  LFR3 & sintético & 100 & 8 & Plantado ($\mu{=}0{,}3$, seed~7) \\
+  LFR4 & sintético & 100 & 8 & Plantado ($\mu{=}0{,}5$, seed~7) \\
+  Celegans & médio & 453 & 10 & Pseudo-GT fast-greedy \\
+  Email-Eu-core & grande & 1005 & 42 & Departamento (SNAP) \\
+  Polblogs & grande & 1224 & 2 & Liberal/conservador (GT desalinhado) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Ressalvas.}
+\begin{itemize}
+  \item \textbf{Celegans:} GT gerado por fast-greedy (modularidade), não
+        biológico --- NMI/AMI \emph{twins} $\approx 0{,}18$; baselines
+        modulares $\approx 0{,}44$--$0{,}54$ NMI.
+  \item \textbf{Polblogs:} \texttt{communities.txt} tem 1490 rótulos e
+        \texttt{edges.txt} 1224 vértices --- NMI/AMI não calculáveis até
+        realinhar GT (fora do escopo desta rodada).
+  \item \textbf{Email-Eu-core:} NMI pendente na matriz histórica; AMI/NMI
+        SOTA vazios no CSV (mesmo tipo de desalinhamento).
+\end{itemize}
+
+\section{Métricas}
+
+\begin{itemize}
+  \item \textbf{NMI} --- \texttt{eval\_nmi}: $\mathrm{NMI}=2I/(H_X+H_Y)$,
+        logaritmo natural; rótulos comprimidos (invariante a permutação).
+  \item \textbf{AMI} --- \texttt{sklearn.metrics.adjusted\_mutual\_info\_score}:
+        corrige concordância espúria quando $K$ detectado $\neq K_{\mathrm{GT}}$.
+  \item \textbf{Q, twins} --- \texttt{sim} sobre a partição (twins medido
+        com \texttt{--A1} nos métodos externos; \texttt{--A3} em Twins\_A3I2).
+  \item \textbf{Louvain\_10s / Leiden\_Q\_10s} --- média $\pm$ desvio em
+        10 \emph{seeds}; Q/twins/$K$ da partição com seed~42.
+\end{itemize}
+
+\section{Matriz interna $3\times 3$ --- NMI}
+
+Valores de \texttt{experiments/matrix\_summary.csv}. Negrito: melhor por coluna.
+
+\subsection*{Pequenos + LFR1}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{ll rrrrr}
+  \toprule
+  \textbf{A} & \textbf{I} & \textbf{Karate} & \textbf{Dolphins} & \textbf{Football} & \textbf{Polbooks} & \textbf{LFR1} \\
+  \midrule
+  A1 & I1 & 0{,}8365 & \textbf{0{,}5826} & \textbf{0{,}9151} & 0{,}5246 & 0{,}8393 \\
+  A1 & I2 & 0{,}8365 & \textbf{0{,}5826} & \textbf{0{,}9151} & 0{,}5293 & 0{,}8789 \\
+  A1 & I3 & 0{,}8365 & \textbf{0{,}5826} & \textbf{0{,}9151} & 0{,}5416 & 0{,}8568 \\
+  A2 & I1 & \textbf{1{,}0000} & 0{,}5806 & \textbf{0{,}9151} & 0{,}5361 & 0{,}8393 \\
+  A2 & I2 & \textbf{1{,}0000} & 0{,}5806 & \textbf{0{,}9151} & \textbf{0{,}5637} & 0{,}8629 \\
+  A2 & I3 & \textbf{1{,}0000} & 0{,}5806 & \textbf{0{,}9151} & \textbf{0{,}5637} & 0{,}8629 \\
+  A3 & I1 & 0{,}8365 & \textbf{0{,}5826} & \textbf{0{,}9151} & 0{,}5246 & 0{,}8718 \\
+  A3 & I2 & 0{,}8365 & \textbf{0{,}5826} & \textbf{0{,}9151} & 0{,}5293 & \textbf{0{,}9135} \\
+  A3 & I3 & 0{,}8365 & \textbf{0{,}5826} & \textbf{0{,}9151} & 0{,}5416 & 0{,}8568 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Maiores + LFR2--LFR4}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{ll rrrrr}
+  \toprule
+  \textbf{A} & \textbf{I} & \textbf{Celegans} & \textbf{LFR2} & \textbf{LFR3} & \textbf{LFR4} & \textbf{Email} \\
+  \midrule
+  A1 & I1 & 0{,}1839 & 0{,}0000 & 0{,}4252 & 0{,}1861 & --- \\
+  A3 & I2 & 0{,}1839 & 0{,}0000 & 0{,}3766 & 0{,}1793 & --- \\
+  \multicolumn{7}{l}{\small Demais combinações: ver \texttt{matrix\_summary.csv}; LFR3/4 só A1I1 e A3I2 corridos na rodada SOTA.} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\section{Matriz interna $3\times 3$ --- AMI}
+
+AMI calculada com \texttt{sklearn} sobre as mesmas partições
+(\texttt{TestsA*I*/}).
+
+\subsection*{Pequenos + LFR1}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{ll rrrrr}
+  \toprule
+  \textbf{A} & \textbf{I} & \textbf{Karate} & \textbf{Dolphins} & \textbf{Football} & \textbf{Polbooks} & \textbf{LFR1} \\
+  \midrule
+  A1 & I1 & 0{,}8328 & \textbf{0{,}5710} & \textbf{0{,}8894} & 0{,}5048 & 0{,}8022 \\
+  A1 & I2 & 0{,}8328 & \textbf{0{,}5710} & \textbf{0{,}8894} & 0{,}5146 & 0{,}8558 \\
+  A1 & I3 & 0{,}8328 & \textbf{0{,}5710} & \textbf{0{,}8894} & 0{,}5315 & 0{,}8329 \\
+  A2 & I1 & \textbf{1{,}0000} & 0{,}5690 & \textbf{0{,}8894} & 0{,}5206 & 0{,}8022 \\
+  A2 & I2 & \textbf{1{,}0000} & 0{,}5690 & \textbf{0{,}8894} & \textbf{0{,}5540} & 0{,}8368 \\
+  A2 & I3 & \textbf{1{,}0000} & 0{,}5690 & \textbf{0{,}8894} & \textbf{0{,}5540} & 0{,}8368 \\
+  A3 & I1 & 0{,}8328 & \textbf{0{,}5710} & \textbf{0{,}8894} & 0{,}5048 & 0{,}8423 \\
+  A3 & I2 & 0{,}8328 & \textbf{0{,}5710} & \textbf{0{,}8894} & 0{,}5146 & \textbf{0{,}8971} \\
+  A3 & I3 & 0{,}8328 & \textbf{0{,}5710} & \textbf{0{,}8894} & 0{,}5315 & 0{,}8329 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{LFR2}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{ll r}
+  \toprule
+  \textbf{A} & \textbf{I} & \textbf{LFR2 AMI} \\
+  \midrule
+  A2 & I1 & \textbf{0{,}0513} \\
+  \multicolumn{2}{l}{\small Demais combinações: AMI $=0$ (colapso / partição trivial).} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\section{Comparação com métodos de referência (SOTA)}
+\label{sec:sota}
+
+Partições externas: \texttt{cdlib} (\texttt{scripts/run\_sota\_baselines.py}).
+Reprodutível via \texttt{./run\_sota\_compare.sh}.
+Fonte numérica: \texttt{experiments/sota\_summary.csv}.
+
+\subsection{Tabelas NMI e AMI (grafos principais)}
+
+\noindent Celegans \emph{omitido} (pseudo-GT). Valores abaixo gerados pelo
+último \texttt{./run\_sota\_compare.sh} (\texttt{sota\_summary.csv},
+376 registros método$\times$grafo).
+
+\IfFileExists{comparacao_sota_table.tex}{%
+  \input{comparacao_sota_table.tex}%
+}{%
+  \noindent\textit{Execute \texttt{./run\_sota\_compare.sh} para gerar
+  \texttt{comparacao\_sota\_table.tex}.}%
+}
+
+\IfFileExists{comparacao_sota_table_ami.tex}{%
+  \input{comparacao_sota_table_ami.tex}%
+}{%
+  \noindent\textit{Arquivo \texttt{comparacao\_sota\_table\_ami.tex} ausente.}%
+}
+
+\subsection{Síntese por instância (NMI e AMI)}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{lccclcc}
+  \toprule
+  & \multicolumn{3}{c}{\textbf{NMI}} & \multicolumn{3}{c}{\textbf{AMI}} \\
+  \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+  \textbf{Grafo} & Melhor SOTA & Twins A3I2 & Twins A1I1 & Melhor SOTA & Twins A3I2 & Twins A1I1 \\
+  \midrule
+  Karate & LPA 0{,}837 & 0{,}836 & 0{,}836 & LPA 0{,}833 & 0{,}833 & 0{,}833 \\
+  Football & \textbf{Twins 0{,}915} & 0{,}915 & 0{,}915 &
+    \textbf{Twins 0{,}889} & 0{,}889 & 0{,}889 \\
+  Dolphins & Infomap 0{,}586 & 0{,}583 & 0{,}583 &
+    Infomap 0{,}572 & 0{,}571 & 0{,}571 \\
+  Polbooks & Leiden$_{10s}$ 0{,}561 & 0{,}529 & 0{,}525 &
+    Leiden$_{10s}$ 0{,}546 & 0{,}515 & 0{,}505 \\
+  LFR1 & Leiden$_{10s}$ 1{,}000 & 0{,}914 & 0{,}839 &
+    Leiden$_{10s}$ 1{,}000 & 0{,}897 & 0{,}802 \\
+  LFR2 & Infomap 0{,}713 & 0{,}000 & 0{,}000 &
+    Infomap 0{,}676 & 0{,}000 & 0{,}000 \\
+  LFR3 & CPM$_{0,1}$ 0{,}498 & 0{,}377 & 0{,}425 &
+    \textbf{Twins A1I1 0{,}354} & 0{,}313 & 0{,}354 \\
+  LFR4 & Infomap 0{,}354 & 0{,}179 & 0{,}186 &
+    Infomap 0{,}159 & 0{,}137 & 0{,}124 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\small ``Melhor SOTA'': maior valor na Tabela~\ref{tab:sota-nmi}
+(resp.\ AMI na Tabela~\ref{tab:sota-ami}) entre métodos externos (exclui
+Twins\_*). Colunas Twins: \texttt{TestsA3I2} / \texttt{TestsA1I1}.
+Em Polbooks, \textbf{A2I2} na matriz $3\times 3$ atinge AMI $0{,}554$
+(acima de Leiden$_{10s}$ $0{,}546$). Em Karate, \textbf{A2I*} na matriz
+atinge NMI/AMI $1{,}0$ (Tabela~\ref{tab:sota-nmi} usa A1/A3).
+
+\noindent\textbf{Nota Karate:} na matriz $3\times 3$, \textbf{A2} atinge NMI/AMI
+$=1{,}0$ (melhor que LPA em NMI bruto); representantes A1I1/A3I2 ficam em
+$0{,}836$ por usarem A1/A3.
+
+\subsection{Leitura integrada (\emph{twins} vs SOTA)}
+
+\begin{itemize}
+  \item \textbf{Objetivo diferente:} \emph{twins} não maximiza $Q$ nem equação
+        de mapa; comparar NMI/AMI é avaliação \emph{externa}, não otimização
+        direta.
+  \item \textbf{Pontos fortes:} Football --- melhor NMI ($0{,}915$) e AMI
+        ($0{,}889$) da tabela; Karate empatado com LPA ($0{,}836$--$0{,}837$);
+        LFR1: A3I2 com $0{,}914$ NMI (Leiden$_{10s}$ $1{,}000$).
+  \item \textbf{Pontos fracos:} LFR2 (colapso, NMI/AMI $=0$; Infomap
+        $0{,}713$); LFR3/LFR4 ($\mu{=}0{,}3/0{,}5$) --- CPM/LPA/Leiden à
+        frente em NMI; LFR3 AMI: A1I1 ($0{,}354$) ligeiramente acima de
+        Leiden$_{10s}$ ($0{,}341$).
+  \item \textbf{Dolphins:} Infomap lidera NMI ($0{,}586$); \emph{twins}
+        ($0{,}583$) e LPA ($0{,}579$) próximos; AMI Infomap $0{,}572$ vs
+        twins $0{,}571$.
+  \item \textbf{Polbooks:} Leiden$_{10s}$ lidera SOTA (NMI $0{,}561$); twins
+        A3I2 $0{,}529$; matriz A2I2 melhor AMI \emph{twins} ($0{,}554$).
+  \item \textbf{Modularidade clássica:} Louvain/Leiden/CNM forte em LFR fácil;
+        Leiden--CPM depende de $\gamma$ ($\gamma{=}1$ fragmenta; $\gamma{=}0{,}1$
+        mais equilibrado).
+  \item \textbf{Variantes A/I:} A2 corrige Karate na matriz interna; A3I2
+        destaca-se em LFR1; I2/I3 move Polbooks; Football/Dolphins estáveis
+        entre A/I.
+\end{itemize}
+
+\section{Testes de articulação (\(\sigma\)/\(\tau\))}
+\label{sec:articulacao}
+
+Suite \texttt{F12}--\texttt{F21} (\texttt{experiments/grafos\_articulacao.md}):
+grafos pequenos com GT estrutural para stress em integridade/atratividade.
+
+\begin{center}
+\small
+\begin{tabular}{llp{7.2cm}}
+  \toprule
+  \textbf{Grafo} & \textbf{Estrutura} & \textbf{Papel} \\
+  \midrule
+  F12 & Dois K4 + ponte & Simetria; migrar articulador \\
+  F13 & Bowtie & Articulador único; caso adversário (NMI $=0$ twins) \\
+  F14--F21 & Dumbbells, hub, cadeias, controles & Ver catálogo \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Sanidade A1I1.}
+NMI $=1$ em F12, F14, F15, F17--F21. \textbf{F13/F16:} NMI $=0$ para
+\emph{twins} (fusão total); LPA pode recuperar GT (ex.\ F13 AMI $=1$).
+
+\paragraph{Comparação SOTA (exemplos com GT).}
+F12/F14/F15/F17--F19/F21: \emph{twins} e LPA/Infomap frequentemente NMI
+$=1$. F13/F16: \emph{twins} falha; LPA/Infomap parcialmente melhor --- útil
+para discutir limites de $\sigma\cdot\tau$ vs métodos de fluxo/propagação.
+
+\section{Mensagens para o orientador}
+
+\begin{enumerate}
+  \item Pipeline experimental \textbf{completo}: matriz $3\times 3$ (NMI+AMI),
+        SOTA com 11 famílias de métodos, CSV e TeX regeneráveis.
+  \item \textbf{A3I2} responde ao pedido de $\triangle$ mistos (LFR1); \textbf{A2}
+        ao Karate na matriz interna.
+  \item \emph{Twins} \textbf{competitivo} em Football/Karate; \textbf{quase
+        empatado} em Dolphins; \textbf{superado} em Polbooks (SOTA) e LFR
+        difícil (LFR2--4), com exceção pontual de AMI em LFR3 (A1I1).
+  \item Limites explícitos: LFR2, pseudo-GT Celegans, Polblogs/Email sem NMI
+        alinhado.
+  \item Articulação F13/F16 documenta falhas sob objetivo twins (não só NMI
+        baixo em redes reais).
+\end{enumerate}
+
+\paragraph{Fontes e reprodução.}
+\texttt{experiments/matrix\_summary.csv},
+\texttt{experiments/sota\_summary.csv},
+\texttt{docs/variantes.md},
+\texttt{experiments/comparacao\_sota.tex},
+\texttt{./run\_sota\_compare.sh},
+\texttt{./run\_tests\_matrix.sh}.
+
+\end{document}

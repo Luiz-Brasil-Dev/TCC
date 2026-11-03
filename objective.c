@@ -24,8 +24,17 @@ double modularity(GraphStats *s, Partition *p) {
     return Q;
 }
 
-/* Integridade da comunidade k: eficiência global E_k (Latora–Marchiori); 0 se n_k ≤ 1. */
+/* S1: E_k (Latora–Marchiori); S2: ρ_k = 2m_k/(n_k(n_k-1)); 0 se n_k ≤ 1. */
 static double community_integrity_k(GraphStats *s, int k) {
+
+    int nk = s->community_size[k];
+    if (nk <= 1)
+        return 0.0;
+
+    if (s->integrity == INTEGRITY_S2) {
+        double denom = (double)nk * (double)(nk - 1);
+        return (2.0 * (double)s->internal_edges[k]) / denom;
+    }
 
     return s->community_efficiency[k];
 }
@@ -70,8 +79,6 @@ static double community_attractivity_k(GraphStats *s, Partition *p, int k) {
 
     for (int v = 0; v < n; v++) {
 
-        if (p->community[v] < 0)
-            continue;
         if (p->community[v] != k)
             continue;
 
@@ -105,7 +112,7 @@ static double integrity(GraphStats *s, Partition *p) {
 
     for (int k = 0; k < num_communities; k++) {
         int nk = s->community_size[k];
-        sigma += nk * s->community_efficiency[k];
+        sigma += nk * community_integrity_k(s, k);
     }
 
     return sigma / (double)n;
@@ -118,20 +125,15 @@ static double attractivity(GraphStats *s, Partition *p) {
 
     double tau = 0.0;
 
+    if (n <= 0)
+        return 0.0;
+
     for (int k = 0; k < num_communities; k++) {
         int nk = s->community_size[k];
         tau += nk * community_attractivity_k(s, p, k);
     }
 
-    {
-        int denom = n;
-        if (denom > 0)
-            tau /= denom;
-        else
-            return 0.0;
-    }
-
-    return tau;
+    return tau / n;
 }
 
 void objective_metrics(GraphStats *s, Partition *p, double *out_sigma, double *out_tau) {
@@ -147,8 +149,5 @@ void objective_metrics(GraphStats *s, Partition *p, double *out_sigma, double *o
 
 double twins(GraphStats *s, Partition *p) {
 
-    double sigma = integrity(s, p);
-    double tau = attractivity(s, p);
-
-    return sigma * tau;
+    return integrity(s, p) * attractivity(s, p);
 }

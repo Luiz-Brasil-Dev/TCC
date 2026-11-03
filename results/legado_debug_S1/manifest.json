@@ -1,0 +1,10 @@
+{
+  "rodada": "legado_debug_S1",
+  "modo": "debug",
+  "criada": "2026-10-26T00:00:00-03:00",
+  "legado": true,
+  "descricao": "Matriz A1–A3 × I1–I3, P1, S1, com --debug (antigas pastas TestsA?I?S1/, set/2026).",
+  "origem": "Pastas TestsA{a}I{i}S1/",
+  "nota": "Migrado em 2026-10-26 por reorganização dos scripts (DEC-026). Métricas recalculadas com sim/eval_nmi atuais (bit a bit equivalentes aos usados na época, DEC-015). 'segundos' vem de experiments/legado/matrix_summary.csv (linha mais próxima da data da partição, até 1 h); inclui plots e NMI do run_optim_plots.sh, logo não é comparável com o tempo das rodadas novas (só o optim).",
+  "invocacoes": []
+}

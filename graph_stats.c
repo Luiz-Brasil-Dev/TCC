@@ -7,59 +7,41 @@
  * Lê arestas (texto ou binário), remove duplicatas (min,max), constrói adjacências e:
  *   - conta triângulos internos por comunidade e triângulos “mistos” só entre dois rótulos
  *     (filtro de insularidade no particionador);
- *   - numa passagem pelas arestas únicas: graus, dvk, arestas internas/corte e inter_edges.
+ *   - numa passagem pelas arestas únicas: arestas internas, inter_edges e soma de graus por comunidade;
+ *   - tvk (intensidade triangular por vértice × comunidade) para a atratividade;
+ *   - E_k (eficiência do subgrafo induzido) para a integridade S1.
  *
  * Rótulos p->community[i] < 0: vértice fora da partição (não contabilizado; arestas
  * incidentes ignoradas nas contagens; triângulos com tal vértice ignorados).
  * Caso contrário: [0, num_communities) como antes.
  */
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "graph_stats.h"
 #include "graph_load.h"
-
-static int cmp_int(const void *a, const void *b) {
-    int x = *(const int *)a;
-    int y = *(const int *)b;
-    if (x < y)
-        return -1;
-    if (x > y)
-        return 1;
-    return 0;
-}
-
-static int edge_in_sorted_list(const int *adj, int len, int x) {
-    int lo = 0, hi = len - 1;
-    while (lo <= hi) {
-        int mid = (lo + hi) / 2;
-        if (adj[mid] == x)
-            return 1;
-        if (adj[mid] < x)
-            lo = mid + 1;
-        else
-            hi = mid - 1;
-    }
-    return 0;
-}
+#include "objective.h"
+#include "util.h"
 
 /* |{ta,tb,tc} ∩ N[v]| — vértices do triângulo na vizinhança fechada de v. */
 static int tri_vertices_in_closed_neighborhood(int v, int ta, int tb, int tc, int **adj, const int *deg) {
     const int *av = adj[v];
     int dv = deg[v];
     int n = 0;
-    if (ta == v || edge_in_sorted_list(av, dv, ta))
+    if (ta == v || sorted_contains(av, dv, ta))
         n++;
-    if (tb == v || edge_in_sorted_list(av, dv, tb))
+    if (tb == v || sorted_contains(av, dv, tb))
         n++;
-    if (tc == v || edge_in_sorted_list(av, dv, tc))
+    if (tc == v || sorted_contains(av, dv, tc))
         n++;
     return n;
 }
 
-static void bump_tvk_for_internal_triangle(double **tvk, int ck, int tu, int tv, int tw, int **adj, const int *deg,
-                                           int *work, size_t work_cap) {
+static void bump_tvk_for_internal_triangle_signed(double **tvk, int ck, int tu, int tv, int tw, int **adj,
+                                                  const int *deg, int *work, size_t work_cap, double sign) {
 
     size_t m = 0;
     for (int i = 0; i < deg[tu]; i++)
@@ -86,29 +68,7 @@ static void bump_tvk_for_internal_triangle(double **tvk, int ck, int tu, int tv,
         int x = (int)work[i];
         int overlap = tri_vertices_in_closed_neighborhood(x, tu, tv, tw, adj, deg);
         if (overlap > 0)
-            tvk[x][ck] += (double)overlap;
-    }
-}
-
-static void build_adj(int n, const int *pairs, size_t np, int **adj, const int *deg) {
-
-    int *scratch = calloc((size_t)n, sizeof(int));
-
-    for (size_t k = 0; k < np; k++) {
-        int u = pairs[2 * k];
-        int v = pairs[2 * k + 1];
-        int pu = scratch[u]++;
-        int pv = scratch[v]++;
-        adj[u][pu] = v;
-        adj[v][pv] = u;
-    }
-    free(scratch);
-
-    for (int i = 0; i < n; i++) {
-        int d = deg[i];
-        if (d <= 1)
-            continue;
-        qsort(adj[i], (size_t)d, sizeof(int), cmp_int);
+            tvk[x][ck] += sign * (double)overlap;
     }
 }
 
@@ -135,7 +95,7 @@ static void count_cut_edges_to_internal_triangle_vertices(int n, int **adj, cons
                 int w = nu[j];
                 if (w <= v)
                     continue;
-                if (!edge_in_sorted_list(adj[v], deg[v], w))
+                if (!sorted_contains(adj[v], deg[v], w))
                     continue;
 
                 int cu = p->community[u];
@@ -203,7 +163,7 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
                 int w = nu[j];
                 if (w <= v)
                     continue;
-                if (!edge_in_sorted_list(adj[v], deg[v], w))
+                if (!sorted_contains(adj[v], deg[v], w))
                     continue;
 
                 int cu = p->community[u];
@@ -216,7 +176,7 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
                 if (cu == cv && cv == cw) {
                     int ck = cu;
                     internal_tri[ck]++;
-                    bump_tvk_for_internal_triangle(tvk, ck, u, v, w, adj, deg, tri_work, tri_work_cap);
+                    bump_tvk_for_internal_triangle_signed(tvk, ck, u, v, w, adj, deg, tri_work, tri_work_cap, 1.0);
                 } else if (cu != cv && cv != cw && cu != cw) {
                     continue;
                 } else {
@@ -253,12 +213,66 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
 /*
  * E_k = (1 / (n_k(n_k-1))) sum_{u!=v in C_k} 1/l(u,v); 0 se n_k <= 1 ou par desconectado.
  * BFS no subgrafo induzido por C_k (arestas só entre membros da comunidade).
+ * members/dist/queue: buffers de n posições fornecidos pelo chamador.
  */
+static double community_efficiency_k_bufs(int n, int **adj, const int *deg, const Partition *p, int k, int nk,
+                                          int *members, int *dist, int *queue) {
+
+    if (nk <= 1)
+        return 0.0;
+
+    int mcount = 0;
+    for (int v = 0; v < n; v++) {
+        if (p->community[v] == k)
+            members[mcount++] = v;
+    }
+
+    double sum_inv = 0.0;
+
+    for (int mi = 0; mi < mcount; mi++) {
+        int src = members[mi];
+
+        for (int v = 0; v < n; v++)
+            dist[v] = -1;
+        dist[src] = 0;
+
+        int qh = 0;
+        int qt = 0;
+        queue[qt++] = src;
+
+        while (qh < qt) {
+            int u = queue[qh++];
+            int du = dist[u];
+            const int *nu = adj[u];
+            int degu = deg[u];
+
+            for (int i = 0; i < degu; i++) {
+                int w = nu[i];
+                if (p->community[w] != k)
+                    continue;
+                if (dist[w] >= 0)
+                    continue;
+                dist[w] = du + 1;
+                queue[qt++] = w;
+            }
+        }
+
+        for (int mj = 0; mj < mcount; mj++) {
+            int dst = members[mj];
+            if (dst == src)
+                continue;
+            int d = dist[dst];
+            if (d > 0)
+                sum_inv += 1.0 / (double)d;
+        }
+    }
+
+    return sum_inv / ((double)nk * (double)(nk - 1));
+}
+
+/* Preenche E_k para todas as comunidades (integridade S1). */
 static void compute_community_efficiency(int n, int **adj, const int *deg, const Partition *p, int C,
                                          const int *community_size, double *community_efficiency) {
-
-    for (int k = 0; k < C; k++)
-        community_efficiency[k] = 0.0;
 
     int *members = malloc((size_t)n * sizeof(int));
     int *dist = malloc((size_t)n * sizeof(int));
@@ -266,89 +280,298 @@ static void compute_community_efficiency(int n, int **adj, const int *deg, const
 
     if (!members || !dist || !queue) {
         fprintf(stderr, "graph_stats: falha ao alocar buffers para eficiência comunitária.\n");
-        free(members);
-        free(dist);
-        free(queue);
         exit(1);
     }
 
-    for (int k = 0; k < C; k++) {
-        int nk = community_size[k];
-        if (nk <= 1)
-            continue;
-
-        int mcount = 0;
-        for (int v = 0; v < n; v++) {
-            if (p->community[v] == k)
-                members[mcount++] = v;
-        }
-
-        double sum_inv = 0.0;
-
-        for (int mi = 0; mi < mcount; mi++) {
-            int src = members[mi];
-
-            for (int v = 0; v < n; v++)
-                dist[v] = -1;
-            dist[src] = 0;
-
-            int qh = 0;
-            int qt = 0;
-            queue[qt++] = src;
-
-            while (qh < qt) {
-                int u = queue[qh++];
-                int du = dist[u];
-                const int *nu = adj[u];
-                int degu = deg[u];
-
-                for (int i = 0; i < degu; i++) {
-                    int w = nu[i];
-                    if (p->community[w] != k)
-                        continue;
-                    if (dist[w] >= 0)
-                        continue;
-                    dist[w] = du + 1;
-                    queue[qt++] = w;
-                }
-            }
-
-            for (int mj = 0; mj < mcount; mj++) {
-                int dst = members[mj];
-                if (dst == src)
-                    continue;
-                int d = dist[dst];
-                if (d > 0)
-                    sum_inv += 1.0 / (double)d;
-            }
-        }
-
-        community_efficiency[k] = sum_inv / ((double)nk * (double)(nk - 1));
-    }
+    for (int k = 0; k < C; k++)
+        community_efficiency[k] =
+            community_efficiency_k_bufs(n, adj, deg, p, k, community_size[k], members, dist, queue);
 
     free(members);
     free(dist);
     free(queue);
 }
 
+/* Capacidade do buffer de vizinhanças usado ao actualizar tvk (3 listas de adjacência concatenadas). */
+static size_t tri_work_capacity(int max_deg) {
+    size_t cap = (size_t)max_deg * 3 + 16;
+    return cap < 16 ? 16 : cap;
+}
+
+void graph_stats_workspace_init(GraphStatsWorkspace *w, int n, int max_deg) {
+
+    memset(w, 0, sizeof(*w));
+    w->n_cap = n;
+    w->tri_work_cap = tri_work_capacity(max_deg);
+    w->tri_work = malloc(w->tri_work_cap * sizeof(int));
+    w->bfs_members = malloc((size_t)n * sizeof(int));
+    w->bfs_dist = malloc((size_t)n * sizeof(int));
+    w->bfs_queue = malloc((size_t)n * sizeof(int));
+    if (!w->tri_work || !w->bfs_members || !w->bfs_dist || !w->bfs_queue) {
+        fprintf(stderr, "graph_stats_workspace_init: falha ao alocar.\n");
+        exit(1);
+    }
+}
+
+void graph_stats_workspace_free(GraphStatsWorkspace *w) {
+
+    free(w->tri_work);
+    free(w->bfs_members);
+    free(w->bfs_dist);
+    free(w->bfs_queue);
+    memset(w, 0, sizeof(*w));
+}
+
+void graph_stats_workspace_reset_diag(GraphStatsWorkspace *w) {
+    if (w)
+        w->bfs_calls = 0;
+}
+
+void graph_stats_recompute_efficiency(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg,
+                                      Partition *p, int k) {
+
+    if (s->integrity == INTEGRITY_S2)
+        return;
+
+    if (k < 0 || k >= s->num_communities)
+        return;
+
+    w->bfs_calls++;
+    s->community_efficiency[k] = community_efficiency_k_bufs(s->n, adj, deg, p, k, s->community_size[k],
+                                                             w->bfs_members, w->bfs_dist, w->bfs_queue);
+}
+
+static void apply_one_triangle_delta(GraphStats *s, int **adj, const int *deg, const Partition *p, int tu, int tv,
+                                     int tw, int *tri_work, size_t tri_work_cap, double sign) {
+
+    int cu = p->community[tu];
+    int cv = p->community[tv];
+    int cw = p->community[tw];
+
+    if (cu < 0 || cv < 0 || cw < 0)
+        return;
+
+    if (cu == cv && cv == cw) {
+        int ck = cu;
+        s->internal_triangles[ck] += (long)sign;
+        bump_tvk_for_internal_triangle_signed(s->tvk, ck, tu, tv, tw, adj, deg, tri_work, tri_work_cap, sign);
+        return;
+    }
+
+    if (cu != cv && cv != cw && cu != cw)
+        return;
+
+    int k2, j1, singleton;
+    if (cu == cv) {
+        k2 = cu;
+        j1 = cw;
+        singleton = tw;
+    } else if (cu == cw) {
+        k2 = cu;
+        j1 = cv;
+        singleton = tv;
+    } else {
+        k2 = cv;
+        j1 = cu;
+        singleton = tu;
+    }
+
+    s->cross_triangles[k2][j1] += (long)sign;
+    s->cross_triangles[j1][k2] += (long)sign;
+
+    if (s->attractivity == ATTRACTIVITY_A3) {
+        int overlap = tri_vertices_in_closed_neighborhood(singleton, tu, tv, tw, adj, deg);
+        if (overlap > 0)
+            s->tvk[singleton][k2] += sign * (double)overlap;
+    }
+}
+
+static void delta_triangles_at_vertex(GraphStats *s, int **adj, const int *deg, const Partition *p, int v,
+                                      int *tri_work, size_t tri_work_cap, double sign) {
+
+    const int *nv = adj[v];
+    int dv = deg[v];
+
+    for (int i = 0; i < dv; i++) {
+        int a = nv[i];
+        for (int j = i + 1; j < dv; j++) {
+            int b = nv[j];
+            if (!sorted_contains(adj[a], deg[a], b))
+                continue;
+            apply_one_triangle_delta(s, adj, deg, p, v, a, b, tri_work, tri_work_cap, sign);
+        }
+    }
+}
+
+static void update_edges_for_vertex_community(GraphStats *s, int **adj, const int *deg, Partition *p, int v, int c_v,
+                                              long edge_sign) {
+
+    int C = s->num_communities;
+    if (c_v < 0 || c_v >= C)
+        return;
+
+    const int *nv = adj[v];
+    int dv = deg[v];
+
+    for (int i = 0; i < dv; i++) {
+        int u = nv[i];
+        int cu = p->community[u];
+        if (cu < 0 || cu >= C)
+            continue;
+
+        if (c_v == cu)
+            s->internal_edges[c_v] += edge_sign;
+        else {
+            s->inter_edges[c_v][cu] += edge_sign;
+            s->inter_edges[cu][c_v] += edge_sign;
+        }
+        s->m += edge_sign;
+    }
+}
+
+void graph_stats_move_vertex_structural(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg,
+                                        Partition *p, int v, int new_c) {
+
+    int C = s->num_communities;
+    int old_c = p->community[v];
+
+    if (old_c == new_c)
+        return;
+
+    if (new_c >= C || new_c < -1) {
+        fprintf(stderr, "graph_stats_move_vertex: comunidade inválida %d (K=%d)\n", new_c, C);
+        exit(1);
+    }
+
+    delta_triangles_at_vertex(s, adj, deg, p, v, w->tri_work, w->tri_work_cap, -1.0);
+
+    if (old_c >= 0) {
+        update_edges_for_vertex_community(s, adj, deg, p, v, old_c, -1);
+        s->community_size[old_c]--;
+        s->degree_sum[old_c] -= deg[v];
+    }
+
+    p->community[v] = new_c;
+
+    if (new_c >= 0) {
+        update_edges_for_vertex_community(s, adj, deg, p, v, new_c, 1);
+        s->community_size[new_c]++;
+        s->degree_sum[new_c] += deg[v];
+    }
+
+    delta_triangles_at_vertex(s, adj, deg, p, v, w->tri_work, w->tri_work_cap, 1.0);
+}
+
+void graph_stats_move_vertex(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, Partition *p, int v,
+                             int new_c) {
+
+    int old_c = p->community[v];
+    if (old_c == new_c)
+        return;
+
+    graph_stats_move_vertex_structural(s, w, adj, deg, p, v, new_c);
+
+    if (old_c >= 0)
+        graph_stats_recompute_efficiency(s, w, adj, deg, p, old_c);
+    if (new_c >= 0)
+        graph_stats_recompute_efficiency(s, w, adj, deg, p, new_c);
+}
+
+void graph_stats_refresh_cross_triangle_cut_edges(GraphStats *s, int **adj, const int *deg, Partition *p) {
+
+    if (!s || !s->cross_triangle_cut_edges || s->num_communities <= 0)
+        return;
+    count_cut_edges_to_internal_triangle_vertices(s->n, adj, deg, p, s->num_communities, s->cross_triangle_cut_edges);
+}
+
+void graph_stats_merge_communities(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, Partition *p,
+                                   int from, int into) {
+
+    if (!s || !p || from == into || from < 0 || into < 0 || from >= s->num_communities || into >= s->num_communities)
+        return;
+    if (s->community_size[from] <= 0)
+        return;
+
+    int n = p->n;
+    int *verts = malloc((size_t)n * sizeof(int));
+    if (!verts) {
+        fprintf(stderr, "graph_stats_merge_communities: falha ao alocar.\n");
+        exit(1);
+    }
+
+    int nv = 0;
+    for (int v = 0; v < n; v++) {
+        if (p->community[v] == from)
+            verts[nv++] = v;
+    }
+
+    for (int i = 0; i < nv; i++)
+        graph_stats_move_vertex_structural(s, w, adj, deg, p, verts[i], into);
+
+    free(verts);
+    graph_stats_refresh_cross_triangle_cut_edges(s, adj, deg, p);
+}
+
+#ifdef PARTITIONER_MERGE_SELF_CHECK
+void graph_stats_assert_insularity_slice(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,
+                                         Partition *p) {
+
+    GraphStats ref = compute_graph_stats_from_graph(s->n, pairs, np, adj, deg, p, s->attractivity,
+                                                    s->integrity);
+    int C = s->num_communities;
+    assert(ref.num_communities == C);
+
+    for (int k = 0; k < C; k++) {
+        assert(s->internal_triangles[k] == ref.internal_triangles[k]);
+        assert(s->internal_edges[k] == ref.internal_edges[k]);
+        for (int j = 0; j < C; j++) {
+            assert(s->inter_edges[k][j] == ref.inter_edges[k][j]);
+            assert(s->cross_triangles[k][j] == ref.cross_triangles[k][j]);
+            assert(s->cross_triangle_cut_edges[k][j] == ref.cross_triangle_cut_edges[k][j]);
+        }
+    }
+    free_graph_stats(&ref);
+}
+#endif
+
+void graph_stats_self_check_objective(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,
+                                      Partition *p, double tol) {
+
+    double sig_live, tau_live;
+    objective_metrics(s, p, &sig_live, &tau_live);
+
+    GraphStats rebuilt = compute_graph_stats_from_graph(s->n, pairs, np, adj, deg, p, s->attractivity,
+                                                        s->integrity);
+    double sig_ref, tau_ref;
+    objective_metrics(&rebuilt, p, &sig_ref, &tau_ref);
+    free_graph_stats(&rebuilt);
+
+    if (fabs(sig_live - sig_ref) > tol || fabs(tau_live - tau_ref) > tol) {
+        fprintf(stderr,
+                "graph_stats_self_check_objective: σ live=%.12f ref=%.12f | τ live=%.12f ref=%.12f\n",
+                sig_live, sig_ref, tau_live, tau_ref);
+        exit(1);
+    }
+}
+
 /*
- * Preenche GraphStats a partir de arestas únicas e adjacências já construídas (adj não é libertado aqui).
- * deg é copiado para s.degree; pairs não é libertado aqui (pertence ao chamador).
+ * Preenche GraphStats a partir de arestas únicas e adjacências já construídas.
+ * adj, deg e pairs pertencem ao chamador (não são libertados aqui).
  */
-static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t np, int **adj, const int *deg,
-                                                 Partition *p, AttractivityVariant attractivity) {
+GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, int **adj, const int *deg,
+                                          Partition *p, AttractivityVariant attractivity,
+                                          IntegrityVariant integrity) {
 
     int C = p->num_communities;
-
-    int *degree = malloc((size_t)n * sizeof(int));
-    memcpy(degree, deg, (size_t)n * sizeof(int));
 
     long *internal_tri = calloc((size_t)C, sizeof(long));
     long **cross_tri = malloc((size_t)C * sizeof(long *));
     long **cross_cut_tri = malloc((size_t)C * sizeof(long *));
+    long **inter_edges = malloc((size_t)C * sizeof(long *));
     for (int i = 0; i < C; i++) {
         cross_tri[i] = calloc((size_t)C, sizeof(long));
         cross_cut_tri[i] = calloc((size_t)C, sizeof(long));
+        inter_edges[i] = calloc((size_t)C, sizeof(long));
     }
 
     double **tvk = malloc((size_t)n * sizeof(double *));
@@ -357,72 +580,44 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
 
     int max_deg = 0;
     for (int i = 0; i < n; i++) {
-        if (degree[i] > max_deg)
-            max_deg = degree[i];
+        if (deg[i] > max_deg)
+            max_deg = deg[i];
     }
-    size_t tri_work_cap = (size_t)max_deg * 3 + 16;
-    if (tri_work_cap < 16)
-        tri_work_cap = 16;
+    size_t tri_work_cap = tri_work_capacity(max_deg);
     int *tri_work = malloc(tri_work_cap * sizeof(int));
 
-    count_partition_triangles(n, adj, degree, p, C, internal_tri, cross_tri, tvk, tri_work, tri_work_cap,
+    count_partition_triangles(n, adj, deg, p, C, internal_tri, cross_tri, tvk, tri_work, tri_work_cap,
                               attractivity);
-    count_cut_edges_to_internal_triangle_vertices(n, adj, degree, p, C, cross_cut_tri);
+    count_cut_edges_to_internal_triangle_vertices(n, adj, deg, p, C, cross_cut_tri);
     free(tri_work);
 
     long *internal_edges = calloc((size_t)C, sizeof(long));
     long *degree_sum = calloc((size_t)C, sizeof(long));
-    long *cut_edges = calloc((size_t)C, sizeof(long));
     int *community_size = calloc((size_t)C, sizeof(int));
 
-    int **dvk = malloc((size_t)n * sizeof(int *));
-    for (int i = 0; i < n; i++)
-        dvk[i] = calloc((size_t)C, sizeof(int));
-
-    long **inter_edges = malloc((size_t)C * sizeof(long *));
-    for (int i = 0; i < C; i++)
-        inter_edges[i] = calloc((size_t)C, sizeof(long));
-
-    int n_labeled = 0;
     for (int i = 0; i < n; i++) {
         int c = p->community[i];
-        if (c >= 0) {
-            n_labeled++;
-            if (c < C)
-                community_size[c]++;
+        if (c >= 0 && c < C) {
+            community_size[c]++;
+            degree_sum[c] += deg[i];
         }
     }
 
+    /* m conta só arestas com os dois extremos rotulados (vértices -1 ficam de fora). */
     long m = 0;
-
     for (size_t k = 0; k < np; k++) {
-        int u = pairs[2 * k];
-        int v = pairs[2 * k + 1];
-
-        int cu = p->community[u];
-        int cv = p->community[v];
-
+        int cu = p->community[pairs[2 * k]];
+        int cv = p->community[pairs[2 * k + 1]];
         if (cu < 0 || cv < 0)
             continue;
-
-        dvk[u][cv]++;
-        dvk[v][cu]++;
 
         if (cu == cv)
             internal_edges[cu]++;
         else {
-            cut_edges[cu]++;
-            cut_edges[cv]++;
             inter_edges[cu][cv]++;
             inter_edges[cv][cu]++;
         }
         m++;
-    }
-
-    for (int i = 0; i < n; i++) {
-        int c = p->community[i];
-        if (c >= 0 && c < C)
-            degree_sum[c] += degree[i];
     }
 
     double *community_efficiency = calloc((size_t)C, sizeof(double));
@@ -430,38 +625,31 @@ static GraphStats fill_stats_from_partition_data(int n, const int *pairs, size_t
         fprintf(stderr, "graph_stats: falha ao alocar community_efficiency.\n");
         exit(1);
     }
-    compute_community_efficiency(n, adj, degree, p, C, community_size, community_efficiency);
+    if (integrity == INTEGRITY_S1)
+        compute_community_efficiency(n, adj, deg, p, C, community_size, community_efficiency);
 
     GraphStats s;
 
     s.n = n;
-    s.n_labeled = n_labeled;
     s.num_communities = C;
     s.m = m;
-    s.degree = degree;
     s.internal_edges = internal_edges;
     s.degree_sum = degree_sum;
-    s.cut_edges = cut_edges;
     s.community_size = community_size;
     s.community_efficiency = community_efficiency;
-    s.dvk = dvk;
     s.tvk = tvk;
     s.inter_edges = inter_edges;
     s.internal_triangles = internal_tri;
     s.cross_triangles = cross_tri;
     s.cross_triangle_cut_edges = cross_cut_tri;
     s.attractivity = attractivity;
+    s.integrity = integrity;
 
     return s;
 }
 
-GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, int **adj, const int *deg,
-                                          Partition *p, AttractivityVariant attractivity) {
-
-    return fill_stats_from_partition_data(n, pairs, np, adj, deg, p, attractivity);
-}
-
-GraphStats compute_graph_stats(const char *edges_file, Partition *p, AttractivityVariant attractivity) {
+GraphStats compute_graph_stats(const char *edges_file, Partition *p, AttractivityVariant attractivity,
+                               IntegrityVariant integrity) {
 
     int n;
     int *pairs = NULL;
@@ -481,21 +669,15 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p, Attractivit
         exit(1);
     }
 
-    int *degree = calloc((size_t)n, sizeof(int));
-    for (size_t k = 0; k < np; k++) {
-        int u = pairs[2 * k];
-        int v = pairs[2 * k + 1];
-        degree[u]++;
-        degree[v]++;
-    }
+    int *degree = malloc((size_t)n * sizeof(int));
+    degree_from_pairs(n, pairs, np, degree);
 
     int **adj = malloc((size_t)n * sizeof(int *));
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < n; i++)
         adj[i] = degree[i] > 0 ? malloc((size_t)degree[i] * sizeof(int)) : NULL;
-    }
-    build_adj(n, pairs, np, adj, degree);
+    build_sorted_adj(n, pairs, np, adj, degree);
 
-    GraphStats s = fill_stats_from_partition_data(n, pairs, np, adj, degree, p, attractivity);
+    GraphStats s = compute_graph_stats_from_graph(n, pairs, np, adj, degree, p, attractivity, integrity);
 
     for (int i = 0; i < n; i++)
         free(adj[i]);
@@ -508,38 +690,24 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p, Attractivit
 
 void free_graph_stats(GraphStats *s) {
 
-    for (int i = 0; i < s->n; i++)
-        free(s->dvk[i]);
-
-    free(s->dvk);
-
     if (s->tvk) {
         for (int i = 0; i < s->n; i++)
             free(s->tvk[i]);
         free(s->tvk);
     }
 
-    for (int i = 0; i < s->num_communities; i++)
+    for (int i = 0; i < s->num_communities; i++) {
         free(s->inter_edges[i]);
-
+        free(s->cross_triangles[i]);
+        free(s->cross_triangle_cut_edges[i]);
+    }
     free(s->inter_edges);
+    free(s->cross_triangles);
+    free(s->cross_triangle_cut_edges);
 
     free(s->internal_triangles);
-
-    for (int i = 0; i < s->num_communities; i++)
-        free(s->cross_triangles[i]);
-    free(s->cross_triangles);
-
-    if (s->cross_triangle_cut_edges) {
-        for (int i = 0; i < s->num_communities; i++)
-            free(s->cross_triangle_cut_edges[i]);
-        free(s->cross_triangle_cut_edges);
-    }
-
-    free(s->degree);
     free(s->internal_edges);
     free(s->degree_sum);
-    free(s->cut_edges);
     free(s->community_size);
     free(s->community_efficiency);
 }

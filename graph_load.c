@@ -7,18 +7,9 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include "graph_load.h"
+#include "util.h"
 
 #define BYTES_PER_EDGE (2 * sizeof(int32_t))
-
-static int cmp_int(const void *a, const void *b) {
-    int x = *(const int *)a;
-    int y = *(const int *)b;
-    if (x < y)
-        return -1;
-    if (x > y)
-        return 1;
-    return 0;
-}
 
 static int cmp_pair(const void *a, const void *b) {
     const int *pa = (const int *)a;
@@ -33,10 +24,26 @@ static int is_binary_file(const char *path) {
     return dot && strcmp(dot, ".bin") == 0;
 }
 
+static int is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+/* Avança sobre espaços e linhas de comentário iniciadas por '#'. */
+static const char *skip_space_and_comments(const char *p, const char *end) {
+    for (;;) {
+        while (p < end && is_space(*p))
+            p++;
+        if (p < end && *p == '#') {
+            while (p < end && *p != '\n')
+                p++;
+            continue;
+        }
+        return p;
+    }
+}
+
 static int parse_int(const char **pp, const char *end, int *out) {
-    const char *p = *pp;
-    while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n'))
-        p++;
+    const char *p = skip_space_and_comments(*pp, end);
     if (p >= end || *p < '0' || *p > '9')
         return 0;
     int val = 0;
@@ -64,8 +71,8 @@ static int rank_sorted(const int *orig, int n, int x) {
 }
 
 /*
- * Conteúdo idêntico à antiga collect_unique_edges / read_unique_edges antes do remapeamento:
- * arestas únicas com endpoints nos IDs originais do ficheiro.
+ * Arestas únicas (u < v, sem laços) com endpoints nos IDs originais do ficheiro.
+ * Texto: pares "u v" de inteiros não negativos; linhas iniciadas por '#' são ignoradas.
  */
 static void collect_unique_edges_raw(const char *buf, size_t file_size, int is_bin, int **out_pairs, size_t *out_np) {
 
@@ -99,8 +106,14 @@ static void collect_unique_edges_raw(const char *buf, size_t file_size, int is_b
         const char *end = buf + file_size;
         while (cur < end) {
             int u, v;
-            if (!parse_int(&cur, end, &u) || !parse_int(&cur, end, &v))
+            if (!parse_int(&cur, end, &u) || !parse_int(&cur, end, &v)) {
+                if (skip_space_and_comments(cur, end) < end)
+                    fprintf(stderr,
+                            "graph_load_edges_dense: aviso — token inválido após %zu aresta(s); "
+                            "resto do ficheiro ignorado (IDs devem ser inteiros >= 0).\n",
+                            np);
                 break;
+            }
             if (u == v)
                 continue;
             if (u > v) {

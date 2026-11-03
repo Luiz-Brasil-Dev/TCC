@@ -1,32 +1,52 @@
-# Artefatos de compilação C
+# Decisões sobre o que fica fora do git: docs/decisoes.md (DEC-014).
+
+# --- Artefatos de compilação C ---
 *.o
-*.bin
+*.d
 *.a
 *.so
 *.exe
 
-# Binários locais (ajuste os nomes se criar outros executáveis)
+# Executáveis (gerados por `make`, `make tools`, `make asan`)
+/optim
+/sim
+/eval_nmi
+/optim_asan
 /conversor
 /generator
-/sim
-/optim
 
-# Pasta de testes local
+# Grafos binários gerados por `conversor`
+*.bin
+
+# --- Testes e resultados de execução ---
+# Datasets de teste (nunca versionados) e qualquer pasta Tests* antiga.
 /Tests/
-/TestsA1I1/
-/TestsA1I2/
-/TestsA1I3/
-/TestsA2I1/
-/TestsA2I2/
-/TestsA2I3/
-/TestsA3I1/
-/TestsA3I2/
-/TestsA3I3/
+/Tests*/
+# Rodadas de scripts/tcc.py: versiona só manifest.json e summary.csv de cada rodada;
+# as pastas de execução (<variante>/<grafo>/) e arquivos antigos ficam fora (DEC-026).
+/results/*/*/
+/results/*/*
+!/results/*/manifest.json
+!/results/*/summary.csv
+# Saídas dos baselines SOTA (regeneráveis com ./run_sota_compare.sh)
+/Benchmarks/
+/experiments/*.log
 
-# Python (visualização do grafo)
+# --- LaTeX (intermediários) ---
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# --- Python ---
 .venv/
+__pycache__/
+*.pyc
 
-# Editores / OS
+# --- Editores / SO ---
 .DS_Store
 *.swp
 *~

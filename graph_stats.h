@@ -5,48 +5,94 @@
 #include "reader.h"
 #include "variants.h"
 
+/*
+ * Estatísticas de uma partição sobre o grafo denso. Vértices com rótulo -1 são ignorados
+ * (as arestas/triângulos que os tocam não contam). Mantidas incrementalmente por
+ * graph_stats_move_vertex* durante o particionador.
+ */
 typedef struct {
-    int n;             /* |V| no ficheiro de arestas (0…n-1) */
-    int n_labeled;     /* vértices com p->community[i] >= 0 (exclui -1) */
-    int num_communities;
-    long m;
+    int n;               /* |V| do grafo denso (0…n-1) */
+    int num_communities; /* K */
+    long m;              /* arestas com ambos os extremos rotulados */
 
-    int *degree;
+    long *internal_edges; /* [K] m_k: arestas internas de C_k */
+    long *degree_sum;     /* [K] soma dos graus (no grafo completo) dos membros de C_k */
+    int *community_size;  /* [K] n_k */
 
-    long *internal_edges;
-    long *degree_sum;
-    long *cut_edges;
-
-    int *community_size;
-
-    /* E_k: eficiência global (Latora–Marchiori) do subgrafo induzido por C_k */
+    /* [K] E_k: eficiência global (Latora–Marchiori) do subgrafo induzido por C_k; só preenchido em S1 */
     double *community_efficiency;
 
-    /* dvk[v][k] = número de vizinhos do nó v na comunidade k */
-    int **dvk;
-
-    /* tvk[v][k] = t_{v,k}: intensidade triangular (A1/A2: internos; A3: + wedges) */
+    /* [n][K] t_{v,k}: intensidade triangular (A1/A2: triângulos internos; A3: + wedges) */
     double **tvk;
 
-    long **inter_edges;
+    long **inter_edges; /* [K][K] arestas entre C_k e C_j */
 
-    long *internal_triangles;
-    long **cross_triangles;
+    long *internal_triangles; /* [K] T_in(k) */
+    long **cross_triangles;   /* [K][K] T_cross(k,j): triângulos com 2 vértices numa e 1 na outra */
 
     /* cross_triangle_cut_edges[k][j] = arestas de C_k para C_j com v ∈ C_j em triângulo interno de C_j */
     long **cross_triangle_cut_edges;
 
     /* Como tvk foi construído e como η deve ser calculada em objective.c */
     AttractivityVariant attractivity;
+    /* S1: σ_k = E_k; S2: σ_k = densidade interna (sem BFS em move) */
+    IntegrityVariant integrity;
 
 } GraphStats;
 
-GraphStats compute_graph_stats(const char *edges_file, Partition *p, AttractivityVariant attractivity);
+/* Buffers reutilizáveis para move/trial sem malloc por operação (obrigatório nas funções de move). */
+typedef struct {
+    int *tri_work;
+    size_t tri_work_cap;
+    int *bfs_members;
+    int *bfs_dist;
+    int *bfs_queue;
+    int n_cap;
+    unsigned long bfs_calls;
+} GraphStatsWorkspace;
+
+GraphStats compute_graph_stats(const char *edges_file, Partition *p, AttractivityVariant attractivity,
+                               IntegrityVariant integrity);
 
 /* Mesmas estatísticas sem reler o ficheiro: grafo já materializado (pairs únicos, adj ordenado, deg). */
 GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, int **adj, const int *deg,
-                                          Partition *p, AttractivityVariant attractivity);
+                                          Partition *p, AttractivityVariant attractivity,
+                                          IntegrityVariant integrity);
 
 void free_graph_stats(GraphStats *s);
+
+/*
+ * Actualiza s e p->community[v] de old para new_c (new_c == old: no-op).
+ * old/new_c podem ser -1. Mantém coerência para σ/τ (tvk, E_k, tamanhos, arestas).
+ * cross_triangle_cut_edges não é actualizado em move_vertex; usar graph_stats_refresh_cross_triangle_cut_edges.
+ */
+void graph_stats_move_vertex(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, Partition *p, int v,
+                             int new_c);
+
+void graph_stats_workspace_init(GraphStatsWorkspace *w, int n, int max_deg);
+void graph_stats_workspace_free(GraphStatsWorkspace *w);
+void graph_stats_workspace_reset_diag(GraphStatsWorkspace *w);
+
+/* Partição, arestas, triângulos e tvk; não recalcula community_efficiency. */
+void graph_stats_move_vertex_structural(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg,
+                                        Partition *p, int v, int new_c);
+
+void graph_stats_recompute_efficiency(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg,
+                                      Partition *p, int k);
+
+/* Compara σ/τ com rebuild completo; aborta se |Δ| > tol. Só para diagnóstico. */
+void graph_stats_self_check_objective(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,
+                                      Partition *p, double tol);
+
+/* Move todos os vértices de from para into (rótulos + stats estruturais); refresca cross_triangle_cut_edges. */
+void graph_stats_merge_communities(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, Partition *p,
+                                   int from, int into);
+
+void graph_stats_refresh_cross_triangle_cut_edges(GraphStats *s, int **adj, const int *deg, Partition *p);
+
+#ifdef PARTITIONER_MERGE_SELF_CHECK
+void graph_stats_assert_insularity_slice(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,
+                                         Partition *p);
+#endif
 
 #endif

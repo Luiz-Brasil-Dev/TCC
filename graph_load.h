@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 /*
- * Lê arestas (texto ou .bin), elimina laços/duplicatas, renumerará vértices para 0..n-1 (n = vértices distintos).
+ * Lê arestas (texto ou .bin), elimina laços/duplicatas, renumera vértices para 0..n-1 (n = vértices distintos).
  * *out_orig_ids[i] é o ID original do vértice interno i (lista ordenada); o chamador deve dar free().
  * Sem arestas: *out_n = 0, *out_edges = NULL, *out_orig_ids = NULL, *out_num = 0.
  */

@@ -1,23 +1,100 @@
-# Variantes de atratividade e insularidade
+# Registro de variantes do particionador
 
-Registo das definições usadas na matriz de experimentos (permutação 3×3). Cada combinação `(A*, I*)` corresponde a um run completo do particionador com flags distintas.
+Este documento é o **registro oficial** das variantes implementadas: definição matemática, estado no código, flag de linha de comando e onde cada uma atua no pipeline ([algoritmo.md](algoritmo.md)). Toda variante nova deve ser registrada aqui (ver [Como adicionar uma variante](#como-adicionar-uma-variante)) e a decisão correspondente em [decisoes.md](decisoes.md).
 
-| Código | Estado |
-|--------|--------|
-| **A1** — Atratividade 1 | Implementada (`--A1`; default) |
-| **A2** — Atratividade 2 | Implementada (`--A2`) |
-| **A3** — Atratividade 3 | Implementada (`--A3`; η/τ iguais a A1; `tvk` alargado) |
-| **I1** — Insularidade 1 | Implementada (`--I1`; default) |
-| **I2** — Insularidade 2 | Implementada (`--I2`) |
-| **I3** — Insularidade 3 | Implementada (`--I3`) |
+## Visão geral
 
-Convenção de pastas de saída sugerida: `results/<instância>/A1_I1/`, `A1_I2/`, `A3_I1/`, …
+O particionador tem **quatro eixos independentes**. Uma execução escolhe exatamente uma variante por eixo; o código completo de uma execução é `P?A?I?S?` (ex.: `P1A1I1S1`, o default).
+
+| Eixo | O que muda | Variantes | Default | Etapas afetadas | Código |
+|------|-----------|-----------|---------|-----------------|--------|
+| **P** — partição inicial | Como nascem as comunidades | P1, P2 | P1 | Etapa 1 | `partitioner.c` (`partition_by_triangles`) |
+| **A** — atratividade τ | Intensidade triangular `tvk` e engajamento η | A1, A2, A3 | A1 | 2, 3, 5 e métricas finais (via twins) | `graph_stats.c` (`tvk`), `objective.c` (`engagement_eta`) |
+| **I** — insularidade | Critério de fusão de comunidades | I1, I2, I3 | I1 | Etapa 4 | `partitioner.c` (`insularity_merge_ok`) |
+| **S** — integridade σ | Coesão interna de cada comunidade | S1, S2 | S1 | 2, 3, 5 e métricas finais (via twins) | `graph_stats.c` (E_k), `objective.c` (`community_integrity_k`) |
+
+Total: 2 × 3 × 3 × 2 = **36 combinações**. Todas são exercitadas pelo teste de regressão (`scripts/tcc.py run --todas-variantes`, ver [experimentos.md](experimentos.md#teste-de-regressão-antes-de-alterar-o-código)).
+
+| Código | Nome | Estado | Flag | Resumo |
+|--------|------|--------|------|--------|
+| **P1** | Fecho triangular guloso | Implementada (default) | `--P1` | Semente = vértice com mais triângulos; o seu fecho triangular vira uma comunidade |
+| **P2** | Singletons no 2-core | Implementada — **ver achado abaixo** | `--P2` | Cada vértice do 2-core começa sozinho |
+| **A1** | η por razão | Implementada (default) | `--A1` | η = t_{v,k} / (t_{v,k} + t_v^max) |
+| **A2** | η por empates | Implementada | `--A2` | η = 1 / #{i : t_{v,i} ≥ t_{v,k}} |
+| **A3** | `tvk` com triângulos quase contidos | Implementada | `--A3` | `tvk` de A1 + 3 por wedge de v para dentro de C_k; η = A1 |
+| **I1** | Triângulos internos × cruzados | Implementada (default) | `--I1` | Funde se T_in(from) < T_cross(from,into) |
+| **I2** | Arestas internas × de corte | Implementada | `--I2` | Funde se E_in(from) ≤ e(from,into) |
+| **I3** | Triângulos internos × arestas para triângulos | Implementada | `--I3` | Funde se T_in(from) ≤ E_tri(from,into) |
+| **S1** | Eficiência global (Latora–Marchiori) | Implementada (default) | `--S1` | σ_k = E_k (BFS no subgrafo induzido) |
+| **S2** | Densidade interna | Implementada | `--S2` | σ_k = 2m_k / (n_k(n_k−1)) |
+
+**Onde cada flag é aceita:** `optim` (todas), `scripts/tcc.py` (por eixo: `--A 1,3`, ou código completo: `--variantes P1A3I2S1`), `sim` (só `--A*` e `--S*`, pois só reavalia σ/τ de uma partição pronta). Flags repetidas no mesmo eixo com valores diferentes são erro.
+
+### Achados conhecidos por variante
+
+- **P2 degenera nos grafos de teste (registrado em 2026-10-26).** Com P2, todas as comunidades iniciais são singletons, logo não há triângulos internos: `tvk` é zero, τ = 0 e twins = 0 para qualquer movimento, e a Etapa 3 (que só aceita melhoria estrita) não move ninguém. O resultado depende então apenas da insularidade:
+  - **P2 + I1:** T_cross também é zero (triângulos com três rótulos distintos são ignorados), então nada se funde e a saída fica quase toda em singletons (ex.: Karate K = 33, Celegans K = 445, Q < 0).
+  - **P2 + I2 / I3:** E_in = 0 e T_in = 0 satisfazem trivialmente `≤`, e as fusões em cascata tendem a colapsar o grafo numa comunidade (K = 1 em Dolphins, Football, Polbooks e Celegans).
+  Ainda não há decisão sobre como tratar isso (ver “Pendências” em [decisoes.md](decisoes.md)).
+- **I1, I2 e I3 coincidem com P1** em vários grafos (Karate, Dolphins, Football): as fusões da Etapa 4 só divergem quando há comunidades pequenas e pouco insulares após a Etapa 3.
+
+Convenção de pastas de saída: ver [experimentos.md](experimentos.md#pastas-de-resultados).
+
+---
+
+## Partição inicial 1 (P1) — fecho triangular guloso
+
+**Estado no código:** implementada (`--P1`; default); fase gulosa em [`partitioner.c`](../partitioner.c).
+
+No subgrafo restante, semente = maior participação em triângulos (empate: menor índice); o **fecho triangular** da semente (ela própria + todo par de vizinhos vivos adjacentes entre si) vira uma nova comunidade e sai do restante; as contagens de triângulos dos vizinhos são atualizadas por delta; repete enquanto houver vértice vivo com triângulos. Órfãos de triângulo ficam `-1` até a Etapa 2.
+
+---
+
+## Partição inicial 2 (P2) — singletons no 2-core
+
+**Estado no código:** implementada (`--P2`).
+
+Antes de atribuir rótulos, calcula-se o 2-core. Cada vértice **dentro** do núcleo recebe a sua própria comunidade (rótulos densos `0 … n_core−1`, na ordem dos índices). Vértices **fora** do 2-core **não** recebem comunidade nesta fase (`-1`), para a Etapa final (Fase 5) manter a ordem por vizinhos cinza. Etapas 2–4 seguem iguais ao pipeline P1 (a Etapa 2 fica vazia, pois não há órfãos no núcleo).
+
+**Atenção:** ver o achado sobre degeneração de P2 em [Achados conhecidos](#achados-conhecidos-por-variante).
+
+---
+
+## Integridade 1 (S1) — eficiência global (Latora–Marchiori)
+
+**Estado no código:** implementada (`--S1`; default); \(E_k\) em [`graph_stats.c`](../graph_stats.c); agregação em [`objective.c`](../objective.c).
+
+Por comunidade \(C_k\), \(E_k\) é a eficiência global no subgrafo induzido (média de \(1/\ell(u,v)\) sobre pares conectados, normalizada por \(n_k(n_k-1)\)); \(n_k \le 1 \Rightarrow E_k = 0\).
+
+\[
+\sigma = \frac{1}{n}\sum_{k=1}^{c} n_k E_k
+\]
+
+Cada migração de vértice recalcula \(E_k\) nas comunidades afectadas (BFS no induzido).
+
+---
+
+## Integridade 2 (S2) — densidade interna
+
+**Estado no código:** implementada (`--S2`); usa `internal_edges[k]` (\(m_k\)) e `community_size[k]` já actualizados incrementalmente em `graph_stats_move_vertex`.
+
+\[
+\rho_k =
+\begin{cases}
+0 & n_k \le 1 \\
+\dfrac{2m_k}{n_k(n_k-1)} & \text{caso contrário}
+\end{cases}
+\qquad
+\sigma = \frac{1}{n}\sum_{k=1}^{c} n_k \rho_k
+\]
+
+**Incremental:** não corre BFS em migrações; σ depende só de contagens de arestas internas e tamanhos de comunidade (O(1) por comunidade afectada após o delta estrutural). A atratividade τ **não muda** entre S1 e S2.
 
 ---
 
 ## Atratividade 1 (A1) — definição original
 
-**Estado no código:** implementada (`--A1`); η em [`objective.c`](../objective.c); `tvk` em [`graph_stats.c`](../graph_stats.c).
+**Estado no código:** implementada (`--A1`; default); η em [`objective.c`](../objective.c); `tvk` em [`graph_stats.c`](../graph_stats.c).
 
 **Onde:** [`objective.c`](../objective.c) (`community_attractivity_k`, `attractivity`); alimenta **twins = σ·τ** nas Etapas 2, 3 e nas métricas finais.
 
@@ -70,7 +147,7 @@ Vértices sem evidência triangular permanecem no denominador e contribuem com z
 
 ## Atratividade 2 (A2) — engajamento por cardinalidade de empates
 
-**Onde:** [`objective.c`](../objective.c) (previsto); alimenta **twins = σ·τ** nas Etapas 2, 3 e nas métricas finais, tal como A1.
+**Onde:** [`objective.c`](../objective.c) (`engagement_eta`); alimenta **twins = σ·τ** nas Etapas 2, 3 e nas métricas finais, tal como A1.
 
 **Pré-requisito:** mesma matriz \(t_{v,k}\) (`tvk`) de A1 — a intensidade triangular **não muda**; só muda a forma de calcular η a partir dela.
 
@@ -224,11 +301,11 @@ A diferença aparece em \(t_{v,i}\) para **outras** comunidades \(i\neq k\): A3 
 
 ---
 
-## Insularidade 1 (I1) — implementação atual
+## Insularidade 1 (I1) — triângulos internos vs triângulos cruzados
 
-**Onde:** Etapa 4, [`refine_insularity_community_merges`](../partitioner.c). Atua apenas como **filtro de fusão**; não produz valor numérico agregado.
+**Onde:** Etapa 4, [`refine_insularity_community_merges`](../partitioner.c) / `insularity_merge_ok`. Atua apenas como **filtro de fusão**; não produz valor numérico agregado.
 
-**Pré-requisitos estatísticos** (snapshot único por chamada à Etapa 4):
+**Pré-requisitos estatísticos** (`GraphStats` vivo, actualizado incrementalmente entre fusões):
 
 | Símbolo | Definição |
 |---------|-----------|
@@ -252,11 +329,11 @@ O par \((k,j)\) é candidato **se e só se**:
 1. \(e_{kj} > 0\) (existe aresta entre as comunidades), **e**
 2. \(T_{\mathrm{in}}(\mathrm{from}) < T_{\mathrm{cross}}(\mathrm{from}, \mathrm{into})\).
 
-### Lote disjunto
+### Varredura sequencial
 
-- Candidatos aprovados ordenados por margem \(T_{\mathrm{cross}} - T_{\mathrm{in}}\) decrescente (empate: rótulos `from`, `into`).
-- Cada comunidade participa de **no máximo uma fusão** por chamada.
-- Após o lote: uma única compactação de rótulos (`relabel_compact_map`).
+- Comunidades activas **menor → maior**; vizinhos com aresta **maior → menor**; passagens até estabilizar.
+- Primeira fusão aprovada para cada `c` na ordem externa; várias fusões por chamada (sem matching disjunto).
+- Compactação única de rótulos no fim da chamada (`relabel_compact_map`).
 
 **Estado no código:** implementada (`--I1`) em `refine_insularity_community_merges`.
 
@@ -268,7 +345,7 @@ O par \((k,j)\) é candidato **se e só se**:
 
 **Ideia:** em vez de triângulos, compara a **densidade estrutural por arestas** — se uma comunidade está mais ligada à vizinha do que consolidada internamente, o par funde-se.
 
-**Pré-requisitos estatísticos** (snapshot único por chamada à Etapa 4):
+**Pré-requisitos estatísticos** (`GraphStats` vivo):
 
 | Símbolo | Definição |
 |---------|-----------|
@@ -295,19 +372,9 @@ O par \((k,j)\) é candidato **se e só se**:
 
 Em palavras: **se as arestas entre a comunidade menor e a sua vizinha forem maiores ou iguais às arestas internas dessa comunidade, há fusão.**
 
-Forma equivalente com margem para ordenação do lote:
+### Varredura sequencial
 
-\[
-\text{margin} = e_{\mathrm{from},\mathrm{into}} - E_{\mathrm{in}}(\mathrm{from}) \geq 0.
-\]
-
-### Lote disjunto
-
-Mesma regra operacional de I1:
-
-- Candidatos aprovados ordenados por **margem** \(e_{\mathrm{from},\mathrm{into}} - E_{\mathrm{in}}(\mathrm{from})\) decrescente (empate: rótulos `from`, `into`).
-- Cada comunidade participa de **no máximo uma fusão** por chamada.
-- Após o lote: uma única compactação de rótulos (`relabel_compact_map`).
+Mesma ordem operacional de I1 (comunidades menor → maior; vizinhos maior → menor; passagens até estabilizar).
 
 ### Relação com I1
 
@@ -327,7 +394,7 @@ Mesma regra operacional de I1:
 
 **Ideia:** mede o quanto a comunidade menor está **estruturalmente ancorada em triângulos internos** face ao quanto se liga, por arestas de corte, a vértices que **participam de triângulos internos** da comunidade vizinha.
 
-**Pré-requisitos estatísticos** (snapshot único por chamada à Etapa 4):
+**Pré-requisitos estatísticos** (`GraphStats` vivo; `cross_triangle_cut_edges` refrescado após cada fusão):
 
 | Símbolo | Definição |
 |---------|-----------|
@@ -355,19 +422,9 @@ O par \((k,j)\) é candidato **se e só se**:
 
 Em palavras: **se a quantidade de arestas que ligam a comunidade menor a triângulos internos da vizinha for maior ou igual à quantidade de triângulos internos dessa comunidade, há fusão.**
 
-Margem para ordenação do lote:
+### Varredura sequencial
 
-\[
-\text{margin} = E_{\mathrm{tri}}(\mathrm{from},\mathrm{into}) - T_{\mathrm{in}}(\mathrm{from}) \geq 0.
-\]
-
-### Lote disjunto
-
-Mesma regra operacional de I1/I2:
-
-- Candidatos ordenados por margem decrescente (empate: rótulos `from`, `into`).
-- No máximo **uma fusão** por comunidade por chamada.
-- Compactação única de rótulos após o lote.
+Mesma ordem operacional de I1/I2.
 
 ### Relação entre as três insularidades
 
@@ -383,49 +440,62 @@ I1 compara triângulo com triângulo cruzado; I3 compara triângulos internos co
 
 ---
 
-## CLI e pastas TestsA*I*
+## Exemplos de linha de comando
 
 ```bash
-./optim Tests/Karate/edges.txt TestsA3I2/Karate/ --A3 --I2
-./run_optim_plots.sh Tests/Karate/edges.txt TestsA1I1/Karate/ --A1 --I1
-./sim edges.txt partitions.txt --A2   # só reavalia τ (sem Etapa 4)
+./optim Tests/Karate/edges.txt saida/Karate/ --A3 --I2            # P1, S1 implícitos
+./optim Tests/Karate/edges.txt saida/Karate/ --P2 --A2 --I3 --S2
+.venv/bin/python scripts/tcc.py run --rodada exemplo --grafos Karate --variantes P1A1I1S2 --plots
+./sim Tests/Karate/edges.txt saida/Karate/partitions.txt --A2 --S2  # só reavalia σ, τ, twins e Q
 ```
 
-Default sem flags: **A1 × I1**.
+Default sem flags: **P1 × A1 × I1 × S1**.
 
 ---
 
-## Matriz de experimentos (9 combinações)
+## Matrizes de experimentos já executadas
 
-| Run | Atratividade | Insularidade | Partição | Notas |
-|-----|--------------|--------------|----------|-------|
-| A1_I1 | A1 | I1 | baseline | Default do `optim` |
-| A1_I2 | A1 | I2 | | |
-| A1_I3 | A1 | I3 | | |
-| A2_I1 | A2 | I1 | | |
-| A2_I2 | A2 | I2 | | |
-| A2_I3 | A2 | I3 | | |
-| A3_I1 | A3 | I1 | | mesma η que A1; `tvk` alargado |
-| A3_I2 | A3 | I2 | | |
-| A3_I3 | A3 | I3 | | |
+| Rodada (`results/`) | Eixos variados | Fixos | Grafos | Modo |
+|---------------------|----------------|-------|--------|------|
+| `legado_fast_S1` | A1–A3 × I1–I3 | P1, S1 | 44 (todos de `Tests/`) | fast |
+| `legado_debug_S1` | A1–A3 × I1–I3 | P1, S1 | 44 | debug |
+| `legado_fast_S2` | A1–A3 × I1–I3 | P1, S2 | 10 principais | fast |
 
-**Efeito no pipeline:**
+Nenhuma rodada completa ainda varia **P** (a P2 só foi exercitada no teste de regressão de 2026-10-26).
 
-- **A*** altera twins (σ·τ) nas Etapas 2 e 3 e a τ reportada no fim.
+Detalhes, histórico das pastas e como reproduzir: [experimentos.md](experimentos.md).
+
+**Efeito de cada eixo no pipeline:**
+
+- **P*** altera só o ponto de partida (Etapa 1); tudo o resto é igual.
+- **A*** altera twins (σ·τ) nas Etapas 2, 3 e 5 e a τ reportada no fim.
   - A1 vs A2: mesma `tvk`, muda η.
   - A1 vs A3: mesma η, muda o conjunto de triângulos em `tvk`.
-- **I*** altera apenas fusões na Etapa 4.
+- **S*** altera twins (σ) nas mesmas etapas que A*; S2 dispensa BFS e é bem mais rápida.
+- **I*** altera apenas as fusões da Etapa 4.
 
 ---
 
 ## Referências no código
 
-| Variante | Ficheiro principal |
-|----------|-------------------|
-| A1 | `objective.c` (η razão); `graph_stats.c` (`tvk` internos) |
-| A2 | `objective.c` (`engagement_eta` 1/N); mesma `tvk` de A1 |
-| A3 | `graph_stats.c` (`tvk` + wedges); η = A1 |
-| I1 | `partitioner.c` (`refine_insularity_community_merges`) |
-| I2 | `partitioner.c` (arestas internas vs corte) |
-| I3 | `partitioner.c` (`T_in` vs `cross_triangle_cut_edges`) |
-| Flags | `variants.h`, `optim.c`, `sim.c`, `run_optim_plots.sh` |
+| Variante | Arquivo / função |
+|----------|------------------|
+| P1 | `partitioner.c` — `pick_max_tri_alive`, `mark_triangle_closure`, `remove_vertex_from_triangle_counts` |
+| P2 | `partitioner.c` — ramo `INITIAL_P2` em `partition_by_triangles` |
+| A1 | `objective.c` (`engagement_eta`, razão); `graph_stats.c` (`tvk` por triângulos internos) |
+| A2 | `objective.c` (`engagement_eta`, 1/N); mesma `tvk` de A1 |
+| A3 | `graph_stats.c` (`count_partition_triangles` / `apply_one_triangle_delta`: `tvk` + wedges); η = A1 |
+| I1, I2, I3 | `partitioner.c` — `insularity_merge_ok` |
+| S1 | `graph_stats.c` (`community_efficiency_k_bufs`); `objective.c` (`community_integrity_k`) |
+| S2 | `objective.c` (`community_integrity_k`, a partir de `internal_edges` e `community_size`) |
+| Flags | `variants.h` (`parse_variant_flag`), `optim.c`, `sim.c`, `scripts/tcc.py` (`AXES`, `CODE_RE`) |
+
+---
+
+## Como adicionar uma variante
+
+1. **`variants.h`:** novo valor no enum do eixo, nome em `variant_code_name` e, se o eixo crescer, o máximo em `variant_axis_max`.
+2. **Implementação:** no ponto indicado na tabela acima (ex.: novo critério em `insularity_merge_ok`). Se a variante exigir uma estatística nova em `GraphStats`, ela precisa ser mantida **incrementalmente** em `graph_stats_move_vertex_structural` / `graph_stats_merge_communities` e conferida por `graph_stats_self_check_objective` (rodar com `GRAPH_STATS_SELF_CHECK=1`) e pelo build `make asan`.
+3. **Regressão:** rodada `antes` com `--todas-variantes` *antes* da mudança, rodada `depois` em seguida, e `tcc.py compare antes depois` — as combinações já existentes devem continuar idênticas (ver [experimentos.md](experimentos.md#teste-de-regressão-antes-de-alterar-o-código)).
+4. **`scripts/tcc.py`:** acrescentar o valor em `AXES` e na expressão `CODE_RE`.
+5. **Registro:** nova linha nas tabelas deste documento, seção com a definição formal, entrada em [decisoes.md](decisoes.md) e no [CHANGELOG](../CHANGELOG.md).

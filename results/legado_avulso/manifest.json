@@ -1,0 +1,10 @@
+{
+  "rodada": "legado_avulso",
+  "modo": "debug",
+  "criada": "2026-10-26T00:00:00-03:00",
+  "legado": true,
+  "descricao": "Execução avulsa de F24 com --debug (antiga TestsA2I2/, 02/10/2026); P1 e S1 presumidos.",
+  "origem": "Pasta TestsA2I2/",
+  "nota": "Migrado em 2026-10-26 por reorganização dos scripts (DEC-026). Métricas recalculadas com sim/eval_nmi atuais (bit a bit equivalentes aos usados na época, DEC-015). 'segundos' vem de experiments/legado/matrix_summary.csv (linha mais próxima da data da partição, até 1 h); inclui plots e NMI do run_optim_plots.sh, logo não é comparável com o tempo das rodadas novas (só o optim).",
+  "invocacoes": []
+}

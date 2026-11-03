@@ -1,0 +1,260 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[portuguese]{babel}
+\usepackage{amsmath,amssymb}
+\title{Pseudocódigo do particionador (com complexidade)}
+\author{Alinhado a \texttt{partition\_by\_triangles} em \texttt{partitioner.c} / \texttt{partitioner.h}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{Notação}
+\begin{tabular}{@{}ll@{}}
+\hline
+Símbolo & Significado \\
+\hline
+$n$ & número de vértices \\
+$m$ & número de arestas \\
+$d_u$ & grau do vértice $u$ \\
+$\Delta$ & grau máximo \\
+$K$ & número de comunidades \\
+$R$ & voltas do ciclo Etapa 3 $\leftrightarrow$ Etapa 4 ($R \le 512$) \\
+$\mathrm{Cost}(G)$ & custo de uma avaliação completa de twins ($\sigma\cdot\tau$) via \texttt{eval\_objective\_all} $\approx$ reconstruir \texttt{GraphStats} + métricas \\
+\hline
+\end{tabular}
+
+\section{Pseudocódigo}
+
+\subsection{f0 --- Carregar grafo e adjacências}
+\textbf{Complexidade:} $O(m\log\Delta)$ (ordenar listas) + $O(n+m)$ (graus/pares)
+
+{\small\begin{verbatim}
+ler arestas -> densificar IDs 0..n-1, remover lacos/duplicatas
+para cada aresta (u,v):
+  deg[u]++, deg[v]++
+construir adj[u] ordenado (para busca binaria depois)
+\end{verbatim}}
+
+\subsection{f1 --- Contar triângulos por vértice}
+\textbf{Complexidade:} $O\!\big(\sum_u \binom{d_u}{2}\log\Delta\big) \approx O(m\,\bar{d}\,\log\Delta)$
+
+{\small\begin{verbatim}
+tri_count[.] <- 0
+para cada u in V:
+  para cada par de vizinhos (v,w) de u com v < w e v,w > u:
+    se existe aresta v-w:                    # busca binaria em adj[v]
+      tri_count[u]++, tri_count[v]++, tri_count[w]++
+\end{verbatim}}
+
+\subsection{f2 --- Fase gulosa (fecho triangular + re-ranking no subgrafo restante)}
+\textbf{Complexidade:} $O\!\big(\sum_{\mathrm{semente}} (n + \binom{d_u}{2}\log\Delta + |\mathrm{fecho}|\cdot\binom{d}{2}\log\Delta)\big)$
+
+\noindent cada semente: argmax linear em $n$, fecho no induzido por \texttt{alive}, remoção com delta de triângulos nos vizinhos vivos.
+
+{\small\begin{verbatim}
+assigned[.] <- -1
+alive[v] <- true para todo v
+K <- 0
+enquanto existe v alive com tri_count[v] > 0:
+  u <- argmax tri_count entre alive (empate: menor indice)
+  mark <- {u} U {v,w vivos : (u,v,w) e triangulo no restante}
+  atribuir livres do mark a comunidade K
+  K <- K + 1
+  para cada v in mark:
+    alive[v] <- false
+    para cada par de vizinhos vivos (a,b) de v com aresta a-b:
+      tri_count[a]--, tri_count[b]--
+orfaos <- vertices ainda com assigned = -1
+\end{verbatim}}
+
+\subsection{f3 --- 2-core}
+\textbf{Complexidade:} $O(n+m)$
+
+{\small\begin{verbatim}
+fila <- {v : grau(v) < 2}
+enquanto fila nao vazia:
+  remover v
+  para cada vizinho u ainda no nucleo:
+    grau[u]--
+    se grau[u] < 2: enfileirar u
+vertices fora do 2-core -> community = -1
+  (excluidos das etapas 2-4; atribuidos so no fim)
+\end{verbatim}}
+
+\subsection{f4 --- Etapa 2: órfãos por twins (todas as comunidades)}
+\textbf{Complexidade (implementação actual):}\\
+$1\times\mathrm{Cost}(G)$ após 2-core + $O(n + m + O_{\mathrm{órfãos}}\cdot K\cdot\mathrm{Cost}(\Delta v)$,\\
+com $\mathrm{Cost}(\Delta v) = O\big(\binom{d_v}{2}\log\Delta + E_{\mathrm{old}} + E_{\mathrm{new}} + nK\big)$.
+
+\textbf{GraphStats vivo:} uma vez \texttt{compute\_graph\_stats\_from\_graph}; cada trial usa \texttt{graph\_stats\_move\_vertex} (delta) + \texttt{objective\_metrics}, com undo entre candidaturas.
+
+{\small\begin{verbatim}
+live <- GraphStats completo (orfaos ainda em -1)
+inicializar gray_nbr / assigned_nbr dos orfaos
+enquanto ha orfaos pendentes:
+  escolher v com menor gray_nbr
+  old <- community[v]
+  para cada comunidade c = 0 .. K-1:
+    graph_stats_move_vertex(live, v, c)
+    twins <- sigma*tau via objective_metrics(live)
+    graph_stats_move_vertex(live, v, old)    # undo trial
+  graph_stats_move_vertex(live, v, best)     # commit
+  atualizar contadores dos vizinhos pendentes
+\end{verbatim}}
+
+\subsection{f5 --- Ciclo Etapa 3 $\leftrightarrow$ Etapa 4 (até $R \le 512$)}
+Repete enquanto houver migração na Etapa 3 \textbf{ou} fusão na Etapa 4.
+
+\subsubsection{f5a --- Etapa 3: refino de bordas}
+\textbf{Complexidade por volta (implementação actual):}\\
+$O(\sum_s q_s \log q_s)$ para montar filas sujas + $\sum_v (\kappa_v + 1)$ BFS comunitárias (detach + trials + commit), com $\kappa_v$ comunidades-vizinho; trials usam delta estrutural + rollback de $E_c$ sem BFS no undo.
+
+{\small\begin{verbatim}
+indice de membros por comunidade (actualizado a cada migracao)
+enquanto houver mudanca e varreduras < 4n:
+  fila <- membros(affected) U vizinhos, filtrar borda, ordenar por ID
+  para cada v na fila (ordem crescente de ID):
+    medir twins de ficar (cache sigma*tau)
+    destacar v -> -1 uma vez; BFS so em C_origem
+    para cada comunidade c de vizinho:
+      anexar v em c (delta); BFS so em C_c; twins
+      rollback estrutural; restaurar E_c guardado
+    commit em best ou reattach em cur (+ restaurar E_origem)
+    se migrou: marcar origem; inserir vizinhos u>v elegiveis na fila
+  affected <- comunidades de origem que migraram
+\end{verbatim}}
+
+Com \texttt{--debug} em \texttt{Fase3\_debug.txt}: candidatos sujos, trials e contagem de BFS por ciclo externo.
+
+\subsubsection{f5b --- Etapa 4: fusões por insularidade (varredura sequencial)}
+\textbf{Complexidade por chamada:} passagens até estabilizar $\times$ $O(K^2 \log K + F \cdot n\Delta)$ com $F$ fusões; stats incrementais entre fusões (\texttt{graph\_stats\_merge\_communities}); \textbf{1$\times$} \texttt{live\_stats\_rebuild} ao fim da chamada se $F>0$ (pós-compactação).
+
+{\small\begin{verbatim}
+live <- GraphStats vivo (pos Etapa 3)
+repetir passagem:
+  fundiu <- false
+  ordenar comunidades activas por tamanho asc (empate: menor indice)
+  para cada c na ordem:
+    ordenar vizinhos j (inter_edges[c][j] > 0) por tamanho desc
+    para cada nb na ordem:
+      from, into <- orientar par (c, nb) pela menor cardinalidade
+      se I1/I2/I3 aprova (from, into):
+        graph_stats_merge_communities(live, from -> into)
+        fundiu <- true; sair dos vizinhos de c
+  ate fundiu = false
+compactar rotulos uma vez (relabel_compact_map)
+affected <- comunidades que absorveram (into sobrevivente)
+rebuild live se houve fusao
+\end{verbatim}}
+
+\subsection{f6 --- Etapa final: fora do 2-core por twins}
+\textbf{Complexidade:} igual a f4 (mesmo \texttt{live} + \texttt{move\_vertex} por trial).
+
+\subsection{Decomposição de $\mathrm{Cost}(G)$ (rebuild completo)}
+\texttt{compute\_graph\_stats\_from\_graph} (usado na inicialização de \texttt{live}, \textbf{rebuild após fusões na Etapa 4}, e em \texttt{sim}/\texttt{optim} final):
+
+\begin{tabular}{@{}lll@{}}
+\hline
+Subpasso & O que faz & Complexidade estimada \\
+\hline
+\textbf{G.tri} & Enumerar triângulos + \texttt{tvk} & $O\!\big(\sum\binom{d}{2}\log\Delta + T\cdot\bar{d}\log\Delta\big)$ \\
+\textbf{G.cut} & 2.\textsuperscript{a} passagem de triângulos p/ corte triangular & $O\!\big(\sum\binom{d}{2}\log\Delta\big)$ \\
+\textbf{G.edges} & internas, \texttt{inter\_edges}, soma de graus & $O(m + K^2)$ \\
+\textbf{G.eff} & Eficiência LM: BFS por membro em cada $C_k$ & $O\!\big(\sum_k n_k(n_k+m_k)\big)$ $\to$ pior $O(n(n+m))$ \\
+\textbf{G.obj} & $\sigma$, $\tau$ a partir de \texttt{tvk} / $E_k$ & $O(nK)$ \\
+\hline
+\end{tabular}
+
+Na prática: $\mathrm{Cost}(G) \approx \mathbf{G.eff} + \mathbf{G.tri}$.
+
+\subsection{$\mathrm{Cost}(\Delta v)$ --- \texttt{graph\_stats\_move\_vertex}}
+Por mudança de rótulo de um nó (trial ou commit):
+
+\begin{tabular}{@{}ll@{}}
+\hline
+Passo & Complexidade \\
+\hline
+Triângulos incidentes a $v$ & $O\!\big(\binom{d_v}{2}\log\Delta\big)$ \\
+Arestas incidentes a $v$ & $O(d_v)$ \\
+BFS eficiência $E_{\mathrm{old}}$, $E_{\mathrm{new}}$ & $O(n_{\mathrm{old}}^2 + n_{\mathrm{new}}^2)$ típico \\
+\texttt{objective\_metrics} & $O(nK)$ \\
+\hline
+\end{tabular}
+
+Diagnóstico: \texttt{GRAPH\_STATS\_SELF\_CHECK=1 ./optim ...} compara $\sigma$/$\tau$ do \texttt{live} com rebuild ($10^{-9}$).
+
+\subsection{Gargalos (resumo)}
+\begin{enumerate}
+  \item \textbf{BFS em $E_c$} por trial --- domina se comunidades forem grandes.
+  \item \textbf{Triângulos em $v$} na Etapa 3 --- órfãos (Etapa 2) têm \texttt{tri\_count=0}, passo vazio.
+  \item \textbf{f2 gulosa} --- argmax $O(n)$ por semente + delta de triângulos (secundário face a Etapa 3).
+  \item \textbf{f5b fusões} --- várias passagens $\times$ vizinhos; refresh parcial de \texttt{cross\_triangle\_cut\_edges} por fusão (I3).
+\end{enumerate}
+
+\section{Explicação textual de cada parte}
+
+\subsection{f0 --- Carregar grafo e adjacências}
+O algoritmo começa lendo o ficheiro de arestas. IDs podem ser quaisquer inteiros; internamente os vértices são renumerados de forma densa ($0 \ldots n-1$). Laços e arestas duplicadas são removidos. A partir das arestas únicas calcula-se o grau de cada vértice e montam-se listas de adjacência \textbf{ordenadas}, para que testes de aresta e enumeração de triângulos usem busca binária.
+
+\subsection{f1 --- Contar triângulos por vértice}
+Para cada vértice, percorrem-se pares de vizinhos e verifica-se se esses dois vizinhos também estão ligados. Cada triângulo encontrado incrementa a contagem dos três vértices envolvidos (participação, não ``triângulos únicos por vértice''). Essa contagem inicial alimenta a gulosa; durante f2 o \texttt{tri\_count} dos vértices ainda no subgrafo restante é actualizado por \textbf{delta} quando triângulos são destruídos (sem recontagem global).
+
+\subsection{f2 --- Fase gulosa (fecho triangular + re-ranking)}
+É o passo que cria as primeiras comunidades a partir dos triângulos.
+
+Todos começam sem comunidade. Enquanto existir vértice \textbf{vivo} (\texttt{alive}) com \texttt{tri\_count > 0} no subgrafo restante:
+\begin{enumerate}
+  \item \textbf{Semente.} Escolhe-se o vértice vivo com maior \texttt{tri\_count} (empate: menor índice).
+  \item \textbf{Fecho triangular.} No restante, monta-se o conjunto formado por $u$ e por todos os pares de vizinhos \textbf{vivos} que formam triângulo com $u$.
+  \item \textbf{Nova comunidade.} Os vértices livres do fecho recebem uma nova comunidade $K$; $K$ incrementa.
+  \item \textbf{Remoção e delta.} Cada vértice do fecho sai do restante; para cada um, decrementa-se \texttt{tri\_count} de pares de vizinhos vivos que formavam triângulo com ele (cada triângulo perdido afecta os outros dois vértices ainda vivos exactamente uma vez).
+\end{enumerate}
+
+Vértices que ficam no restante com \textbf{zero triângulos} não viram semente e ficam órfãos ($-1$) até a Etapa 2.
+
+\subsection{f3 --- 2-core}
+Remove-se iterativamente qualquer vértice cujo grau no subgrafo restante seja menor que 2 (pontas, cadeias, folhas). O que sobra é o 2-núcleo: a parte ``ciclicamente densa'' do grafo. Quem fica de fora recebe \texttt{community = -1} e \textbf{não} participa das etapas 2--4 (órfãos por twins, refino de bordas, fusões). Só no final do pipeline esses vértices são atribuídos.
+
+\subsection{f4 --- Etapa 2: órfãos por twins}
+Os órfãos de triângulo (ainda $-1$, mas dentro do 2-core) precisam de uma comunidade. A ordem não é arbitrária: usa-se uma \textbf{fronteira dinâmica}. Em cada passo processa-se o órfão com menos vizinhos ainda sem rótulo (\texttt{gray\_nbr}); em empate, o que já tem mais vizinhos atribuídos. A ideia é ir ``fechando'' a fronteira do que já está rotulado.
+
+Para cada órfão escolhido, \textbf{testam-se todas as comunidades existentes}. Cada candidatura aplica um delta local em \texttt{GraphStats} (\texttt{graph\_stats\_move\_vertex}), lê $\sigma\cdot\tau$ e desfaz o trial; no fim confirma-se a melhor comunidade. Depois atualizam-se os contadores dos vizinhos pendentes.
+
+\subsection{f5a --- Etapa 3: refino de bordas}
+Só entram \textbf{vértices de borda} (têm pelo menos um vizinho noutra comunidade) e que toquem o conjunto de \textbf{comunidades afetadas}. Na primeira volta externa, todas as comunidades estão afetadas; depois de uma fusão, só as que absorveram outra semeiam a próxima rodada.
+
+Para cada candidato, os destinos possíveis são \textbf{apenas as comunidades dos vizinhos diretos} (não se testa o universo inteiro de $K$). Move-se o vértice se twins global aumentar. Quando há migração, a comunidade de origem entra na próxima varredura interna, propagando o efeito localmente até estabilizar (com limite de $4n$ varreduras por chamada).
+
+Candidatos vêm de \textbf{filas geracionais} (só quem toca comunidades afetadas), não de varredura em $0..n-1$. Cada vértice usa \textbf{detach único} da origem e trials com rollback barato de $E_c$.
+
+\subsection{f5b --- Etapa 4: fusões por insularidade}
+Usa-se o \textbf{\texttt{GraphStats} vivo} (\texttt{live}). Repetem-se \textbf{passagens} até nenhuma fusão: comunidades activas da \textbf{menor para a maior}; para cada uma, vizinhos com aresta de corte da \textbf{maior para a menor}. Para o par $(c, nb)$, orienta-se \texttt{from} / \texttt{into} pela \textbf{menor cardinalidade} (empate: menor índice) e aplica-se \textbf{I1/I2/I3}:
+
+\begin{tabular}{@{}ll@{}}
+\hline
+Variante & Fundir quando \\
+\hline
+\textbf{I1} & $T_{\mathrm{in}}(\mathrm{from}) < T_{\mathrm{cross}}(\mathrm{from},\mathrm{into})$ \\
+\textbf{I2} & $E_{\mathrm{in}}(\mathrm{from}) \le e_{\mathrm{from},\mathrm{into}}$ \\
+\textbf{I3} & $T_{\mathrm{in}}(\mathrm{from}) \le E_{\mathrm{tri}}(\mathrm{from},\mathrm{into})$ \\
+\hline
+\end{tabular}
+
+Na \textbf{primeira} aprovação para a comunidade \texttt{c} da ordem externa, executa-se \texttt{graph\_stats\_merge\_communities} (menor $\rightarrow$ maior) e passa-se à próxima comunidade. Várias fusões por chamada são permitidas (sem matching disjunto). Entre fusões, stats actualizadas incrementalmente; compactação única no fim; \textbf{rebuild} de \texttt{live} se houve fusões. Comunidades absorventes (\texttt{into}) semeiam a Etapa 3 seguinte.
+
+O ciclo 3$\leftrightarrow$4 continua enquanto houver migração de borda \textbf{ou} fusão (até 512 voltas).
+
+\subsection{f6 --- Etapa final: fora do 2-core}
+Os vértices que o 2-core tinha deixado de fora ainda estão com $-1$. Agora, com a partição já refinada, cada um é atribuído pela mesma lógica de f4: ordem por fronteira dinâmica e escolha, entre \textbf{todas} as comunidades, da que maximiza twins. No fim grava-se \texttt{partitions.txt} com a partição completa.
+
+\subsection{$\mathrm{Cost}(G)$ --- o que cada avaliação twins realmente faz}
+Nas Etapas 2, 3 e 5 mantém-se um \textbf{\texttt{GraphStats} vivo}: o rebuild completo ocorre no início (pós 2-core), \textbf{após cada chamada da Etapa 4 que fundiu comunidades} (pós-compactação), e nos utilitários \texttt{sim}/\texttt{optim} finais. Na Etapa 4, \textbf{entre fusões da mesma chamada}, usa-se \texttt{graph\_stats\_merge\_communities} (delta estrutural + refresh de \texttt{cross\_triangle\_cut\_edges}). Nas Etapas 2/3/5, \texttt{graph\_stats\_move\_vertex} actualiza triângulos/arestas incidentes a $v$ e recalcula $E_k$; \texttt{objective\_metrics} agrega $\sigma$ e $\tau$ em $O(nK)$.
+
+Diagnóstico opcional: \texttt{-DPARTITIONER\_GREEDY\_SELF\_CHECK} (f2) e \texttt{-DPARTITIONER\_MERGE\_SELF\_CHECK} (f5b) validam deltas face a rebuild.
+
+\vspace{1em}
+\noindent\textit{Documento gerado a partir de \texttt{partitioner.c}, \texttt{graph\_stats.c} e \texttt{objective.c}.}
+
+\end{document}
