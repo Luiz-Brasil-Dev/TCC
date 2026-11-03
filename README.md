@@ -12,6 +12,7 @@ Detecção de comunidades em grafos não dirigidos a partir da **participação 
 | [docs/experimentos.md](docs/experimentos.md) | Datasets, scripts, pastas de resultados, reprodutibilidade |
 | [docs/decisoes.md](docs/decisoes.md) | **Registro de decisões** (DEC-001…) e pendências |
 | [docs/desempenho.md](docs/desempenho.md) | **Registro de desempenho**: otimizações, ganhos medidos e verificação |
+| [docs/plano_escala.md](docs/plano_escala.md) | Contexto para os testes em escala: variantes escolhidas, curva de escala, bloqueios e datasets |
 | [docs/pseudocodigo_particionador.md](docs/pseudocodigo_particionador.md) | Pseudocódigo com complexidade (versão TeX ao lado) |
 | [docs/grafos_de_teste.md](docs/grafos_de_teste.md) | Grafos sintéticos F12–F21 |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico de mudanças |

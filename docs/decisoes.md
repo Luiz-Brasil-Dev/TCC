@@ -272,6 +272,27 @@ Contexto: análise de complexidade do particionador (artefato "Complexidade do P
 - **Verificação:** partições idênticas em 576 + 1.548 + 18 execuções (DEC-015) e build ASan com comparação exata contra rebuild; números em [desempenho.md](desempenho.md).
 - **Consequências:** nenhuma mudança de resultado; 1,5–2,2× mais rápido em S2 nos grafos grandes.
 
+### DEC-031
+**Grafos reais maiores com ground truth (grupo `reais_grandes`)** · Vigente · 2026-11-03
+
+- **Contexto:** os benchmarks reais iam até ~1.500 vértices (Polblogs); faltava uma escada de carga com grafos reais, não direcionados, sem pesos e com rótulo único por vértice (comunidades não sobrepostas).
+- **Decisão:** importar, via `scripts/fetch_benchmark_sources.sh` + `scripts/import_benchmarks.py reais_grandes`, os grafos abaixo. Pré-processamento único: simetrizar, remover laços e duplicatas, manter a **maior componente conexa** e renumerar 0..n−1. Rótulos usados como vêm da fonte (sem remover classes pequenas).
+
+  | Pasta em Tests/ | Fonte | n (LCC) | m | K |
+  |---|---|---|---|---|
+  | Cora | Shchur et al. 2018, `cora.npz` | 2.485 | 5.069 | 7 |
+  | AmazonPhoto | Shchur, `amazon_electronics_photo.npz` | 7.487 | 119.043 | 8 |
+  | LastFMAsia | SNAP `lastfm_asia.zip` (país) | 7.624 | 27.806 | 18 |
+  | AmazonComputers | Shchur, `amazon_electronics_computers.npz` | 13.381 | 245.778 | 10 |
+  | CoauthorCS | Shchur, `ms_academic_cs.npz` | 18.333 | 81.894 | 15 |
+  | PubMed | Shchur, `pubmed.npz` | 19.717 | 44.324 | 3 |
+  | CoauthorPhysics | Shchur, `ms_academic_phy.npz` | 34.493 | 247.962 | 5 |
+  | OgbnArxiv | OGB `arxiv.zip` (citações simetrizadas) | 169.343 | 1.157.799 | 40 |
+
+- **Verificação:** Amazon Photo/Computers e Coauthor CS/Physics batem exatamente com a Tabela 3 de Shchur et al. (arXiv 1811.05868v2); LastFM Asia com a página do SNAP (7.624/27.806); ogbn-arxiv com o OGB (169.343 nós; 1.166.243 arcos dirigidos → 1.157.799 arestas não direcionadas após fundir citações recíprocas).
+- **Descartados:** SNAP com-* (ground truth sobreposto), BlogCatalog/Flickr (multirrótulo), Deezer/GitHub (rótulo binário), Facebook Page-Page (sem arquivo para download na página do SNAP), ogbn-products (2,4 M nós; fica para depois).
+- **Consequências:** os rótulos são **metadados** (área, categoria, país), não comunidades estruturais garantidas; NMI baixo não implica partição ruim (Peel, Larremore & Clauset, 2017). A URL antiga do Polblogs (`herokuapp`) está fora do ar; trocada por `sparse.tamu.edu`, que também falhou em 2026-11-03 (Polblogs já está em `Tests/`, sem impacto).
+
 ---
 
 ## Pendências e questões em aberto

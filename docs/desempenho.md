@@ -122,6 +122,20 @@ gprof (`-O2 -pg`, P1A1I1S2, execução única), fração do tempo próprio:
 
 ---
 
+## 2026-11-03 — curva de escala em LFR (medição, sem mudança de código)
+
+LFR do networkx (`tau1=3, tau2=1.5, mu=0.1, average_degree=10, max_degree=50, min_community=20, max_community=100, seed=42`), commit `427d397`, execuções sequenciais.
+
+| n | m | P1A3I3S2 | P1A2I3S2 | P1A3I2S2 | AMI |
+|--:|--:|--:|--:|--:|--:|
+| 1.000 | 5.376 | 1,9 s | 1,6 s | 1,9 s | 0,97–0,98 |
+| 2.000 | 10.804 | 21,7 s | 17,4 s | 21,1 s | 0,99 |
+| 4.000 | 20.610 | 423 s | 288 s | 450 s | 0,985–0,989 |
+
+Crescimento ≈ n⁴. Perfil (gprof, n = 2.000): ~99% em `objective_metrics` → `attractivity` (τ em O(n·K) por trial, com K crescendo com n). Em escala, o gargalo 2 (termos O(n·K)) passa a dominar. Plano em [plano_escala.md](plano_escala.md).
+
+---
+
 ## Gargalos em aberto
 
 Identificados na análise de 2026-11-02 e ainda não tratados:
@@ -129,7 +143,7 @@ Identificados na análise de 2026-11-02 e ainda não tratados:
 | ID | Descrição | Prioridade (S2) |
 |----|-----------|-----------------|
 | — | Laço de pares de vizinhos com busca binária em `delta_triangles_at_vertex`: O(d_v² log Δ), ~60% do tempo em S2 (perfil de 2026-11-03). Ideia: marcar N(v) num vetor de carimbos e percorrer adj[a] para cada a ∈ N(v), O(Σ_{a∈N(v)} d_a) | Alta |
-| G5 | Termos O(n·K): τ percorre n vértices por comunidade; índice de membros da Etapa 3 com K listas de capacidade n; `calloc(K)` por candidato | Baixa em P1, dominante em P2 |
+| G5 | Termos O(n·K): τ percorre n vértices por comunidade; índice de membros da Etapa 3 com K listas de capacidade n; `calloc(K)` por candidato | ~18% nos grafos atuais; **~99% em escala** (LFR n ≥ 2.000) e dominante em P2. Bloqueia testes com dezenas de milhares de vértices |
 | G6 | Seleções por varredura linear: argmax da gulosa, escolha de fronteira nas Etapas 2/5, inserção ordenada na fila da Etapa 3 | Baixa |
 | G7 | Guardas de 4n varreduras × 512 voltas (só pior caso) | Diagnóstico |
 | G1 | BFS de E_k em S1 | Fora de escopo (DEC-028) |
