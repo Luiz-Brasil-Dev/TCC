@@ -394,7 +394,7 @@ Mesma ordem operacional de I1 (comunidades menor → maior; vizinhos maior → m
 
 **Ideia:** mede o quanto a comunidade menor está **estruturalmente ancorada em triângulos internos** face ao quanto se liga, por arestas de corte, a vértices que **participam de triângulos internos** da comunidade vizinha.
 
-**Pré-requisitos estatísticos** (`GraphStats` vivo; `cross_triangle_cut_edges` refrescado após cada fusão):
+**Pré-requisitos estatísticos** (`GraphStats` vivo; `cross_triangle_cut_edges` recontado na 1.ª fusão de cada chamada da Etapa 4 e atualizado por delta nas seguintes, DEC-029):
 
 | Símbolo | Definição |
 |---------|-----------|

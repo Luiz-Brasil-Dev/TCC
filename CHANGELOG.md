@@ -2,6 +2,21 @@
 
 Histórico de mudanças do particionador. Entradas anteriores a 2026-10-26 foram reconstruídas a partir do histórico do git (mensagens de commit e diffs). Decisões detalhadas em [docs/decisoes.md](docs/decisoes.md).
 
+## [Não commitado] — `tvk` agregado por vértice (2026-11-03)
+
+- `delta_triangles_at_vertex` agrega a atualização de `tvk` de todos os triângulos internos de v: O(d_v + Σ_a d_a) em vez de O(t_v·Δ) (DEC-030). Partições idênticas; S2 1,5–2,2× mais rápido nos grafos grandes. Detalhes em [docs/desempenho.md](docs/desempenho.md).
+
+## [Não commitado] — otimizações das estatísticas incrementais (2026-11-02)
+
+Sem mudança de resultados (partições idênticas em todas as rodadas de verificação). Detalhes e ganhos em [docs/desempenho.md](docs/desempenho.md).
+
+- S2 passa a ser a integridade principal; o custo de S1 (BFS) não será otimizado (DEC-028).
+- G2: `tvk` atualizado por soma direta nos vizinhos, sem `qsort` por triângulo (DEC-029).
+- G3: `cross_triangle_cut_edges` só é mantido em I3 (global na 1.ª fusão de cada chamada da Etapa 4, delta local nas seguintes) (DEC-029).
+- G4: sem rebuild completo após a Etapa 4; `graph_stats_compact_labels` reindexa as estatísticas (DEC-029).
+- `make asan`: `graph_stats_assert_matches_rebuild` compara todos os campos por igualdade exata.
+- Ganho em S2: 4,2–8,2× em Email-Eu-core e 11,5–20,9× em Polblogs.
+
 ## [Não commitado] — scripts de teste unificados (2026-10-26)
 
 - Novo `scripts/tcc.py` (`run`, `compare`, `list`, `resumo`): rodadas em `results/<rodada>/<P?A?I?S?>/<grafo>/` com `manifest.json` e `summary.csv` (DEC-024, DEC-025).

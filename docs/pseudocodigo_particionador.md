@@ -137,7 +137,7 @@ Com `--debug` em `Fase3_debug.txt`: candidatos sujos, trials e contagem de BFS p
 
 #### f5b — Etapa 4: fusões por insularidade (varredura sequencial)
 
-**Complexidade por chamada:** passagens até estabilizar × \(O(K^2 \log K + F \cdot n\Delta)\) com \(F\) fusões; stats incrementais entre fusões (`graph_stats_merge_communities`); **1×** `live_stats_rebuild` ao fim da chamada se \(F>0\) (pós-compactação).
+**Complexidade por chamada:** passagens até estabilizar × \(O(K^2 \log K)\) + \(F\) fusões × \(O(n + \sum_{v\in\mathrm{from}} \mathrm{Cost}(\Delta v))\); em I3, 1 recontagem global de `cross_triangle_cut_edges` (\(O(\sum d^2\log\Delta + m)\)) na 1.ª fusão e delta local nas seguintes; ao fim, se \(F>0\), `graph_stats_compact_labels` (\(O(nK + K^2)\) + BFS só das comunidades absorventes em S1). Sem rebuild completo (DEC-029).
 
 ```
 live ← GraphStats vivo (pós Etapa 3)
@@ -154,7 +154,7 @@ repetir passagem:
   até fundiu = false
 compactar rótulos uma vez (relabel_compact_map)
 affected ← comunidades que absorveram (into sobrevivente)
-rebuild live se houve fusão
+graph_stats_compact_labels(live): reindexa; E_k só das absorventes (S1)
 ```
 
 ---
@@ -167,11 +167,11 @@ rebuild live se houve fusão
 
 ### Decomposição de \(\mathrm{Cost}(G)\) (rebuild completo)
 
-`compute_graph_stats_from_graph` (usado na inicialização de `live`, **rebuild após fusões na Etapa 4**, e em `sim`/`optim` final):
+`compute_graph_stats_from_graph` (usado na inicialização de `live` e em `sim`/`optim` final; desde DEC-029 **não** é mais chamado após as fusões da Etapa 4):
 
 | Subpasso | O que faz | Complexidade estimada |
 |----------|-----------|------------------------|
-| **G.tri** | Enumerar triângulos + `tvk` | \(O\!\big(\sum\binom{d}{2}\log\Delta + T\cdot\bar{d}\log\Delta\big)\) |
+| **G.tri** | Enumerar triângulos + `tvk` | \(O\!\big(\sum\binom{d}{2}\log\Delta + T_{\mathrm{int}}\cdot\bar{d}\big)\) |
 | **G.cut** | 2ª passagem de triângulos p/ corte triangular | \(O\!\big(\sum\binom{d}{2}\log\Delta\big)\) |
 | **G.edges** | arestas internas, `inter_edges`, soma de graus | \(O(m + K^2)\) |
 | **G.eff** | Eficiência LM (só S1): BFS por membro em cada \(C_k\) | \(O\!\big(\sum_k n_k(n_k+m_k)\big)\) → pior \(O(n(n+m))\); S2 dispensa |
@@ -186,8 +186,9 @@ Por mudança de rótulo de um nó (trial ou commit):
 | Passo | Complexidade |
 |-------|----------------|
 | Triângulos incidentes a \(v\) | \(O\!\big(\binom{d_v}{2}\log\Delta\big)\) |
+| `tvk` dos triângulos internos de \(v\) | \(O(d_v + \sum_{a\in N_{\mathrm{int}}(v)} d_a)\), agregado por vértice (DEC-030; era \(O(t_v\cdot\Delta)\) em DEC-029 e \(O(t_v\cdot\Delta\log\Delta)\) antes) |
 | Arestas incidentes a \(v\) | \(O(d_v)\) |
-| BFS eficiência \(E_{\mathrm{old}}\), \(E_{\mathrm{new}}\) | \(O(n_{\mathrm{old}}^2 + n_{\mathrm{new}}^2)\) típico |
+| BFS eficiência \(E_{\mathrm{old}}\), \(E_{\mathrm{new}}\) (S1) | \(O(n + n_c(n + \mathrm{vol}_c))\) por comunidade (varredura de membros e `dist` zerado em \(n\) por origem) |
 | `objective_metrics` | \(O(nK)\) |
 
 Diagnóstico: `GRAPH_STATS_SELF_CHECK=1 ./optim ...` compara σ/τ do `live` com rebuild (`1e-9`).
@@ -199,7 +200,7 @@ Diagnóstico: `GRAPH_STATS_SELF_CHECK=1 ./optim ...` compara σ/τ do `live` com
 1. **BFS em \(E_c\)** por trial — domina se comunidades forem grandes.
 2. **Triângulos em \(v\)** na Etapa 3 — órfãos (Etapa 2) têm `tri_count=0`, passo vazio.
 3. **f2 gulosa** — argmax \(O(n)\) por semente + delta de triângulos (secundário face a Etapa 3).
-4. **f5b fusões** — várias passagens × vizinhos; refresh parcial de `cross_triangle_cut_edges` por fusão (I3).
+4. **f5b fusões** — várias passagens × vizinhos; em I3, recontagem global de `cross_triangle_cut_edges` só na 1.ª fusão da chamada (DEC-029).
 
 ---
 
@@ -254,7 +255,7 @@ Usa-se o **`GraphStats` vivo** (`live`). Repetem-se **passagens** até nenhuma f
 | **I2** | \(E_{\mathrm{in}}(\mathrm{from}) \le e_{\mathrm{from},\mathrm{into}}\) |
 | **I3** | \(T_{\mathrm{in}}(\mathrm{from}) \le E_{\mathrm{tri}}(\mathrm{from},\mathrm{into})\) |
 
-Na **primeira** aprovação para a comunidade `c` da ordem externa, executa-se `graph_stats_merge_communities` (menor → maior) e passa-se à próxima comunidade. Várias fusões por chamada são permitidas (sem matching disjunto). Entre fusões, stats actualizadas incrementalmente; compactação única no fim; **rebuild** de `live` se houve fusões. Comunidades absorventes (`into`) semeiam a Etapa 3 seguinte.
+Na **primeira** aprovação para a comunidade `c` da ordem externa, executa-se `graph_stats_merge_communities` (menor → maior) e passa-se à próxima comunidade. Várias fusões por chamada são permitidas (sem matching disjunto). Entre fusões, stats actualizadas incrementalmente; compactação única no fim, com reindexação de `live` (`graph_stats_compact_labels`) em vez de rebuild. Comunidades absorventes (`into`) semeiam a Etapa 3 seguinte.
 
 O ciclo 3↔4 continua enquanto houver migração de borda **ou** fusão (até 512 voltas).
 
@@ -264,10 +265,10 @@ Os vértices que o 2-core tinha deixado de fora ainda estão com `-1`. Agora, co
 
 ### \(\mathrm{Cost}(G)\) — o que cada avaliação twins realmente faz
 
-Nas Etapas 2, 3 e 5 mantém-se um **`GraphStats` vivo**: o rebuild completo ocorre no início (pós 2-core), **após cada chamada da Etapa 4 que fundiu comunidades** (pós-compactação), e nos utilitários `sim`/`optim` finais. Na Etapa 4, **entre fusões da mesma chamada**, usa-se `graph_stats_merge_communities` (delta estrutural + refresh de `cross_triangle_cut_edges`). Nas Etapas 2/3/5, `graph_stats_move_vertex` actualiza triângulos/arestas incidentes a \(v\) e recalcula \(E_k\); `objective_metrics` agrega \(\sigma\) e \(\tau\) em \(O(nK)\).
+Nas Etapas 2, 3 e 5 mantém-se um **`GraphStats` vivo**: o rebuild completo ocorre no início (pós 2-core) e nos utilitários `sim`/`optim` finais. Na Etapa 4, **entre fusões da mesma chamada**, usa-se `graph_stats_merge_communities` (delta estrutural; em I3, `cross_triangle_cut_edges` global na 1.ª fusão e local nas seguintes) e, ao fim, `graph_stats_compact_labels`. Nas Etapas 2/3/5, `graph_stats_move_vertex` actualiza triângulos/arestas incidentes a \(v\) e recalcula \(E_k\); `objective_metrics` agrega \(\sigma\) e \(\tau\) em \(O(nK)\).
 
 Diagnóstico opcional: `-DPARTITIONER_GREEDY_SELF_CHECK` (f2) e `-DPARTITIONER_MERGE_SELF_CHECK` (f5b) validam deltas face a rebuild.
 
 ---
 
-*Documento alinhado a `partitioner.c`, `graph_stats.c` e `objective.c` (revisto em 2026-10-26). Visão narrativa do pipeline: [algoritmo.md](algoritmo.md).*
+*Documento alinhado a `partitioner.c`, `graph_stats.c` e `objective.c` (revisto em 2026-11-02, DEC-029). Visão narrativa do pipeline: [algoritmo.md](algoritmo.md).*

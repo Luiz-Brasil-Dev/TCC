@@ -193,12 +193,6 @@ static int pick_max_tri_alive(int n, const int *tri_count, const unsigned char *
     return best_u;
 }
 
-static void live_stats_rebuild(GraphStats *live, GraphCache *gc, Partition *p) {
-
-    free_graph_stats(live);
-    *live = graph_stats_for_partition(gc, p);
-}
-
 static void eval_objective_live(GraphStats *live, Partition *p, double *out_sigma, double *out_tau, double *out_twins) {
 
     objective_metrics(live, p, out_sigma, out_tau);
@@ -652,9 +646,16 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, Grap
                 partition_dbg_emit(dbg,
                                  "    c=%d nb=%d | %ld vs %ld | FUNDIR %d -> %d\n",
                                  c, nb, left, right, from, into);
-                graph_stats_merge_communities(live, w, adj, deg, p, from, into);
+                /*
+                 * Só I3 lê cross_triangle_cut_edges. Os moves da Etapa 3 não o mantêm, por isso a 1.ª fusão
+                 * da chamada reconta tudo; as seguintes partem de uma matriz correcta e usam o delta local.
+                 */
+                CutEdgesUpdate cut_update = iv != INSULARITY_I3 ? CUT_EDGES_SKIP
+                                          : merge_count == 0    ? CUT_EDGES_FULL
+                                                                : CUT_EDGES_LOCAL;
+                graph_stats_merge_communities(live, w, adj, deg, p, from, into, cut_update);
 #ifdef PARTITIONER_MERGE_SELF_CHECK
-                graph_stats_assert_insularity_slice(live, adj, deg, gc->pairs, gc->np, p);
+                graph_stats_assert_matches_rebuild(live, adj, deg, gc->pairs, gc->np, p, iv == INSULARITY_I3, 0);
 #endif
                 survivor_old[into] = 1;
                 merge_count++;
@@ -679,16 +680,26 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, Grap
     int *old_to_new = malloc((size_t)C * sizeof(int));
     relabel_compact_map(p, old_to_new);
 
+    unsigned char *affected = calloc((size_t)p->num_communities, 1);
+    for (int old = 0; old < C; old++) {
+        if (survivor_old[old] && old_to_new[old] >= 0)
+            affected[old_to_new[old]] = 1;
+    }
+
+    /* Reindexa as stats vivas e recalcula E_k só das comunidades que absorveram outras. */
+    graph_stats_compact_labels(live, w, adj, deg, p, old_to_new, p->num_communities, affected);
+#ifdef PARTITIONER_MERGE_SELF_CHECK
+    graph_stats_assert_matches_rebuild(live, adj, deg, gc->pairs, gc->np, p, iv == INSULARITY_I3, 1);
+#endif
+    if (getenv("GRAPH_STATS_SELF_CHECK"))
+        graph_stats_self_check_objective(live, adj, deg, gc->pairs, gc->np, p, 1e-9);
+
     if (merged_C)
         *merged_C = p->num_communities;
-    if (merged_communities) {
-        unsigned char *affected = calloc((size_t)p->num_communities, 1);
-        for (int old = 0; old < C; old++) {
-            if (survivor_old[old] && old_to_new[old] >= 0)
-                affected[old_to_new[old]] = 1;
-        }
+    if (merged_communities)
         *merged_communities = affected;
-    }
+    else
+        free(affected);
 
     free(old_to_new);
     free(nbrs);
@@ -1294,13 +1305,13 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         adj[i] = malloc((size_t)deg[i] * sizeof(int));
     build_sorted_adj(n, pairs, np, adj, deg);
 
+    /* Um único workspace para todos os moves incrementais (Etapas 2–5). */
+    GraphStatsWorkspace ws;
     int max_deg = 0;
     for (int i = 0; i < n; i++) {
         if (deg[i] > max_deg)
             max_deg = deg[i];
     }
-    /* Um único workspace para todos os moves incrementais (Etapas 2–5). */
-    GraphStatsWorkspace ws;
     graph_stats_workspace_init(&ws, n, max_deg);
 
     GraphCache gc;
@@ -1548,7 +1559,6 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
                                                           &merged_communities, &merged_C);
         if (merged_count > 0) {
             total_merges += merged_count;
-            live_stats_rebuild(&live, &gc, &p);
             free(affected_seed);
             affected_C = merged_C;
             affected_seed = merged_communities;

@@ -90,7 +90,7 @@ Cada **volta** executa a Etapa 3 até estabilizar e depois a Etapa 4. O ciclo te
 - **Passagens** até nenhuma fusão. Em cada passagem: comunidades ativas da **menor para a maior** (empate: menor índice); para cada uma, comunidades vizinhas (com aresta de corte) da **maior para a menor**.
 - Para o par `(c, nb)`: `from` = a de **menor cardinalidade** (empate: menor índice), `into` = a outra. Aplica-se o critério I1/I2/I3 (tabela em [variantes.md](variantes.md#relação-entre-as-três-insularidades)).
 - Na **primeira** aprovação para `c`, funde `from → into` e passa à próxima comunidade da ordem. Várias fusões por chamada (sem matching disjunto); as estatísticas são atualizadas incrementalmente entre fusões.
-- No fim da chamada: **compactação** dos rótulos (`0 … K−1`) e **reconstrução** completa das estatísticas.
+- No fim da chamada: **compactação** dos rótulos (`0 … K−1`) e reindexação das estatísticas vivas, com E_k recalculado só nas comunidades que absorveram outras (equivalente à reconstrução completa, DEC-029).
 
 Com `--debug`: `Fase3_debug.txt`, `Fase4_debug.txt` e checkpoints `fase3_loopNN.txt/.png` (volta 1 e voltas com migração) e `fase4_loopNN.txt/.png` (chamadas com fusão).
 
@@ -123,9 +123,9 @@ A **insularidade** não é uma métrica numérica: é o filtro de fusão da Etap
 
 | Mecanismo | Como ativar | O que verifica |
 |-----------|-------------|----------------|
-| `GRAPH_STATS_SELF_CHECK=1` | variável de ambiente no `optim` | σ/τ das estatísticas incrementais vs reconstrução completa (tolerância 1e-9) após Etapas 1, 2 e cada Etapa 3 |
+| `GRAPH_STATS_SELF_CHECK=1` | variável de ambiente no `optim` | σ/τ das estatísticas incrementais vs reconstrução completa (tolerância 1e-9) após Etapas 1, 2, cada Etapa 3 e cada Etapa 4 com fusões |
 | `PARTITIONER_GREEDY_SELF_CHECK` | `make asan` (ou `-D…`) | `tri_count` por delta na gulosa P1 vs recontagem |
-| `PARTITIONER_MERGE_SELF_CHECK` | `make asan` (ou `-D…`) | contagens de insularidade após cada fusão vs reconstrução |
+| `PARTITIONER_MERGE_SELF_CHECK` | `make asan` (ou `-D…`) | todos os campos de `GraphStats` (igualdade exata, incluindo `tvk`) vs reconstrução, após cada fusão e após a compactação da Etapa 4 |
 | `scripts/tcc.py run … --todas-variantes` + `compare` | manual | 36 combinações de variantes × grafos, comparação bit a bit entre versões |
 
 ## Dependências de ambiente do modo `--debug`

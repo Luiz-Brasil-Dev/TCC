@@ -11,6 +11,7 @@ Detecção de comunidades em grafos não dirigidos a partir da **participação 
 | [docs/arquitetura.md](docs/arquitetura.md) | Módulos C, estruturas de dados, formatos de arquivo, build |
 | [docs/experimentos.md](docs/experimentos.md) | Datasets, scripts, pastas de resultados, reprodutibilidade |
 | [docs/decisoes.md](docs/decisoes.md) | **Registro de decisões** (DEC-001…) e pendências |
+| [docs/desempenho.md](docs/desempenho.md) | **Registro de desempenho**: otimizações, ganhos medidos e verificação |
 | [docs/pseudocodigo_particionador.md](docs/pseudocodigo_particionador.md) | Pseudocódigo com complexidade (versão TeX ao lado) |
 | [docs/grafos_de_teste.md](docs/grafos_de_teste.md) | Grafos sintéticos F12–F21 |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico de mudanças |

@@ -50,18 +50,19 @@ Todas as contagens ignoram vértices `-1`.
 | `inter_edges` | K × K | arestas entre comunidades (vizinhança na Etapa 4, I2) |
 | `internal_triangles` | K | T_in (I1, I3) |
 | `cross_triangles` | K × K | T_cross (I1) |
-| `cross_triangle_cut_edges` | K × K | E_tri (I3) — recalculado após cada fusão, **não** em moves individuais |
+| `cross_triangle_cut_edges` | K × K | E_tri (I3) — mantido só em I3, nas fusões (global na 1.ª fusão de cada chamada da Etapa 4, delta local nas seguintes); **não** em moves individuais (DEC-029) |
 
 Memória: O(n·K + K²). Em grafos grandes com muitas comunidades iniciais (ex.: P2) o termo `n·K` domina.
 
 **Atualização incremental** (sem reconstruir do zero):
 
-- `graph_stats_move_vertex_structural` — muda o rótulo de um vértice e corrige arestas e triângulos incidentes (O(d_v² log Δ)); **não** recalcula E_k.
+- `graph_stats_move_vertex_structural` — muda o rótulo de um vértice e corrige arestas, triângulos e `tvk` incidentes (O(d_v² log Δ + d_v + Σ_{a ∈ N_int(v)} d_a), `tvk` agregado por vértice, DEC-030); **não** recalcula E_k.
 - `graph_stats_recompute_efficiency` — BFS para E_k de uma comunidade (só S1).
 - `graph_stats_move_vertex` — as duas anteriores (para as comunidades de origem e destino).
-- `graph_stats_merge_communities` — move todos os vértices de `from` para `into` e recalcula `cross_triangle_cut_edges`.
+- `graph_stats_merge_communities` — move todos os vértices de `from` para `into`; `cross_triangle_cut_edges` conforme `CutEdgesUpdate` (nenhum / global / local). E_k fica desatualizado.
+- `graph_stats_compact_labels` — após a compactação de rótulos da Etapa 4, reindexa todos os campos e recalcula E_k das comunidades que absorveram outras; substitui o rebuild completo (DEC-029).
 
-Todas exigem um `GraphStatsWorkspace` (buffers reaproveitados); o particionador cria **um** workspace por execução.
+As funções que recalculam E_k exigem um `GraphStatsWorkspace` (buffers reaproveitados); o particionador cria **um** workspace por execução.
 
 ## Formatos de arquivo
 

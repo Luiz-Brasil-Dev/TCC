@@ -39,6 +39,9 @@ Decisões DEC-001 a DEC-011 foram **registradas retroativamente** em 2026-10-26,
 | [DEC-025](#dec-025) | Rodadas: modo e variante completos registrados, não no nome da pasta | Vigente |
 | [DEC-026](#dec-026) | Estrutura `results/` e migração das pastas `Tests*` | Vigente |
 | [DEC-027](#dec-027) | Scripts SOTA leem o nosso método de uma rodada | Vigente |
+| [DEC-028](#dec-028) | S2 como integridade principal; custo de S1 não será otimizado | Vigente |
+| [DEC-029](#dec-029) | Otimizações G2/G3/G4 das estatísticas incrementais | Vigente |
+| [DEC-030](#dec-030) | `tvk` agregado por vértice no move | Vigente |
 | [Pendências](#pendências-e-questões-em-aberto) | Questões que dependem do autor | Pendente |
 
 ---
@@ -241,6 +244,36 @@ Todas as mudanças de código desta rodada foram validadas como **sem efeito nos
 
 ---
 
+## Decisões de desempenho (2026-11-02)
+
+Contexto: análise de complexidade do particionador (artefato "Complexidade do Particionador Twins", 2026-11-02). O custo de uma avaliação de movimento é C_tri(v) + C_eff(c) + C_obj; foram identificados os gargalos G1–G7.
+
+### DEC-028
+**S2 como integridade principal; custo de S1 não será otimizado** · Vigente · 2026-11-02
+
+- **Contexto:** o gargalo G1 é o BFS de E_k (S1), O(n + n_k·(n + vol_k)) por recálculo, executado em todo trial. S2 (densidade) só usa contagens de arestas e é O(1).
+- **Decisão (do autor):** a integridade de referência do trabalho passa a ser a que só usa relações de arestas (**S2**). G1 não será resolvido; S1 continua disponível e correto, mas sem otimização própria.
+- **Consequências:** as otimizações seguintes (DEC-029) miram o custo que resta em S2 (C_tri, fusões e rebuilds), embora também beneficiem S1. O default do código (`--S1`) **não** foi alterado por esta decisão.
+
+### DEC-029
+**Otimizações G2/G3/G4 das estatísticas incrementais** · Vigente · 2026-11-02
+
+- **G2 — `tvk` sem ordenação.** `bump_tvk_for_internal_triangle_signed` somava sign·|T ∩ N[x]| após concatenar e ordenar N(a)∪N(b)∪N(c) e fazer 3 buscas binárias por elemento (O(Δ log Δ) por triângulo). Passa a usar |T ∩ N[x]| = Σ_{a∈T} [x = a ou x ∈ N(a)]: soma sign em a e em cada vizinho de a, O(d_a + d_b + d_c). Os valores de `tvk` são inteiros (exatos em `double`), então o resultado é idêntico. O buffer `tri_work` e o parâmetro de workspace de `graph_stats_move_vertex_structural` deixaram de ser necessários e foram removidos.
+- **G3 — `cross_triangle_cut_edges` só quando necessário.** Antes, toda fusão recontava a matriz globalmente (O(Σd² log Δ + m + K²)) nas três variantes I. Agora `graph_stats_merge_communities` recebe `CutEdgesUpdate`: I1/I2 não atualizam (nada lê o campo); em I3, a 1.ª fusão de cada chamada da Etapa 4 faz a recontagem global e as seguintes usam um delta local (linha `into` += linha `from`; coluna `into` recontada pelos membros de `into` em triângulo interno). A recontagem global na 1.ª fusão é obrigatória para reproduzir o comportamento atual (ver Pendência 7).
+- **G4 — sem rebuild após a Etapa 4.** Em vez de `compute_graph_stats_from_graph` após cada chamada com fusões, `graph_stats_compact_labels` reindexa os campos pelo mapa da compactação e recalcula E_k (S1) só das comunidades que absorveram outras. As demais E_k já estavam corretas; o mesmo cálculo na mesma ordem dá o mesmo `double`.
+- **Verificação:** 576 + 1.548 + 36 execuções antes/depois com partições idênticas (DEC-015) e 720 execuções do build ASan com comparação exata contra rebuild; números e ganhos de tempo em [desempenho.md](desempenho.md). Novo `graph_stats_assert_matches_rebuild` (build `make asan`) compara **todos** os campos com um rebuild por igualdade exata (incluindo `tvk` e E_k) após cada fusão e após a compactação.
+- **Consequências:** nenhuma mudança de resultado; em I1/I2 `cross_triangle_cut_edges` fica desatualizado após fusões (documentado em `graph_stats.h`).
+
+### DEC-030
+**`tvk` agregado por vértice no move** · Vigente · 2026-11-03
+
+- **Contexto:** depois de DEC-029, o termo dominante estimado em S2 era a atualização de `tvk` por triângulo interno, O(t_v·Δ) por move.
+- **Decisão:** em `delta_triangles_at_vertex`, todos os triângulos internos que contêm v estão na comunidade c de v. Conta-se t (triângulos internos de v) e c_a (quantos deles contêm o vizinho a) e aplica-se `tvk[x][c] += sign·(t·[x ∈ N[v]] + Σ_a c_a·[x ∈ N[a]])`, em O(d_v + Σ_{a: c_a>0} d_a). Os incrementos são inteiros, exatos em `double`. O workspace volta a ter um buffer (`tri_per_nbr`, tamanho Δ) e `graph_stats_move_vertex_structural`/`graph_stats_merge_communities` voltam a recebê-lo. O rebuild (`count_partition_triangles`) continua por triângulo, pois roda uma vez.
+- **Verificação:** partições idênticas em 576 + 1.548 + 18 execuções (DEC-015) e build ASan com comparação exata contra rebuild; números em [desempenho.md](desempenho.md).
+- **Consequências:** nenhuma mudança de resultado; 1,5–2,2× mais rápido em S2 nos grafos grandes.
+
+---
+
 ## Pendências e questões em aberto
 
 Itens que dependem de decisão do autor. Ao decidir, criar a DEC correspondente e remover daqui.
@@ -251,5 +284,6 @@ Itens que dependem de decisão do autor. Ao decidir, criar a DEC correspondente 
 4. **Parâmetros de LFR1 e LFR2** não estão registrados.
 5. **`optim --debug` depende do diretório corrente** (chama `./eval_nmi` e `python3 plot_partition.py`). O `tcc.py` sempre executa a partir da raiz, então só afeta o uso manual.
 6. **Backup dos datasets** de `Tests/`, que estão fora do git (DEC-014).
+7. **I3 lê `cross_triangle_cut_edges` desatualizado no 1.º teste de cada chamada da Etapa 4** (encontrado em 2026-11-02). Os moves das Etapas 2 e 3 não mantêm essa matriz; ela só é recontada na 1.ª fusão. Logo, até a 1.ª fusão de cada chamada, os testes I3 usam valores do último rebuild/fusão, não da partição corrente. DEC-029 preserva esse comportamento de propósito. Corrigir (recontar no início de cada chamada) **muda resultados de I3** e exige DEC própria e nova rodada.
 
 Resolvidas em 2026-10-26: significado do prefixo `F` (= *fast*, DEC-025); pipeline SOTA apontando para pastas inexistentes (DEC-027); `matrix_summary.csv` sem P/S (substituído pelo `summary.csv` por rodada, DEC-025).

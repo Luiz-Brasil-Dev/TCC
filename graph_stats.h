@@ -42,8 +42,7 @@ typedef struct {
 
 /* Buffers reutilizáveis para move/trial sem malloc por operação (obrigatório nas funções de move). */
 typedef struct {
-    int *tri_work;
-    size_t tri_work_cap;
+    int *tri_per_nbr; /* [max_deg] triângulos internos por vizinho no delta de um vértice */
     int *bfs_members;
     int *bfs_dist;
     int *bfs_queue;
@@ -84,15 +83,34 @@ void graph_stats_recompute_efficiency(GraphStats *s, GraphStatsWorkspace *w, int
 void graph_stats_self_check_objective(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,
                                       Partition *p, double tol);
 
-/* Move todos os vértices de from para into (rótulos + stats estruturais); refresca cross_triangle_cut_edges. */
+/* Como graph_stats_merge_communities mantém cross_triangle_cut_edges (só I3 lê esse campo). */
+typedef enum {
+    CUT_EDGES_SKIP,  /* não actualiza (I1/I2): o campo fica desactualizado */
+    CUT_EDGES_FULL,  /* recontagem global */
+    CUT_EDGES_LOCAL  /* delta local; exige a matriz correcta antes da fusão */
+} CutEdgesUpdate;
+
+/*
+ * Move todos os vértices de from para into (rótulos + stats estruturais). E_k de from/into fica
+ * desactualizado (recalcular depois, p.ex. em graph_stats_compact_labels).
+ */
 void graph_stats_merge_communities(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, Partition *p,
-                                   int from, int into);
+                                   int from, int into, CutEdgesUpdate cut_update);
 
 void graph_stats_refresh_cross_triangle_cut_edges(GraphStats *s, int **adj, const int *deg, Partition *p);
 
+/*
+ * Depois de relabel da partição (old_to_new[c] = novo rótulo, -1 = comunidade vazia removida):
+ * reindexa todos os campos para new_C comunidades e recalcula E_k (S1) das comunidades com
+ * recompute_efficiency[k] != 0. Equivale a reconstruir as stats, sem enumerar triângulos.
+ */
+void graph_stats_compact_labels(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, Partition *p,
+                                const int *old_to_new, int new_C, const unsigned char *recompute_efficiency);
+
 #ifdef PARTITIONER_MERGE_SELF_CHECK
-void graph_stats_assert_insularity_slice(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,
-                                         Partition *p);
+/* Compara (igualdade exacta) com um rebuild completo; aborta em divergência. */
+void graph_stats_assert_matches_rebuild(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,
+                                        Partition *p, int check_cut_edges, int check_efficiency);
 #endif
 
 #endif
