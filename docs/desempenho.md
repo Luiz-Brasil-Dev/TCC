@@ -248,9 +248,27 @@ A curva de escala em LFR com M1–M3 e M6 foi agendada para a madrugada de 2026-
 
 ---
 
+## 2026-11-03 — perfil com S3, I4 e M6 (medição, sem mudança de código)
+
+gprof de P1A3I4S3 em AmazonPhoto (n = 7.487, d̄ = 31,8; 110 s, pico de RSS 17 MB), binário `-pg` separado:
+
+| Função | Tempo | Observação |
+|--------|------:|------------|
+| `sorted_contains` | 64% | 3,2·10⁹ buscas binárias de a–b para os pares de vizinhos |
+| `delta_triangles_at_vertex` | 18% | O laço de pares de vizinhos |
+| `tvk_row_add` | 8,6% | Busca linear na linha esparsa |
+| `objective_engagement` | 4,4% | η dos afetados |
+| `community_integrity_k` | 0,2% | σ em O(K): deixou de importar |
+
+O laço de pares de vizinhos é **82%** do tempo, e o custo por varredura fica em O(Σ_v d_v³ log Δ): o tempo acompanha a densidade (AmazonComputers, d̄ = 36,7: 1.937 s; PubMed, d̄ = 4,5: 4 s). Contra o Leiden (`experiments/sota_reais_grandes.csv`): 0,5–4× nos grafos com d̄ < 8 e 12–345× nos densos.
+
+**M7 (nova, substitui M4):** pré-computar a lista de triângulos de cada vértice uma vez (o grafo é fixo). Cada move passa a percorrer os t_v triângulos de v, sem busca binária: O(t_v) em vez de O(d_v² log Δ), com memória de 3T pares. As contagens são inteiras e a ordem não afeta `tvk` nem `eta_total`, então o resultado deve ser idêntico (validar bit a bit).
+
+---
+
 ## Melhorias possíveis
 
-> **Situação em 2026-11-03:** M1, M2 e M3 feitos (DEC-033, exatos); M6 feito como opção `--cand-vizinhos` (DEC-034). Restam M4 (laço de pares, agora o provável gargalo em grafos densos) e M5 (σ incremental).
+> **Situação em 2026-11-03:** M1, M2 e M3 feitos (DEC-033, exatos); M6 feito e default (DEC-034, DEC-036). O gargalo medido é o laço de pares de vizinhos (82%): M7 (lista de triângulos por vértice), que substitui M4, é a próxima. M5 (σ incremental) só importa com K grande.
 
 Atualizado em 2026-11-03, depois de DEC-032. O que ainda faz o custo crescer acima de n²: (a) cada recálculo de η custa O(K); (b) σ custa O(K) por avaliação; (c) nas Etapas 2 e 5, cada órfão testa todas as K comunidades, um total de |O|·K ∝ n² trials; (d) varreduras lineares O(n) por órfão e por semente; (e) estruturas n·K (`tvk`, índice de membros da Etapa 3).
 
