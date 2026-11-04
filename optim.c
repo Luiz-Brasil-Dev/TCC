@@ -62,13 +62,14 @@ static void try_eval_nmi(const char *ground_truth, const char *partition_file) {
 
 static void usage(const char *prog) {
     fprintf(stderr,
-            "Uso: %s edges.txt [diretorio_saida/] [--debug|-d] [--P1|--P2] [--A1|--A2|--A3] [--I1|--I2|--I3] [--S1|--S2]\n"
+            "Uso: %s edges.txt [diretorio_saida/] [--debug|-d] [--P1|--P2] [--A1|--A2|--A3|--A4|--A5|--A6] [--I1|--I2|--I3|--I4|--I5|--I6] [--S1|--S2|--S3] [--cand-todas]\n"
             "  Sem --debug: corre em silêncio; grava partitions.txt se diretório indicado.\n"
             "  Com --debug: diagnóstico no terminal, Fase1/2, loops, PNGs, *_debug.txt e NMI.\n"
             "  Partição inicial (default P1): --P1 | --P2\n"
-            "  Atratividade (default A1): --A1 | --A2 | --A3\n"
-            "  Insularidade (default I1): --I1 | --I2 | --I3\n"
-            "  Integridade (default S1): --S1 | --S2\n"
+            "  Atratividade (default A1): --A1 | --A2 | --A3 | --A4 (triângulos próprios) | --A5 (A4 + termo regional) | --A6 (A2 com triângulos próprios)\n"
+            "  Insularidade (default I1): --I1 | --I2 | --I3 | --I4 | --I5 | --I6\n"
+            "  Integridade (default S1): --S1 | --S2 | --S3\n"
+            "  Etapas 2 e 5: --cand-vizinhos (default, M6, DEC-036) | --cand-todas (todas as K, até DEC-035)\n"
             "  Variantes documentadas em docs/variantes.md.\n",
             prog);
 }
@@ -83,6 +84,7 @@ int main(int argc, char *argv[]) {
     const char *edges_file = argv[1];
     const char *output_dir = NULL;
     int debug = 0;
+    int neighbor_candidates = 1; /* M6 default (DEC-036) */
     VariantSet v = VARIANT_SET_DEFAULT;
     unsigned seen = 0;
 
@@ -95,6 +97,10 @@ int main(int argc, char *argv[]) {
 
         if (strcmp(argv[i], "--debug") == 0 || strcmp(argv[i], "-d") == 0) {
             debug = 1;
+        } else if (strcmp(argv[i], "--cand-vizinhos") == 0) {
+            neighbor_candidates = 1;
+        } else if (strcmp(argv[i], "--cand-todas") == 0) {
+            neighbor_candidates = 0;
         } else if (output_dir == NULL && argv[i][0] != '-') {
             output_dir = argv[i];
         } else {
@@ -111,6 +117,7 @@ int main(int argc, char *argv[]) {
     opts.insularity = v.insularity;
     opts.integrity = v.integrity;
     opts.initial = v.initial;
+    opts.neighbor_candidates = neighbor_candidates;
 
     if (debug)
         fprintf(stdout, "Variantes: %s × %s × %s × %s\n", initial_name(v.initial),

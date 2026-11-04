@@ -42,6 +42,14 @@ Decisões DEC-001 a DEC-011 foram **registradas retroativamente** em 2026-10-26,
 | [DEC-028](#dec-028) | S2 como integridade principal; custo de S1 não será otimizado | Vigente |
 | [DEC-029](#dec-029) | Otimizações G2/G3/G4 das estatísticas incrementais | Vigente |
 | [DEC-030](#dec-030) | `tvk` agregado por vértice no move | Vigente |
+| [DEC-031](#dec-031) | Grafos reais maiores com ground truth (grupo `reais_grandes`) | Vigente |
+| [DEC-032](#dec-032) | τ incremental em ponto fixo (exceção a DEC-018) | Vigente |
+| [DEC-033](#dec-033) | `tvk` esparso, heaps e índice dinâmico (M1–M3) | Vigente |
+| [DEC-034](#dec-034) | M6: candidatas das Etapas 2 e 5 restritas aos vizinhos (`--cand-vizinhos`) | Vigente; default desde DEC-036 |
+| [DEC-035](#dec-035) | Integridade S3: fração interna do grau menos a esperada | Vigente |
+| [DEC-036](#dec-036) | M6 passa a ser o default (`--cand-todas` reproduz o anterior) | Vigente |
+| [DEC-037](#dec-037) | Insularidades I4, I5 e I6 (termo nulo, ganho de S3, termo nulo com triângulo) | Vigente |
+| [DEC-038](#dec-038) | Atratividades A4, A5 e A6 (triângulos próprios; com termo regional; por empates) | Em teste |
 | [Pendências](#pendências-e-questões-em-aberto) | Questões que dependem do autor | Pendente |
 
 ---
@@ -293,6 +301,100 @@ Contexto: análise de complexidade do particionador (artefato "Complexidade do P
 - **Descartados:** SNAP com-* (ground truth sobreposto), BlogCatalog/Flickr (multirrótulo), Deezer/GitHub (rótulo binário), Facebook Page-Page (sem arquivo para download na página do SNAP), ogbn-products (2,4 M nós; fica para depois).
 - **Consequências:** os rótulos são **metadados** (área, categoria, país), não comunidades estruturais garantidas; NMI baixo não implica partição ruim (Peel, Larremore & Clauset, 2017). A URL antiga do Polblogs (`herokuapp`) está fora do ar; trocada por `sparse.tamu.edu`, que também falhou em 2026-11-03 (Polblogs já está em `Tests/`, sem impacto).
 
+### DEC-032
+**τ incremental em ponto fixo (exceção a DEC-018)** · Vigente · 2026-11-03
+
+- **Contexto:** em escala, K cresce com n (P1 cria K₀ ≈ 2–10% de n) e `objective_metrics` recalculava τ inteiro a cada trial, em O(n·K). Com K ∝ n isso dá O(n²) por trial e ≈ O(n⁴) no total pelas Etapas 2 e 5. Medido: LFR com n = 4.000 levava 288–450 s, e 99% do tempo estava em τ (gprof). Era o bloqueio para testes com dezenas de milhares de vértices ([plano_escala.md](plano_escala.md)).
+- **Decisão (pedida pelo autor):** τ = (1/n)·Σ_v η(v, c(v)) passa a ser mantido incrementalmente. Cada vértice guarda η em **ponto fixo inteiro** (`eta_fixed[v] = round(η·2^40)`) e `eta_total` é a soma desses inteiros. Cada move estrutural marca os vértices cuja linha de `tvk` mudou (mais o próprio v) e recalcula só esses η, em O(K) cada. τ = `eta_total`·2⁻⁴⁰ / n sai em O(1). σ **não muda**: continua com o laço O(K) atual, bit a bit igual. Após a compactação da Etapa 4, todos os η são recalculados uma vez, porque A2 depende de K.
+- **Por que ponto fixo e não `double`:** a soma inteira é exata e independente da ordem, e o desfazer de cada trial restaura o total exatamente, sem deriva acumulada. Isso permite comparar o valor incremental com o rebuild por **igualdade exata**. O custo é uma quantização de η de 2⁻⁴⁰ (erro em τ ≤ 2⁻⁴¹ ≈ 4,5·10⁻¹³). Limite: n < 2²³.
+- **Exceção a DEC-018:** a forma de calcular τ mudou, e portanto os últimos bits de twins. Partições só mudam quando dois candidatos empatam nesse nível.
+- **Verificação:**
+  - `make asan` + `GRAPH_STATS_SELF_CHECK=1` em 720 execuções (20 grafos × 36 variantes): 0 falhas. `eta_fixed` e `eta_total` incrementais iguais aos do rebuild (igualdade exata) após cada fusão, cada compactação e as Etapas 1–4.
+  - Regressão contra o código anterior: `rapido` 549/576 idênticas; 43 grafos 1.503/1.548 idênticas; Email-Eu-core/Polblogs (P1, S2) 18/18 idênticas. **Todas as 45 diferenças são A2** (43 em P2 e 2 em P1, LFR4 com S1). As três variantes escolhidas (P1A3I3S2, P1A2I3S2, P1A3I2S2) não mudaram em nenhum grafo.
+  - Causa das diferenças: um binário de controle (código novo com o τ antigo em `double`) reproduz as partições antigas nos 27 casos do grupo `rapido`. No primeiro ponto divergente (LFR4, P1A2I1S1, Etapa 2, vértice 16), as comunidades 1 e 2 dão σ e τ iguais: um empate exato que a soma em `double` desempatava por arredondamento (escolhia 2). Com a soma inteira o empate é real e vale a regra de DEC-004 (menor índice, escolhe 1). Em A2 esses empates são frequentes, porque η = 1/N assume poucos valores.
+  - Efeito das 45 diferenças nos 34 pares com GT: NMI melhorou em 16, piorou em 12, igual em 6 (média −0,061, puxada por P2, que degenera). Nos 2 casos de P1, o NMI subiu de 0,143 para 0,180.
+- **Consequências:** as rodadas legadas continuam válidas para as variantes não-A2. Números de A2 (sobretudo P2A2) citados no texto devem vir de rodadas com este código. Desempenho em [desempenho.md](desempenho.md).
+
+### DEC-033
+**`tvk` esparso, heaps e índice dinâmico (M1–M3)** · Vigente · 2026-11-03
+
+- **Contexto:** depois de DEC-032, o perfil em LFR com n = 8.000 mostrava 64% do tempo no recálculo de η (varredura das K colunas de `tvk`), e a memória crescia ≈ n² (`tvk` com n·K doubles: 1,9 GB com n = 64.000). Havia ainda varreduras O(n) por semente e por órfão e um índice de membros n·K realocado a cada chamada da Etapa 3 ([desempenho.md › Melhorias possíveis](desempenho.md#melhorias-possíveis)).
+- **Decisão (pedida pelo autor):**
+  - **M1:** `tvk` vira uma linha esparsa por vértice (`TvkRow`: pares comunidade/valor só para t ≠ 0; a entrada sai quando volta a 0). η é calculado sobre as entradas: em A1/A3, t_max = máximo das outras entradas (ausentes valem 0); em A2, se t_k = 0 a contagem é K, senão conta as entradas com valor ≥ t_k. A compactação da Etapa 4 só renumera as comunidades das entradas.
+  - **M2:** heap com remoção preguiçosa no lugar das varreduras lineares: argmax da gulosa por chave (−tri, índice); fecho triangular como lista ordenada (sem `memset` e varredura de n posições por semente); fronteira das Etapas 2 e 5 por chave (gray, −assigned, índice); fila da Etapa 3 como heap mínimo.
+  - **M3:** índice de membros da Etapa 3 com listas de capacidade dinâmica (memória O(n + K)) e vetor de carimbos para as candidatas (no lugar de `calloc(K)` por vértice).
+- **Por que o resultado não muda:** os valores de `tvk` são os mesmos inteiros, e máximo/contagem não dependem da ordem das entradas. Os heaps reproduzem exatamente a ordem e o desempate das varreduras (as chaves só pioram para quem já está no heap, e as entradas desatualizadas são descartadas). O fecho é aplicado na mesma ordem crescente de índice.
+- **Verificação:** partições idênticas às do código de DEC-032 em `rapido` (576/576), 43 grafos × 36 variantes (1.548/1.548) e Email-Eu-core/Polblogs (18/18); `make asan` + `GRAPH_STATS_SELF_CHECK=1` em 720 execuções sem falha nem diferença (a comparação exata com o rebuild agora confere as linhas esparsas de `tvk`). Ganhos em [desempenho.md](desempenho.md).
+- **Consequências:** `GraphStats.tvk` passa a ser `TvkRow *`; leituras pontuais usam `graph_stats_tvk(s, v, k)`.
+
+### DEC-034
+**M6: candidatas das Etapas 2 e 5 restritas aos vizinhos (`--cand-vizinhos`)** · Vigente, opcional · 2026-11-03
+
+- **Contexto:** nas Etapas 2 e 5 cada vértice testa todas as K comunidades, um total de |O|·K ∝ n² trials. Antes de implementar, medimos que a escolha atual já cai numa comunidade de vizinho na grande maioria dos casos (0 escolhas fora dos vizinhos em 8 de 13 grafos; Email-Eu-core 2–13%, Polblogs ~1%; ver [desempenho.md › Melhorias possíveis](desempenho.md#melhorias-possíveis)).
+- **Decisão (pedida pelo autor):** nova opção `--cand-vizinhos` no `optim` (campo `neighbor_candidates` em `PartitionerOptions`). Com ela, as Etapas 2 e 5 testam só as comunidades distintas dos vizinhos rotulados, em ordem crescente de índice (mesmo desempate de DEC-004), e todas as K se o vértice não tiver vizinho rotulado. **O default não muda.** Para experimentos, `scripts/tcc.py run --optim-args=--cand-vizinhos` (gravado no manifest; a forma com `=` é obrigatória, porque o valor começa com `--`).
+- **Verificação:**
+  - Sem a flag: partições idênticas (`chk_m6off_rapido`, 576/576).
+  - Com a flag: `make asan` + `GRAPH_STATS_SELF_CHECK=1` em 720 execuções, 0 falhas.
+- **Efeito no resultado** (AMI contra o GT; rodadas `m6_base43`, `m6_grandes`, `reais_grandes_m6` contra as equivalentes sem M6):
+
+  | Conjunto | Pares com GT | ΔAMI médio | Melhor | Pior | Igual |
+  |----------|--:|--:|--:|--:|--:|
+  | 43 grafos × 36 variantes | 1.080 | +0,002 | 34 | 6 | 1.040 |
+  | Email-Eu-core, Polblogs (P1, S2) | 18 | +0,004 | 8 | 6 | 4 |
+  | 7 grafos reais grandes (3 variantes) | 21 | **+0,020** | **18** | 3 | 0 |
+
+  Nas 3 variantes escolhidas nos benchmarks pequenos: 90 pares, 3 melhores, 0 piores. Partições diferentes: 40/1.548 nos 43 grafos e 14/18 em Email-Eu-core/Polblogs.
+- **Consequências:** M6 melhora ou mantém a qualidade e reduz o tempo nas Etapas 2 e 5 (em CoauthorCS, 34 → 19 s). **Pendente:** decidir se vira default nas variantes escolhidas (Pendência 8). Investigação de qualidade relacionada em [investigacoes.md › INV-001](investigacoes.md#inv-001--por-que-o-método-fragmenta-os-grafos-reais-grandes).
+
+### DEC-035
+**Integridade S3: fração interna do grau menos a esperada** · Vigente · 2026-11-03
+
+- **Contexto:** INV-001 ([investigacoes.md](investigacoes.md#inv-001--por-que-o-método-fragmenta-os-grafos-reais-grandes)) mostrou que twins com S2 premia a fragmentação nos grafos reais grandes. Pendência 9.
+- **Decisão (pedida pelo autor):** nova variante `--S3`, σ_k = 2m_k/vol_k − vol_k/2m (0 se vol_k = 0), σ = (1/n)·Σ n_k σ_k. Usa `internal_edges`, `degree_sum` e o novo campo `GraphStats.m_total` (arestas do grafo). Só arestas, como pede DEC-028; O(1) por comunidade; sem BFS. Definição em [variantes.md](variantes.md).
+- **Correção junto:** `graph_stats_recompute_efficiency` pulava o BFS só para S2; agora pula para tudo que não é S1.
+- **Verificação:** `make asan` + `GRAPH_STATS_SELF_CHECK=1` com S3 em 360 execuções (20 grafos × P1/P2 × A1–A3 × I1–I3): 0 falhas. S1/S2 inalterados (`chk_i45build_rapido`: 288/288 idênticas a `m6_base43`).
+- **Resultado** (com M6; rodadas `s3_base43`, `s3_grandes`, `s3_reais` contra `m6_base43`, `m6_grandes`, `reais_grandes_m6`): ver [investigacoes.md › INV-002](investigacoes.md#inv-002--a-s3-corrige-a-fragmentação-e-o-que-falta-na-insularidade). Resumo: S3 melhora os benchmarks pequenos (AMI médio nos 8 principais +0,03 a +0,07 com I1, igual ou melhor em 8 de 9 combinações), Polblogs (0,60–0,71 → 0,70–0,71) e AmazonPhoto (0,48 → 0,53). Mas **K continua alto** nos grafos reais (CoauthorCS 658–720, PubMed 237–263): a fragmentação passa a ser causada pela Etapa 4.
+
+### DEC-036
+**M6 passa a ser o default (`--cand-todas` reproduz o anterior)** · Vigente · 2026-11-03
+
+- **Contexto:** DEC-034 e Pendência 8. M6 melhorou o AMI em 18 de 21 pares nos grafos reais grandes e não piorou as variantes escolhidas nos benchmarks pequenos.
+- **Decisão (pedida pelo autor):** `PartitionerOptions.neighbor_candidates = 1` por default. Nova flag `--cand-todas` volta ao comportamento anterior (todas as K comunidades nas Etapas 2 e 5); `--cand-vizinhos` continua aceito.
+- **Verificação:** `chk_candtodas_rapido` (`--cand-todas`) = `depois_m123_rapido` (576/576); `chk_m6default_rapido` (default) = `m6_base43` nos mesmos pares (576/576).
+- **Consequências:** **rodadas feitas a partir de 2026-11-03 sem flags usam M6** e não são comparáveis bit a bit com as anteriores. Para reproduzir rodadas antigas: `tcc.py run … --optim-args=--cand-todas`. Os resultados legados citados no texto continuam válidos para o comportamento antigo.
+
+### DEC-037
+**Insularidades I4, I5 e I6 (termo nulo, ganho de S3, termo nulo com triângulo)** · Vigente · 2026-11-03
+
+- **Contexto:** com S3, o K continuava alto nos grafos reais (CoauthorCS 658–720 contra 15 do GT). INV-002 mostrou que, nas partições finais, 18–72% dos pares vizinhos ainda aumentariam o objetivo se fundidos, mas I1, I2 e I3 recusam: comparam contagens absolutas, sem tamanho nem termo nulo.
+- **Decisão (pedida pelo autor: avaliar uma nova fórmula de insularidade):** três variantes novas da Etapa 4, só com arestas/triângulos já mantidos, O(1) por par. Para cada comunidade c (menor → maior), entre os vizinhos com ganho estritamente positivo, funde com o de **maior ganho** (I1–I3 fundem com o primeiro aprovado):
+  - **I4:** ganho = 2m·e(c,nb) − vol_c·vol_nb (ligação acima da esperada ao acaso; > 0 ⇔ ganho de modularidade do par > 0).
+  - **I5:** ganho = Δ Σ n_k·σ_k com a fórmula de S3.
+  - **I6:** como I4, mas só se houver pelo menos um triângulo cruzado entre as duas (T_cross(c,nb) > 0).
+- **Por que I6:** I4/I5 herdam o **limite de resolução** do termo nulo (Fortunato & Barthélemy, 2007): no anel de cliques (F1, 24 cliques de 5 ligadas por uma aresta), fundem cliques vizinhas (K 24 → 12; F2: 24 → 4). Cliques ligadas por uma aresta solta não têm triângulo cruzado, e I6 as mantém separadas.
+- **Verificação:** `make asan` + `GRAPH_STATS_SELF_CHECK=1`: I4/I5 em 240 execuções e I6 em 80, 0 falhas. I1–I5 inalterados depois de cada build (`chk_i45build_rapido`, `chk_i6build_rapido`).
+- **Resultado** (P1, M6; detalhes e tabelas em [investigacoes.md › INV-002](investigacoes.md#inv-002--a-s3-corrige-a-fragmentação-e-o-que-falta-na-insularidade)):
+  - 8 benchmarks principais pequenos, AMI médio com S3: I1 0,586–0,600, I3 0,508–0,517, **I4/I5 0,608–0,609**, I6 0,594–0,604.
+  - 21 sintéticos F com GT: I1/I2 0,790, **I6 0,790**, I4/I5 0,754, I3 0,695.
+  - Grafos reais grandes (S3): I4/I5 reduzem K de centenas para 11–50 e aproximam do Leiden: CoauthorCS 0,426 → **0,568** (Leiden 0,605), AmazonPhoto 0,537 → **0,632** (0,698), Cora 0,400 → **0,465** (0,473), CoauthorPhysics 0,356 → **0,473** (0,485), LastFMAsia 0,609 → **0,630** (Leiden 0,624: **acima**), AmazonComputers 0,501 → **0,549** (Leiden 0,543: **acima**). AMI médio nos 7 grafos: P1A3I4S3 0,494 = Louvain 0,494; Leiden 0,519; antes 0,404. I6 fica no meio: AMI médio 0,487 (P1A3I6S3) e 0,485 (P1A2I6S3), com K 18–110; CoauthorCS 0,548, Cora 0,425, LastFMAsia 0,628, AmazonPhoto 0,633, AmazonComputers 0,553 (acima do Leiden), CoauthorPhysics 0,463 (K 97–103: o triângulo cruzado barra fusões que I4 aceita).
+  - Email-Eu-core: I3 continua melhor (0,49–0,56 contra 0,43–0,53).
+- **Consequências:** nenhuma insularidade é a melhor em todos os conjuntos; ver Pendência 11. O default do código (I1) não mudou.
+
+### DEC-038
+**Atratividades A4, A5 e A6 (triângulos próprios; com termo regional; por empates)** · Em teste · 2026-11-03
+
+- **Contexto:** INV-003 mostrou que a lacuna para o Leiden vem do τ: com A1/A3 ele é máximo com K = 1 e empurra para comunidades grandes. INV-004 mostrou a causa na definição de t_{v,k}: o alcance pela vizinhança fechada faz um vértice ver triângulos de comunidades vizinhas como rivais, e fundir elimina a rival (inclusive no anel de cliques). O autor pediu que a correção **não** seja uma comparação global, que é a origem do limite de resolução da modularidade.
+- **Decisão (pedida pelo autor: implementar para testes):** duas variantes novas do eixo A, sem mudar A1–A3 nem o default:
+  - **A4:** t_{v,k} → o_{v,k} = triângulos que contêm v com os outros dois em C_k; η de A1. Local.
+  - **A5:** τ_k = max(0, média em C_k de o_{v,k}/Σ_i o_{v,i} − vol_k/vol(R_k)), R_k = C_k ∪ comunidades adjacentes. Termo regional, não global. O truncamento foi acrescentado depois da 1.ª rodada: sem ele, τ < 0 faz o produto σ·τ premiar σ < 0 (LFR4: K = 1). Rodadas `a45_*` = A4 e A5 sem truncamento; `a5t_*` = A5 truncada.
+  - **A6** (pedida depois, para fechar a comparação 2 × 2 forma de η × definição de t_{v,k}): o_{v,k} de A4 com o η de A2, 1/#{i : o_{v,i} ≥ o_{v,k}}.
+  - Definições completas em [variantes.md › A4 e A5](variantes.md#atratividades-4-5-e-6-a4-a5-a6--triângulos-próprios).
+- **Implementação:** `tvk` reaproveitado com o novo significado; `region_vol[K]` e `eta_comm[K]` (Σ η por comunidade, para o truncamento) mantidos pelos moves só em A5; `best_obj` da Etapa 2 começa em −∞ (A5 admite twins < 0; em A1–A4 a escolha é a mesma). `sim --tau-alt` (O1 = A4, O2 = A5) bate com `sim --A4/--A5` nas partições testadas.
+- **Verificação:** `make asan` + `GRAPH_STATS_SELF_CHECK=1` (inclui `region_vol` e `tvk` contra reconstrução a cada fusão): P1 224 execuções e P2 108, 0 falhas; A5 truncada: 160 (P1 e P2), 0 falhas; A6: 160, 0 falhas (A2–A5 inalterados: `chk_a6build_rapido` = `chk_a5t_rapido`, 192/192). Regressão bit a bit: A2–A4 e I6 inalterados pelo truncamento (`chk_a5t_rapido`). A1–A3: `chk_a45build_rapido` = `chk_i6build_rapido` (160/160, A2/A3, I1–I5, S3) e `chk_a45build_s12` = `chk_m6default_rapido` (576/576, P1/P2, A1–A3, I1–I3, S1/S2).
+- **Resultado** (detalhes em [investigacoes.md › INV-004, T3](investigacoes.md)): AMI médio nos 7 grafos reais com I4: A2 0,492, **A3 0,494**, A4 0,486, A5 0,488 (I6: 0,485 / 0,487 / 0,478 / 0,478). Nos 8 benchmarks principais (I4): A2 0,608, A3 0,609, A4 0,572, A5 0,576. A4/A5 são as melhores no AmazonPhoto (A5 0,666 contra 0,629 de A3; Leiden 0,698) e em Email-Eu-core (I4: 0,426 → 0,543 com A4), e A4 é 2,0–2,6× mais rápida que A3 nos grafos grandes (AmazonComputers 747 s × 1.936 s). Anéis de cliques: iguais a A3 (decididos pela insularidade).
+- **A6:** AMI médio nos 7 reais 0,489 (I4) / 0,479 (I6); 8 principais 0,584. Comparação 2 × 2 (INV-004, T3): a definição de t_{v,k} (alcance × próprios) pesa mais que a forma de η (razão × ranking); os próprios são 2,4–2,9× mais rápidos no AmazonComputers.
+- **Consequências:** A3 continua a melhor atratividade no pipeline atual; A4/A5 ficam como alternativas mais baratas e como ablação da definição de t_{v,k} (Pendência 12).
+
 ---
 
 ## Pendências e questões em aberto
@@ -306,5 +408,10 @@ Itens que dependem de decisão do autor. Ao decidir, criar a DEC correspondente 
 5. **`optim --debug` depende do diretório corrente** (chama `./eval_nmi` e `python3 plot_partition.py`). O `tcc.py` sempre executa a partir da raiz, então só afeta o uso manual.
 6. **Backup dos datasets** de `Tests/`, que estão fora do git (DEC-014).
 7. **I3 lê `cross_triangle_cut_edges` desatualizado no 1.º teste de cada chamada da Etapa 4** (encontrado em 2026-11-02). Os moves das Etapas 2 e 3 não mantêm essa matriz; ela só é recontada na 1.ª fusão. Logo, até a 1.ª fusão de cada chamada, os testes I3 usam valores do último rebuild/fusão, não da partição corrente. DEC-029 preserva esse comportamento de propósito. Corrigir (recontar no início de cada chamada) **muda resultados de I3** e exige DEC própria e nova rodada.
+8. ~~**M6 como default?**~~ Resolvida por DEC-036. (2026-11-03) `--cand-vizinhos` melhorou o AMI em 18 de 21 pares nos grafos reais grandes e não piorou as variantes escolhidas nos benchmarks pequenos (DEC-034). Adotá-lo como default muda resultados já reportados, então precisa de decisão do autor e nova rodada de referência.
+9. ~~**Nova integridade S3 com termo nulo?**~~ Implementada em DEC-035; avaliação em INV-002. (2026-11-03) INV-001 mostrou que twins com S2 premia a fragmentação: a nossa partição fragmentada tem twins 3–27× maior que a do GT e a do Leiden nos grafos reais grandes. A candidata σ_k = 2m_k/vol_k − vol_k/2m (só arestas, O(1) por comunidade) ordena Leiden acima da nossa partição nos 5 grafos testados e dá 0 para as partições triviais. Implementar como variante S3 e testar exige DEC própria.
+10. **OgbnArxiv (169 mil vértices) não terminou** na rodada de 2026-11-03 (mais de 4,5 h por variante até a máquina reiniciar). Precisa de profiling (provável peso do laço de pares de vizinhos em grafos densos, M4) antes de nova tentativa.
+11. **Qual insularidade adotar para as variantes do texto?** (2026-11-03, DEC-037) I4/I5 são as melhores nos grafos reais grandes e nos benchmarks principais, mas perdem nos sintéticos de anel de cliques (limite de resolução). I6 preserva os sintéticos e recupera parte do ganho nos reais. I3 continua melhor em Email-Eu-core. Escolha do autor; a recomendação registrada em INV-002 é P1A3I4S3 (reais) com I6 como variante robusta.
+12. **Qual definição de t_{v,k} a atratividade do texto usa?** (2026-11-03, DEC-038, INV-004) A1–A3 contam os triângulos internos de C_k que tocam N[v] (alcance pela vizinhança); A4/A5 contam só os triângulos que contêm v. Com alcance, o τ prefere fundir comunidades vizinhas (inclusive cliques no anel), mas no pipeline atual A3 ainda dá o melhor AMI médio (0,494 contra 0,486–0,488). A4 é mais simples de explicar e 2–2,6× mais rápida. Escolha do autor; a proteção contra o limite de resolução vem da insularidade (I6) em qualquer dos casos.
 
 Resolvidas em 2026-10-26: significado do prefixo `F` (= *fast*, DEC-025); pipeline SOTA apontando para pastas inexistentes (DEC-027); `matrix_summary.csv` sem P/S (substituído pelo `summary.csv` por rodada, DEC-025).

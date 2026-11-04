@@ -1,0 +1,27 @@
+{
+  "rodada": "a5t_grandes",
+  "modo": "fast",
+  "criada": "2026-11-03T20:15:55-03:00",
+  "legado": false,
+  "descricao": "A5 truncada (DEC-038): Email/Polblogs",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T20:15:55-03:00",
+      "comando": "scripts/tcc.py run --rodada a5t_grandes --continuar --grafos Email-Eu-core,Polblogs --P 1 --A 5 --I 1,3,4,6 --S 3 -j 4 --descricao A5 truncada (DEC-038): Email/Polblogs",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a510c8660a099d84",
+      "variantes": [
+        "P1A5I1S3",
+        "P1A5I3S3",
+        "P1A5I4S3",
+        "P1A5I6S3"
+      ],
+      "grafos": [
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": []
+    }
+  ]
+}

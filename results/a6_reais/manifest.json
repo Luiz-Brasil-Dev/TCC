@@ -1,0 +1,44 @@
+{
+  "rodada": "a6_reais",
+  "modo": "fast",
+  "criada": "2026-11-03T21:01:44-03:00",
+  "legado": false,
+  "descricao": "A6 (DEC-038): reais_grandes sem OgbnArxiv, I4/I6",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T21:01:44-03:00",
+      "comando": "scripts/tcc.py run --rodada a6_reais --continuar --grafos Cora,LastFMAsia,PubMed,CoauthorCS --P 1 --A 6 --I 4,6 --S 3 -j 4 --timeout 14400 --descricao A6 (DEC-038): reais_grandes sem OgbnArxiv, I4/I6",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "85468df44b06ade4",
+      "variantes": [
+        "P1A6I4S3",
+        "P1A6I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "CoauthorCS"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-03T21:01:56-03:00",
+      "comando": "scripts/tcc.py run --rodada a6_reais --continuar --grafos AmazonPhoto,CoauthorPhysics,AmazonComputers --P 1 --A 6 --I 4,6 --S 3 -j 3 --timeout 14400",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "85468df44b06ade4",
+      "variantes": [
+        "P1A6I4S3",
+        "P1A6I6S3"
+      ],
+      "grafos": [
+        "AmazonPhoto",
+        "CoauthorPhysics",
+        "AmazonComputers"
+      ],
+      "optim_args": []
+    }
+  ]
+}

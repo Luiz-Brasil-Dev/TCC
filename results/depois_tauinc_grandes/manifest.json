@@ -1,0 +1,31 @@
+{
+  "rodada": "depois_tauinc_grandes",
+  "modo": "fast",
+  "criada": "2026-11-03T02:02:07-03:00",
+  "legado": false,
+  "descricao": "τ incremental (DEC-032): Email/Polblogs, P1, S2",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T02:02:07-03:00",
+      "comando": "scripts/tcc.py run --rodada depois_tauinc_grandes --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3 --S 2 -j 4 --descricao τ incremental (DEC-032): Email/Polblogs, P1, S2",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "6349c470079b9cee",
+      "variantes": [
+        "P1A1I1S2",
+        "P1A1I2S2",
+        "P1A1I3S2",
+        "P1A2I1S2",
+        "P1A2I2S2",
+        "P1A2I3S2",
+        "P1A3I1S2",
+        "P1A3I2S2",
+        "P1A3I3S2"
+      ],
+      "grafos": [
+        "Email-Eu-core",
+        "Polblogs"
+      ]
+    }
+  ]
+}

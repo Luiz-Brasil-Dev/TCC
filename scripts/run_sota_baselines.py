@@ -48,6 +48,9 @@ MAIN_GRAPHS = (
 
 CPM_GAMMAS = (0.01, 0.1, 1.0)
 
+# Flags do sim nas partições dos baselines (Q e twins); --sim-baselines muda (ex. "--S2").
+BASELINE_SIM_ARGS: list[str] = []
+
 OBJECTIVES: dict[str, str] = {
     "Leiden_Q": "modularity (Leiden)",
     "Leiden_Q_10s": "modularity (Leiden, 10 seeds)",
@@ -366,9 +369,9 @@ def row_from_part(
     )
 
 
-def write_csv(rows: list[Row]) -> None:
-    CSV_OUT.parent.mkdir(parents=True, exist_ok=True)
-    with CSV_OUT.open("w", newline="", encoding="utf-8") as f:
+def write_csv(rows: list[Row], path: Path = CSV_OUT) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(
             [
@@ -472,7 +475,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rodada", default=DEFAULT_RODADA, help=f"rodada de results/ (default {DEFAULT_RODADA})")
     ap.add_argument("--variantes", default=DEFAULT_OUR_VARIANTS, help=f"default {DEFAULT_OUR_VARIANTS}")
+    ap.add_argument("--grafos", help="nomes de Tests/ ou grupos do tcc.py, separados por vírgula (default: todos)")
+    ap.add_argument("--csv", type=Path, default=CSV_OUT, help=f"CSV de saída (default {CSV_OUT})")
+    ap.add_argument("--sem-tex", action="store_true", help="não regravar as tabelas .tex")
+    ap.add_argument("--sim-baselines", default="", help='flags do sim para os baselines (ex. "--S2"; default: variante default)')
     args = ap.parse_args()
+    BASELINE_SIM_ARGS.extend(args.sim_baselines.split())
     sys.path.insert(0, str(ROOT / "scripts"))
     ours = our_methods(args.rodada, args.variantes)
     table_methods = TABLE_METHODS + tuple(slug for slug, _, _ in ours)
@@ -483,6 +491,9 @@ def main() -> int:
             return 1
 
     graphs = discover_graphs()
+    if args.grafos:
+        import tcc
+        graphs = [g.name for g in tcc.resolve_graphs(args.grafos)]
     if not graphs:
         print("No graphs in Tests/", file=sys.stderr)
         return 1
@@ -528,7 +539,7 @@ def main() -> int:
             try:
                 mem, elapsed = run_partition(method, g, SEED)
                 write_partition(part_path, mem)
-                rows.append(row_from_part(method, graph, part_path, [], f"{elapsed:.4f}", "ok"))
+                rows.append(row_from_part(method, graph, part_path, BASELINE_SIM_ARGS, f"{elapsed:.4f}", "ok"))
             except Exception as exc:
                 rows.append(
                     Row(
@@ -557,7 +568,7 @@ def main() -> int:
                 try:
                     mem, elapsed = run_partition(slug, g, SEED, gamma=gamma)
                     write_partition(part_path, mem)
-                    rows.append(row_from_part(slug, graph, part_path, [], f"{elapsed:.4f}", "ok"))
+                    rows.append(row_from_part(slug, graph, part_path, BASELINE_SIM_ARGS, f"{elapsed:.4f}", "ok"))
                 except Exception as exc:
                     rows.append(
                         Row(
@@ -599,7 +610,7 @@ def main() -> int:
                         out_name,
                         graph,
                         part_path,
-                        [],
+                        BASELINE_SIM_ARGS,
                         f"{total_t:.4f}",
                         "ok",
                         nmi_std=nmi_s,
@@ -652,7 +663,10 @@ def main() -> int:
                 continue
             rows.append(row_from_part(slug, graph, part_path, sim_extra, "", "ok"))
 
-    write_csv(rows)
+    write_csv(rows, args.csv)
+    print(f"Wrote {args.csv} ({len(rows)} rows)")
+    if args.sem_tex:
+        return 0
     write_tex_table(
         rows,
         TEX_NMI,
@@ -669,7 +683,6 @@ def main() -> int:
         "tab:sota-ami",
         table_methods,
     )
-    print(f"Wrote {CSV_OUT} ({len(rows)} rows)")
     print(f"Wrote {TEX_NMI} and {TEX_AMI}")
     return 0
 

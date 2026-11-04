@@ -12,13 +12,16 @@ typedef struct {
     InsularityVariant insularity;
     IntegrityVariant integrity;
     InitialPartitionVariant initial;
+    /* M6 (DEC-034; default desde DEC-036): nas Etapas 2 e 5, testar só as comunidades dos vizinhos
+     * rotulados (todas se não houver). 0 = todas as K comunidades (comportamento até DEC-035). */
+    int neighbor_candidates;
 } PartitionerOptions;
 
 #define PARTITIONER_OPTIONS_DEFAULT                                                        \
     {                                                                                      \
         .output_dir = NULL, .debug = 0, .ground_truth_file = NULL,                        \
         .attractivity = ATTRACTIVITY_A1, .insularity = INSULARITY_I1,                       \
-        .integrity = INTEGRITY_S1, .initial = INITIAL_P1                                    \
+        .integrity = INTEGRITY_S1, .initial = INITIAL_P1, .neighbor_candidates = 1          \
     }
 
 /*

@@ -1,0 +1,102 @@
+{
+  "rodada": "s3_reais",
+  "modo": "fast",
+  "criada": "2026-11-03T10:12:08-03:00",
+  "legado": false,
+  "descricao": "S3 (DEC-035): reais_grandes sem OgbnArxiv, P1, A2/A3, I1–I3",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T10:12:08-03:00",
+      "comando": "scripts/tcc.py run --rodada s3_reais --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --P 1 --A 2,3 --I 1,2,3 --S 3 -j 3 --timeout 14400 --descricao S3 (DEC-035): reais_grandes sem OgbnArxiv, P1, A2/A3, I1–I3",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "262bef84cb774bda",
+      "variantes": [
+        "P1A2I1S3",
+        "P1A2I2S3",
+        "P1A2I3S3",
+        "P1A3I1S3",
+        "P1A3I2S3",
+        "P1A3I3S3"
+      ],
+      "grafos": [
+        "Cora",
+        "AmazonPhoto",
+        "LastFMAsia",
+        "AmazonComputers",
+        "CoauthorCS",
+        "PubMed",
+        "CoauthorPhysics"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-03T11:16:58-03:00",
+      "comando": "scripts/tcc.py run --rodada s3_reais --continuar --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --P 1 --A 2,3 --I 1,2,3 --S 3 -j 3 --timeout 14400",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "262bef84cb774bda",
+      "variantes": [
+        "P1A2I1S3",
+        "P1A2I2S3",
+        "P1A2I3S3",
+        "P1A3I1S3",
+        "P1A3I2S3",
+        "P1A3I3S3"
+      ],
+      "grafos": [
+        "Cora",
+        "AmazonPhoto",
+        "LastFMAsia",
+        "AmazonComputers",
+        "CoauthorCS",
+        "PubMed",
+        "CoauthorPhysics"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-03T12:23:47-03:00",
+      "comando": "scripts/tcc.py run --rodada s3_reais --continuar --grafos Cora,LastFMAsia,PubMed,CoauthorCS --P 1 --A 2,3 --I 1,2,3 --S 3 -j 4 --timeout 14400",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "ebe994ff3b72011b",
+      "variantes": [
+        "P1A2I1S3",
+        "P1A2I2S3",
+        "P1A2I3S3",
+        "P1A3I1S3",
+        "P1A3I2S3",
+        "P1A3I3S3"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "CoauthorCS"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-03T13:45:07-03:00",
+      "comando": "scripts/tcc.py run --rodada s3_reais --continuar --grafos AmazonPhoto,CoauthorPhysics,AmazonComputers --P 1 --A 2,3 --I 1,2,3 --S 3 -j 3 --timeout 14400",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "4e1d511492b9bd81",
+      "variantes": [
+        "P1A2I1S3",
+        "P1A2I2S3",
+        "P1A2I3S3",
+        "P1A3I1S3",
+        "P1A3I2S3",
+        "P1A3I3S3"
+      ],
+      "grafos": [
+        "AmazonPhoto",
+        "CoauthorPhysics",
+        "AmazonComputers"
+      ],
+      "optim_args": []
+    }
+  ]
+}

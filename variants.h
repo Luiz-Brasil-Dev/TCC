@@ -10,25 +10,32 @@
  *
  *   P — partição inicial   (P1 default)
  *   A — atratividade τ     (A1 default)
- *   I — insularidade       (I1 default; só Etapa 4)
- *   S — integridade σ      (S1 default)
+ *   I — insularidade       (I1 default; só Etapa 4; I4/I5 = DEC-037)
+ *   S — integridade σ      (S1 default; S3 = DEC-035)
  */
 
 typedef enum {
     ATTRACTIVITY_A1 = 1, /* tvk: triângulos internos; η = t/(t+tmax) */
     ATTRACTIVITY_A2 = 2, /* tvk: igual A1; η = 1/N (empates) */
-    ATTRACTIVITY_A3 = 3  /* tvk: internos + wedges quase-contidos; η = A1 */
+    ATTRACTIVITY_A3 = 3, /* tvk: internos + wedges quase-contidos; η = A1 */
+    ATTRACTIVITY_A4 = 4, /* tvk: só triângulos que contêm v (o_{v,i}); η = A1 (DEC-038) */
+    ATTRACTIVITY_A5 = 5, /* tvk de A4; η = o_{v,k}/Σ_i o_{v,i} − vol_k/vol(R_k) (DEC-038) */
+    ATTRACTIVITY_A6 = 6  /* tvk de A4; η de A2 = 1/#{i : o_{v,i} ≥ o_{v,k}} (DEC-038) */
 } AttractivityVariant;
 
 typedef enum {
     INSULARITY_I1 = 1, /* T_in(from) < T_cross(from,into) */
     INSULARITY_I2 = 2, /* E_in(from) <= e(from,into) */
-    INSULARITY_I3 = 3  /* T_in(from) <= E_tri(from,into) */
+    INSULARITY_I3 = 3, /* T_in(from) <= E_tri(from,into) */
+    INSULARITY_I4 = 4, /* termo nulo: 2m·e(i,j) > vol_i·vol_j; funde com o vizinho de maior excesso (DEC-037) */
+    INSULARITY_I5 = 5, /* ganho de Σ n_k·σ_k (fórmula S3) > 0; funde com o vizinho de maior ganho (DEC-037) */
+    INSULARITY_I6 = 6  /* I4 exigindo T_cross(i,j) > 0 (evidência triangular entre as duas) (DEC-037) */
 } InsularityVariant;
 
 typedef enum {
     INTEGRITY_S1 = 1, /* eficiência Latora–Marchiori E_k */
-    INTEGRITY_S2 = 2  /* densidade ρ_k = 2m_k/(n_k(n_k-1)) */
+    INTEGRITY_S2 = 2, /* densidade ρ_k = 2m_k/(n_k(n_k-1)) */
+    INTEGRITY_S3 = 3  /* fração interna menos esperada: 2m_k/vol_k − vol_k/2m (DEC-035) */
 } IntegrityVariant;
 
 typedef enum {
@@ -50,15 +57,15 @@ typedef struct {
 
 /* "A1", "I3", … — valores fora do enum devolvem "?". */
 static inline const char *variant_code_name(char letter, int value) {
-    static const char *const names[4][4] = {
-        {"?", "P1", "P2", "?"},
-        {"?", "A1", "A2", "A3"},
-        {"?", "I1", "I2", "I3"},
-        {"?", "S1", "S2", "?"},
+    static const char *const names[4][7] = {
+        {"?", "P1", "P2", "?", "?", "?", "?"},
+        {"?", "A1", "A2", "A3", "A4", "A5", "A6"},
+        {"?", "I1", "I2", "I3", "I4", "I5", "I6"},
+        {"?", "S1", "S2", "S3", "?", "?", "?"},
     };
     const char *letters = "PAIS";
     const char *pos = strchr(letters, letter);
-    if (!pos || letter == '\0' || value < 0 || value > 3)
+    if (!pos || letter == '\0' || value < 0 || value > 6)
         return "?";
     return names[pos - letters][value];
 }
@@ -68,15 +75,17 @@ static inline const char *attractivity_name(AttractivityVariant a) { return vari
 static inline const char *insularity_name(InsularityVariant i) { return variant_code_name('I', (int)i); }
 static inline const char *integrity_name(IntegrityVariant s) { return variant_code_name('S', (int)s); }
 
-/* Número de variantes por eixo (P2, A3, I3, S2). */
+/* Número de variantes por eixo (P2, A3, I6, S3). */
 static inline int variant_axis_max(char letter) {
     switch (letter) {
     case 'P':
-    case 'S':
         return 2;
     case 'A':
-    case 'I':
+        return 6;
+    case 'S':
         return 3;
+    case 'I':
+        return 6;
     }
     return 0;
 }

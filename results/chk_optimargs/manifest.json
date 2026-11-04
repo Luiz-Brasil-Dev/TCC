@@ -1,0 +1,25 @@
+{
+  "rodada": "chk_optimargs",
+  "modo": "fast",
+  "criada": "2026-11-03T03:31:05-03:00",
+  "legado": false,
+  "descricao": "teste da sintaxe --optim-args",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T03:31:05-03:00",
+      "comando": "scripts/tcc.py run --rodada chk_optimargs --grafos Karate --variantes P1A3I3S2 --optim-args=--cand-vizinhos --descricao teste da sintaxe --optim-args",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "85750f0323ad63fe",
+      "variantes": [
+        "P1A3I3S2"
+      ],
+      "grafos": [
+        "Karate"
+      ],
+      "optim_args": [
+        "--cand-vizinhos"
+      ]
+    }
+  ]
+}

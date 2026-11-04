@@ -5,6 +5,20 @@
 #include "reader.h"
 #include "variants.h"
 
+/* Bits fraccionários do ponto fixo de η (DEC-031). */
+#define ETA_FIXED_BITS 40
+
+/*
+ * Linha esparsa de tvk de um vértice: só as comunidades com t_{v,k} != 0, sem ordem definida
+ * (DEC-033). Os valores são contagens inteiras guardadas em double, exactas.
+ */
+typedef struct {
+    int nnz;
+    int cap;
+    int *comm;
+    double *val;
+} TvkRow;
+
 /*
  * Estatísticas de uma partição sobre o grafo denso. Vértices com rótulo -1 são ignorados
  * (as arestas/triângulos que os tocam não contam). Mantidas incrementalmente por
@@ -14,6 +28,7 @@ typedef struct {
     int n;               /* |V| do grafo denso (0…n-1) */
     int num_communities; /* K */
     long m;              /* arestas com ambos os extremos rotulados */
+    long m_total;        /* arestas do grafo (fixo; denominador 2m de S3) */
 
     long *internal_edges; /* [K] m_k: arestas internas de C_k */
     long *degree_sum;     /* [K] soma dos graus (no grafo completo) dos membros de C_k */
@@ -22,10 +37,24 @@ typedef struct {
     /* [K] E_k: eficiência global (Latora–Marchiori) do subgrafo induzido por C_k; só preenchido em S1 */
     double *community_efficiency;
 
-    /* [n][K] t_{v,k}: intensidade triangular (A1/A2: triângulos internos; A3: + wedges) */
-    double **tvk;
+    /* [n] t_{v,k} esparso: intensidade triangular (A1/A2: triângulos internos; A3: + wedges;
+     * A4/A5: o_{v,k} = triângulos que contêm v com os outros dois vértices em C_k) */
+    TvkRow *tvk;
+
+    /*
+     * [n] η(v, c(v)) em ponto fixo (round(η · 2^ETA_FIXED_BITS)); 0 se c(v) < 0. eta_total = Σ_v eta_fixed[v].
+     * Mantidos pelos moves (só os vértices cuja linha de tvk mudou são recalculados); τ = eta_total·2^-B / n.
+     * Soma inteira: exacta, independente da ordem, sem deriva (DEC-031). Limite: n < 2^23.
+     */
+    long long *eta_fixed;
+    long long eta_total;
 
     long **inter_edges; /* [K][K] arestas entre C_k e C_j */
+
+    /* [K] vol(R_k) = vol_k + Σ_{j adjacente a k} vol_j (região de C_k); só mantido em A5 (DEC-038) */
+    long *region_vol;
+    /* [K] Σ_{v ∈ C_k} eta_fixed[v] (parte do vértice de A5, para τ_k = max(0, ·)); só mantido em A5 */
+    long long *eta_comm;
 
     long *internal_triangles; /* [K] T_in(k) */
     long **cross_triangles;   /* [K][K] T_cross(k,j): triângulos com 2 vértices numa e 1 na outra */
@@ -35,7 +64,7 @@ typedef struct {
 
     /* Como tvk foi construído e como η deve ser calculada em objective.c */
     AttractivityVariant attractivity;
-    /* S1: σ_k = E_k; S2: σ_k = densidade interna (sem BFS em move) */
+    /* S1: σ_k = E_k; S2: densidade interna; S3: 2m_k/vol_k − vol_k/2m (S2 e S3 sem BFS em move) */
     IntegrityVariant integrity;
 
 } GraphStats;
@@ -43,6 +72,11 @@ typedef struct {
 /* Buffers reutilizáveis para move/trial sem malloc por operação (obrigatório nas funções de move). */
 typedef struct {
     int *tri_per_nbr; /* [max_deg] triângulos internos por vizinho no delta de um vértice */
+    /* Vértices cuja linha de tvk mudou no move corrente (η a recalcular): marca por geração + lista. */
+    unsigned *dirty_mark;
+    unsigned dirty_gen;
+    int *dirty_list;
+    int n_dirty;
     int *bfs_members;
     int *bfs_dist;
     int *bfs_queue;
@@ -78,6 +112,12 @@ void graph_stats_move_vertex_structural(GraphStats *s, GraphStatsWorkspace *w, i
 
 void graph_stats_recompute_efficiency(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg,
                                       Partition *p, int k);
+
+/* t_{v,k} (0 se ausente da linha esparsa). */
+double graph_stats_tvk(const GraphStats *s, int v, int k);
+
+/* Recalcula eta_fixed de todos os vértices e eta_total (O(n + Σ nnz)). */
+void graph_stats_recompute_all_eta(GraphStats *s, const Partition *p);
 
 /* Compara σ/τ com rebuild completo; aborta se |Δ| > tol. Só para diagnóstico. */
 void graph_stats_self_check_objective(GraphStats *s, int **adj, const int *deg, const int *pairs, size_t np,

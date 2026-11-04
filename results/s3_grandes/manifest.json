@@ -1,0 +1,32 @@
+{
+  "rodada": "s3_grandes",
+  "modo": "fast",
+  "criada": "2026-11-03T10:11:17-03:00",
+  "legado": false,
+  "descricao": "S3 (DEC-035): Email/Polblogs, P1",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T10:11:17-03:00",
+      "comando": "scripts/tcc.py run --rodada s3_grandes --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3 --S 3 -j 4 --descricao S3 (DEC-035): Email/Polblogs, P1",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "262bef84cb774bda",
+      "variantes": [
+        "P1A1I1S3",
+        "P1A1I2S3",
+        "P1A1I3S3",
+        "P1A2I1S3",
+        "P1A2I2S3",
+        "P1A2I3S3",
+        "P1A3I1S3",
+        "P1A3I2S3",
+        "P1A3I3S3"
+      ],
+      "grafos": [
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": []
+    }
+  ]
+}

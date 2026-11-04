@@ -46,15 +46,63 @@ static int tri_vertices_in_closed_neighborhood(int v, int ta, int tb, int tc, in
  * O(d_tu + d_tv + d_tw), sem ordenar. Os valores de tvk são inteiros (exatos em double), logo
  * somar 1 três vezes dá o mesmo resultado que somar 3 uma vez.
  */
-static void bump_tvk_for_internal_triangle_signed(double **tvk, int ck, int tu, int tv, int tw, int **adj,
+/* Soma delta em t_{.,c} da linha; insere a entrada se ausente e remove-a quando volta a 0. */
+static void tvk_row_add(TvkRow *r, int c, double delta) {
+
+    for (int i = 0; i < r->nnz; i++) {
+        if (r->comm[i] != c)
+            continue;
+        r->val[i] += delta;
+        if (r->val[i] == 0.0) {
+            r->nnz--;
+            r->comm[i] = r->comm[r->nnz];
+            r->val[i] = r->val[r->nnz];
+        }
+        return;
+    }
+    if (delta == 0.0)
+        return;
+    if (r->nnz == r->cap) {
+        int cap = r->cap ? 2 * r->cap : 4;
+        int *comm = realloc(r->comm, (size_t)cap * sizeof(int));
+        double *val = realloc(r->val, (size_t)cap * sizeof(double));
+        if (!comm || !val) {
+            fprintf(stderr, "graph_stats: falha ao alocar linha de tvk.\n");
+            exit(1);
+        }
+        r->comm = comm;
+        r->val = val;
+        r->cap = cap;
+    }
+    r->comm[r->nnz] = c;
+    r->val[r->nnz] = delta;
+    r->nnz++;
+}
+
+double graph_stats_tvk(const GraphStats *s, int v, int k) {
+
+    const TvkRow *r = &s->tvk[v];
+    for (int i = 0; i < r->nnz; i++) {
+        if (r->comm[i] == k)
+            return r->val[i];
+    }
+    return 0.0;
+}
+
+/* A4/A5: tvk guarda o_{v,i} (triângulos que contêm v com os outros dois em C_i), sem o alcance por N[v]. */
+static inline int own_triangle_tvk(AttractivityVariant a) {
+    return a == ATTRACTIVITY_A4 || a == ATTRACTIVITY_A5 || a == ATTRACTIVITY_A6;
+}
+
+static void bump_tvk_for_internal_triangle_signed(TvkRow *tvk, int ck, int tu, int tv, int tw, int **adj,
                                                   const int *deg, double sign) {
 
     const int tri[3] = {tu, tv, tw};
     for (int t = 0; t < 3; t++) {
         int a = tri[t];
-        tvk[a][ck] += sign;
+        tvk_row_add(&tvk[a], ck, sign);
         for (int i = 0; i < deg[a]; i++)
-            tvk[adj[a][i]][ck] += sign;
+            tvk_row_add(&tvk[adj[a][i]], ck, sign);
     }
 }
 
@@ -130,13 +178,14 @@ static void count_cut_edges_to_internal_triangle_vertices(int n, int **adj, cons
  * presentes (2 vértices numa comunidade, 1 na outra). Três rótulos distintos: ignora.
  */
 static void count_partition_triangles(int n, int **adj, const int *deg, const Partition *p, int C, long *internal_tri,
-                                      long **cross_tri, double **tvk,
+                                      long **cross_tri, TvkRow *tvk,
                                       AttractivityVariant attractivity) {
 
     for (int c = 0; c < C; c++) {
         internal_tri[c] = 0;
         memset(cross_tri[c], 0, (size_t)C * sizeof(long));
     }
+    const int own_tvk = own_triangle_tvk(attractivity);
 
     for (int u = 0; u < n; u++) {
         const int *nu = adj[u];
@@ -156,13 +205,24 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
                 int cv = p->community[v];
                 int cw = p->community[w];
 
+                /* A4/A5: o_{x,c} conta o par oposto a x quando os dois estão em C_c (o rótulo de x não importa). */
+                if (own_tvk) {
+                    if (cv >= 0 && cv == cw)
+                        tvk_row_add(&tvk[u], cv, 1.0);
+                    if (cu >= 0 && cu == cw)
+                        tvk_row_add(&tvk[v], cu, 1.0);
+                    if (cu >= 0 && cu == cv)
+                        tvk_row_add(&tvk[w], cu, 1.0);
+                }
+
                 if (cu < 0 || cv < 0 || cw < 0)
                     continue;
 
                 if (cu == cv && cv == cw) {
                     int ck = cu;
                     internal_tri[ck]++;
-                    bump_tvk_for_internal_triangle_signed(tvk, ck, u, v, w, adj, deg, 1.0);
+                    if (!own_tvk)
+                        bump_tvk_for_internal_triangle_signed(tvk, ck, u, v, w, adj, deg, 1.0);
                 } else if (cu != cv && cv != cw && cu != cw) {
                     continue;
                 } else {
@@ -188,7 +248,7 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
                         int overlap =
                             tri_vertices_in_closed_neighborhood(singleton, u, v, w, adj, deg);
                         if (overlap > 0)
-                            tvk[singleton][k2] += (double)overlap;
+                            tvk_row_add(&tvk[singleton], k2, (double)overlap);
                     }
                 }
             }
@@ -283,10 +343,13 @@ void graph_stats_workspace_init(GraphStatsWorkspace *w, int n, int max_deg) {
     memset(w, 0, sizeof(*w));
     w->n_cap = n;
     w->tri_per_nbr = malloc((size_t)(max_deg > 0 ? max_deg : 1) * sizeof(int));
+    w->dirty_mark = calloc((size_t)n, sizeof(unsigned));
+    w->dirty_list = malloc((size_t)n * sizeof(int));
+    w->dirty_gen = 1;
     w->bfs_members = malloc((size_t)n * sizeof(int));
     w->bfs_dist = malloc((size_t)n * sizeof(int));
     w->bfs_queue = malloc((size_t)n * sizeof(int));
-    if (!w->tri_per_nbr || !w->bfs_members || !w->bfs_dist || !w->bfs_queue) {
+    if (!w->tri_per_nbr || !w->dirty_mark || !w->dirty_list || !w->bfs_members || !w->bfs_dist || !w->bfs_queue) {
         fprintf(stderr, "graph_stats_workspace_init: falha ao alocar.\n");
         exit(1);
     }
@@ -295,6 +358,8 @@ void graph_stats_workspace_init(GraphStatsWorkspace *w, int n, int max_deg) {
 void graph_stats_workspace_free(GraphStatsWorkspace *w) {
 
     free(w->tri_per_nbr);
+    free(w->dirty_mark);
+    free(w->dirty_list);
     free(w->bfs_members);
     free(w->bfs_dist);
     free(w->bfs_queue);
@@ -309,7 +374,7 @@ void graph_stats_workspace_reset_diag(GraphStatsWorkspace *w) {
 void graph_stats_recompute_efficiency(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg,
                                       Partition *p, int k) {
 
-    if (s->integrity == INTEGRITY_S2)
+    if (s->integrity != INTEGRITY_S1)
         return;
 
     if (k < 0 || k >= s->num_communities)
@@ -320,9 +385,60 @@ void graph_stats_recompute_efficiency(GraphStats *s, GraphStatsWorkspace *w, int
                                                              w->bfs_members, w->bfs_dist, w->bfs_queue);
 }
 
+static long long vertex_eta_fixed(const GraphStats *s, const Partition *p, int x) {
+
+    int c = p->community[x];
+    if (c < 0)
+        return 0;
+    return llround(ldexp(objective_engagement(s, x, c, s->num_communities), ETA_FIXED_BITS));
+}
+
+void graph_stats_recompute_all_eta(GraphStats *s, const Partition *p) {
+
+    long long total = 0;
+    for (int x = 0; x < s->n; x++) {
+        s->eta_fixed[x] = vertex_eta_fixed(s, p, x);
+        total += s->eta_fixed[x];
+    }
+    s->eta_total = total;
+    if (s->attractivity == ATTRACTIVITY_A5) {
+        memset(s->eta_comm, 0, (size_t)(s->num_communities > 0 ? s->num_communities : 1) * sizeof(long long));
+        for (int x = 0; x < s->n; x++) {
+            if (p->community[x] >= 0)
+                s->eta_comm[p->community[x]] += s->eta_fixed[x];
+        }
+    }
+}
+
+/* Marca x para recálculo de η no fim do move corrente (uma vez por move). */
+static inline void mark_eta_dirty(GraphStatsWorkspace *w, int x) {
+
+    if (w->dirty_mark[x] != w->dirty_gen) {
+        w->dirty_mark[x] = w->dirty_gen;
+        w->dirty_list[w->n_dirty++] = x;
+    }
+}
+
+static void refresh_dirty_eta(GraphStats *s, GraphStatsWorkspace *w, const Partition *p) {
+
+    for (int i = 0; i < w->n_dirty; i++) {
+        int x = w->dirty_list[i];
+        long long e = vertex_eta_fixed(s, p, x);
+        s->eta_total += e - s->eta_fixed[x];
+        if (s->attractivity == ATTRACTIVITY_A5 && p->community[x] >= 0)
+            s->eta_comm[p->community[x]] += e - s->eta_fixed[x];
+        s->eta_fixed[x] = e;
+    }
+    w->n_dirty = 0;
+    if (++w->dirty_gen == 0) {
+        memset(w->dirty_mark, 0, (size_t)w->n_cap * sizeof(unsigned));
+        w->dirty_gen = 1;
+    }
+}
+
 /* Triângulo não interno com rótulos cu, cv, cw >= 0: só conta se forem exactamente dois rótulos. */
-static void apply_cross_triangle_delta(GraphStats *s, int **adj, const int *deg, int tu, int tv, int tw, int cu,
-                                       int cv, int cw, double sign) {
+static void apply_cross_triangle_delta(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, int tu,
+                                       int tv, int tw, int cu, int cv, int cw, double sign) {
 
     if (cu != cv && cv != cw && cu != cw)
         return;
@@ -347,8 +463,10 @@ static void apply_cross_triangle_delta(GraphStats *s, int **adj, const int *deg,
 
     if (s->attractivity == ATTRACTIVITY_A3) {
         int overlap = tri_vertices_in_closed_neighborhood(singleton, tu, tv, tw, adj, deg);
-        if (overlap > 0)
-            s->tvk[singleton][k2] += sign * (double)overlap;
+        if (overlap > 0) {
+            tvk_row_add(&s->tvk[singleton], k2, sign * (double)overlap);
+            mark_eta_dirty(w, singleton);
+        }
     }
 }
 
@@ -372,6 +490,35 @@ static void delta_triangles_at_vertex(GraphStats *s, GraphStatsWorkspace *w, int
 
     const int *nv = adj[v];
     int dv = deg[v];
+    const int own_tvk = own_triangle_tvk(s->attractivity);
+
+    /*
+     * A4/A5: no triângulo {v,a,b}, o rótulo de v só entra em o_{a,cv} (par v,b) e o_{b,cv} (par v,a);
+     * o_{v,·} depende só dos rótulos de a e b e não muda. Os rótulos de a e b podem ser -1.
+     */
+    if (own_tvk) {
+        for (int i = 0; i < dv; i++) {
+            int a = nv[i];
+            int ca = p->community[a];
+            for (int j = i + 1; j < dv; j++) {
+                int b = nv[j];
+                int cb = p->community[b];
+                if (ca != cv && cb != cv)
+                    continue;
+                if (!sorted_contains(adj[a], deg[a], b))
+                    continue;
+                if (cb == cv) {
+                    tvk_row_add(&s->tvk[a], cv, sign);
+                    mark_eta_dirty(w, a);
+                }
+                if (ca == cv) {
+                    tvk_row_add(&s->tvk[b], cv, sign);
+                    mark_eta_dirty(w, b);
+                }
+            }
+        }
+    }
+
     int *per_nbr = w->tri_per_nbr;
     memset(per_nbr, 0, (size_t)dv * sizeof(int));
     long t_int = 0;
@@ -393,7 +540,7 @@ static void delta_triangles_at_vertex(GraphStats *s, GraphStatsWorkspace *w, int
                 per_nbr[j]++;
                 t_int++;
             } else {
-                apply_cross_triangle_delta(s, adj, deg, v, a, b, cv, ca, cb, sign);
+                apply_cross_triangle_delta(s, w, adj, deg, v, a, b, cv, ca, cb, sign);
             }
         }
     }
@@ -403,20 +550,46 @@ static void delta_triangles_at_vertex(GraphStats *s, GraphStatsWorkspace *w, int
 
     s->internal_triangles[cv] += (long)sign * t_int;
 
-    double **tvk = s->tvk;
+    if (own_tvk)
+        return;
+
+    TvkRow *tvk = s->tvk;
     double st = sign * (double)t_int;
-    tvk[v][cv] += st;
-    for (int i = 0; i < dv; i++)
-        tvk[nv[i]][cv] += st;
+    tvk_row_add(&tvk[v], cv, st);
+    mark_eta_dirty(w, v);
+    for (int i = 0; i < dv; i++) {
+        tvk_row_add(&tvk[nv[i]], cv, st);
+        mark_eta_dirty(w, nv[i]);
+    }
 
     for (int i = 0; i < dv; i++) {
         if (per_nbr[i] == 0)
             continue;
         int a = nv[i];
         double sa = sign * (double)per_nbr[i];
-        tvk[a][cv] += sa;
-        for (int k = 0; k < deg[a]; k++)
-            tvk[adj[a][k]][cv] += sa;
+        tvk_row_add(&tvk[a], cv, sa);
+        for (int k = 0; k < deg[a]; k++) {
+            tvk_row_add(&tvk[adj[a][k]], cv, sa);
+            mark_eta_dirty(w, adj[a][k]);
+        }
+    }
+}
+
+/* A5: C_k e C_j passam a ser (sign = +1) ou deixam de ser (−1) adjacentes. */
+static void region_adjacency_change(GraphStats *s, int k, int j, long sign) {
+
+    s->region_vol[k] += sign * s->degree_sum[j];
+    s->region_vol[j] += sign * s->degree_sum[k];
+}
+
+/* A5: vol_k muda em delta (chamar depois de alterar degree_sum[k]); afeta a região de C_k e das adjacentes. */
+static void region_volume_change(GraphStats *s, int k, long delta) {
+
+    s->region_vol[k] += delta;
+    const long *row = s->inter_edges[k];
+    for (int j = 0; j < s->num_communities; j++) {
+        if (j != k && row[j] > 0)
+            s->region_vol[j] += delta;
     }
 }
 
@@ -439,8 +612,11 @@ static void update_edges_for_vertex_community(GraphStats *s, int **adj, const in
         if (c_v == cu)
             s->internal_edges[c_v] += edge_sign;
         else {
+            long before = s->inter_edges[c_v][cu];
             s->inter_edges[c_v][cu] += edge_sign;
             s->inter_edges[cu][c_v] += edge_sign;
+            if (s->attractivity == ATTRACTIVITY_A5 && (before == 0) != (s->inter_edges[c_v][cu] == 0))
+                region_adjacency_change(s, c_v, cu, before == 0 ? 1 : -1);
         }
         s->m += edge_sign;
     }
@@ -466,17 +642,29 @@ void graph_stats_move_vertex_structural(GraphStats *s, GraphStatsWorkspace *w, i
         update_edges_for_vertex_community(s, adj, deg, p, v, old_c, -1);
         s->community_size[old_c]--;
         s->degree_sum[old_c] -= deg[v];
+        if (s->attractivity == ATTRACTIVITY_A5) {
+            region_volume_change(s, old_c, -(long)deg[v]);
+            s->eta_comm[old_c] -= s->eta_fixed[v];
+        }
     }
 
     p->community[v] = new_c;
+    if (s->attractivity == ATTRACTIVITY_A5 && new_c >= 0)
+        s->eta_comm[new_c] += s->eta_fixed[v];
 
     if (new_c >= 0) {
         update_edges_for_vertex_community(s, adj, deg, p, v, new_c, 1);
         s->community_size[new_c]++;
         s->degree_sum[new_c] += deg[v];
+        if (s->attractivity == ATTRACTIVITY_A5)
+            region_volume_change(s, new_c, (long)deg[v]);
     }
 
     delta_triangles_at_vertex(s, w, adj, deg, p, v, 1.0);
+
+    /* η de v muda com o rótulo; η dos vértices cuja linha de tvk mudou foi marcado nos deltas. */
+    mark_eta_dirty(w, v);
+    refresh_dirty_eta(s, w, p);
 }
 
 void graph_stats_move_vertex(GraphStats *s, GraphStatsWorkspace *w, int **adj, const int *deg, Partition *p, int v,
@@ -643,7 +831,9 @@ void graph_stats_compact_labels(GraphStats *s, GraphStatsWorkspace *w, int **adj
     int *community_size = calloc((size_t)new_C, sizeof(int));
     double *community_efficiency = calloc((size_t)new_C, sizeof(double));
     long *internal_triangles = calloc((size_t)new_C, sizeof(long));
-    if (!internal_edges || !degree_sum || !community_size || !community_efficiency || !internal_triangles) {
+    long *region_vol = calloc((size_t)(new_C > 0 ? new_C : 1), sizeof(long));
+    if (!internal_edges || !degree_sum || !community_size || !community_efficiency || !internal_triangles ||
+        !region_vol) {
         fprintf(stderr, "graph_stats_compact_labels: falha ao alocar.\n");
         exit(1);
     }
@@ -657,6 +847,7 @@ void graph_stats_compact_labels(GraphStats *s, GraphStatsWorkspace *w, int **adj
         community_size[nc] = s->community_size[c];
         community_efficiency[nc] = s->community_efficiency[c];
         internal_triangles[nc] = s->internal_triangles[c];
+        region_vol[nc] = s->region_vol[c];
     }
 
     free(s->internal_edges);
@@ -664,7 +855,11 @@ void graph_stats_compact_labels(GraphStats *s, GraphStatsWorkspace *w, int **adj
     free(s->community_size);
     free(s->community_efficiency);
     free(s->internal_triangles);
+    free(s->region_vol);
+    free(s->eta_comm);
+    s->eta_comm = calloc((size_t)(new_C > 0 ? new_C : 1), sizeof(long long));
     s->internal_edges = internal_edges;
+    s->region_vol = region_vol;
     s->degree_sum = degree_sum;
     s->community_size = community_size;
     s->community_efficiency = community_efficiency;
@@ -674,22 +869,23 @@ void graph_stats_compact_labels(GraphStats *s, GraphStatsWorkspace *w, int **adj
     s->cross_triangles = remap_square_matrix(s->cross_triangles, old_C, old_to_new, new_C);
     s->cross_triangle_cut_edges = remap_square_matrix(s->cross_triangle_cut_edges, old_C, old_to_new, new_C);
 
+    /* Linhas esparsas: só renumera as comunidades (uma comunidade removida está vazia, logo sem entradas). */
     for (int v = 0; v < s->n; v++) {
-        double *row = calloc((size_t)new_C, sizeof(double));
-        if (!row) {
-            fprintf(stderr, "graph_stats_compact_labels: falha ao alocar.\n");
-            exit(1);
+        TvkRow *r = &s->tvk[v];
+        for (int i = 0; i < r->nnz; i++) {
+            int nc = old_to_new[r->comm[i]];
+            if (nc < 0) {
+                fprintf(stderr, "graph_stats_compact_labels: tvk de comunidade removida não nulo.\n");
+                exit(1);
+            }
+            r->comm[i] = nc;
         }
-        for (int c = 0; c < old_C; c++) {
-            int nc = old_to_new[c];
-            if (nc >= 0)
-                row[nc] = s->tvk[v][c];
-        }
-        free(s->tvk[v]);
-        s->tvk[v] = row;
     }
 
     s->num_communities = new_C;
+
+    /* η depende de K (A2 conta colunas), então recalcula todos uma vez por compactação. */
+    graph_stats_recompute_all_eta(s, p);
 
     if (recompute_efficiency) {
         for (int k = 0; k < new_C; k++) {
@@ -714,6 +910,10 @@ void graph_stats_assert_matches_rebuild(GraphStats *s, int **adj, const int *deg
         assert(s->internal_edges[k] == ref.internal_edges[k]);
         assert(s->degree_sum[k] == ref.degree_sum[k]);
         assert(s->community_size[k] == ref.community_size[k]);
+        if (s->attractivity == ATTRACTIVITY_A5) {
+            assert(s->region_vol[k] == ref.region_vol[k]);
+            assert(s->eta_comm[k] == ref.eta_comm[k]);
+        }
         if (check_efficiency)
             assert(s->community_efficiency[k] == ref.community_efficiency[k]);
         for (int j = 0; j < C; j++) {
@@ -724,9 +924,12 @@ void graph_stats_assert_matches_rebuild(GraphStats *s, int **adj, const int *deg
         }
     }
     for (int v = 0; v < s->n; v++) {
-        for (int k = 0; k < C; k++)
-            assert(s->tvk[v][k] == ref.tvk[v][k]);
+        assert(s->tvk[v].nnz == ref.tvk[v].nnz);
+        for (int i = 0; i < s->tvk[v].nnz; i++)
+            assert(s->tvk[v].val[i] == graph_stats_tvk(&ref, v, s->tvk[v].comm[i]));
+        assert(s->eta_fixed[v] == ref.eta_fixed[v]);
     }
+    assert(s->eta_total == ref.eta_total);
     free_graph_stats(&ref);
 }
 #endif
@@ -741,7 +944,13 @@ void graph_stats_self_check_objective(GraphStats *s, int **adj, const int *deg, 
                                                         s->integrity);
     double sig_ref, tau_ref;
     objective_metrics(&rebuilt, p, &sig_ref, &tau_ref);
+    long long eta_ref = rebuilt.eta_total;
     free_graph_stats(&rebuilt);
+
+    if (s->eta_total != eta_ref) {
+        fprintf(stderr, "graph_stats_self_check_objective: eta_total live=%lld ref=%lld\n", s->eta_total, eta_ref);
+        exit(1);
+    }
 
     if (fabs(sig_live - sig_ref) > tol || fabs(tau_live - tau_ref) > tol) {
         fprintf(stderr,
@@ -771,9 +980,11 @@ GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, in
         inter_edges[i] = calloc((size_t)C, sizeof(long));
     }
 
-    double **tvk = malloc((size_t)n * sizeof(double *));
-    for (int i = 0; i < n; i++)
-        tvk[i] = calloc((size_t)C, sizeof(double));
+    TvkRow *tvk = calloc((size_t)(n > 0 ? n : 1), sizeof(TvkRow));
+    if (!tvk) {
+        fprintf(stderr, "graph_stats: falha ao alocar tvk.\n");
+        exit(1);
+    }
 
     count_partition_triangles(n, adj, deg, p, C, internal_tri, cross_tri, tvk,
                               attractivity);
@@ -808,6 +1019,16 @@ GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, in
         m++;
     }
 
+    /* vol(R_k): só em A5 (O(K²) uma vez; depois mantido pelos moves). */
+    long *region_vol = calloc((size_t)(C > 0 ? C : 1), sizeof(long));
+    for (int k = 0; k < C && attractivity == ATTRACTIVITY_A5; k++) {
+        region_vol[k] = degree_sum[k];
+        for (int j = 0; j < C; j++) {
+            if (j != k && inter_edges[k][j] > 0)
+                region_vol[k] += degree_sum[j];
+        }
+    }
+
     double *community_efficiency = calloc((size_t)C, sizeof(double));
     if (!community_efficiency) {
         fprintf(stderr, "graph_stats: falha ao alocar community_efficiency.\n");
@@ -821,17 +1042,27 @@ GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, in
     s.n = n;
     s.num_communities = C;
     s.m = m;
+    s.m_total = (long)np;
     s.internal_edges = internal_edges;
     s.degree_sum = degree_sum;
     s.community_size = community_size;
     s.community_efficiency = community_efficiency;
     s.tvk = tvk;
     s.inter_edges = inter_edges;
+    s.region_vol = region_vol;
     s.internal_triangles = internal_tri;
     s.cross_triangles = cross_tri;
     s.cross_triangle_cut_edges = cross_cut_tri;
     s.attractivity = attractivity;
     s.integrity = integrity;
+
+    s.eta_comm = calloc((size_t)(C > 0 ? C : 1), sizeof(long long));
+    s.eta_fixed = malloc((size_t)(n > 0 ? n : 1) * sizeof(long long));
+    if (!s.eta_fixed) {
+        fprintf(stderr, "graph_stats: falha ao alocar eta_fixed.\n");
+        exit(1);
+    }
+    graph_stats_recompute_all_eta(&s, p);
 
     return s;
 }
@@ -879,8 +1110,10 @@ GraphStats compute_graph_stats(const char *edges_file, Partition *p, Attractivit
 void free_graph_stats(GraphStats *s) {
 
     if (s->tvk) {
-        for (int i = 0; i < s->n; i++)
-            free(s->tvk[i]);
+        for (int i = 0; i < s->n; i++) {
+            free(s->tvk[i].comm);
+            free(s->tvk[i].val);
+        }
         free(s->tvk);
     }
 
@@ -893,6 +1126,9 @@ void free_graph_stats(GraphStats *s) {
     free(s->cross_triangles);
     free(s->cross_triangle_cut_edges);
 
+    free(s->eta_fixed);
+    free(s->eta_comm);
+    free(s->region_vol);
     free(s->internal_triangles);
     free(s->internal_edges);
     free(s->degree_sum);

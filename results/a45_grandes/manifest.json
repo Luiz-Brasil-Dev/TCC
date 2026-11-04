@@ -1,0 +1,31 @@
+{
+  "rodada": "a45_grandes",
+  "modo": "fast",
+  "criada": "2026-11-03T20:12:01-03:00",
+  "legado": false,
+  "descricao": "A4/A5 (DEC-038): Email/Polblogs, P1, S3",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T20:12:01-03:00",
+      "comando": "scripts/tcc.py run --rodada a45_grandes --continuar --grafos Email-Eu-core,Polblogs --P 1 --A 4,5 --I 1,3,4,6 --S 3 -j 4 --descricao A4/A5 (DEC-038): Email/Polblogs, P1, S3",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "9234b1c2509a1275",
+      "variantes": [
+        "P1A4I1S3",
+        "P1A4I3S3",
+        "P1A4I4S3",
+        "P1A4I6S3",
+        "P1A5I1S3",
+        "P1A5I3S3",
+        "P1A5I4S3",
+        "P1A5I6S3"
+      ],
+      "grafos": [
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": []
+    }
+  ]
+}

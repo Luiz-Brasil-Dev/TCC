@@ -10,7 +10,7 @@ all: optim sim eval_nmi
 optim: optim.o partitioner.o $(OBJS_COMMON)
 	$(CC) $(CFLAGS) -o $@ $^ -lm
 
-sim: sim.o $(OBJS_COMMON)
+sim: sim.o tau_alt.o $(OBJS_COMMON)
 	$(CC) $(CFLAGS) -o $@ $^ -lm
 
 eval_nmi: eval_nmi.o reader.o util.o

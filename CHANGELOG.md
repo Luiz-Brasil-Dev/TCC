@@ -2,6 +2,31 @@
 
 Histórico de mudanças do particionador. Entradas anteriores a 2026-10-26 foram reconstruídas a partir do histórico do git (mensagens de commit e diffs). Decisões detalhadas em [docs/decisoes.md](docs/decisoes.md).
 
+## [Não commitado] — Atratividades A4, A5 e A6, em teste (2026-11-03)
+
+- A6: η de A2 (ranking) com o t_{v,k} de triângulos próprios de A4 (DEC-038).
+
+- A4: t_{v,k} só com triângulos que contêm v; η de A1. A5: fração própria menos vol_k/vol(R_k), com R_k = C_k e as comunidades adjacentes (DEC-038). A1–A3 e o default inalterados.
+
+## [Não commitado] — Atratividades candidatas, só avaliação (2026-11-03)
+
+- `sim --tau-alt` imprime τ e twins de atratividades candidatas com triângulos próprios e/ou termo nulo (`tau_alt.c`). Só avaliação: o `optim` não usa, e a saída do `sim` sem a flag não muda. Investigação em `docs/investigacoes.md` (INV-003, INV-004).
+
+## [Não commitado] — S3, M6 default e insularidades I4–I6 (2026-11-03)
+
+- Integridade S3 = 2m_k/vol_k − vol_k/2m (DEC-035).
+- M6 passa a ser o default; `--cand-todas` reproduz o comportamento anterior (DEC-036).
+- Insularidades I4 (termo nulo), I5 (ganho de S3) e I6 (termo nulo com triângulo cruzado) (DEC-037). Nos grafos reais grandes, K cai de centenas para 11–50 e o AMI sobe de 0,05 a 0,14; LastFMAsia supera o Leiden.
+- Investigação em `docs/investigacoes.md` (INV-002). `tcc.py` aceita S3 e I4–I6.
+
+## [Não commitado] — τ incremental, `tvk` esparso, heaps, M6 e grafos reais grandes (2026-11-03)
+
+- τ mantido incrementalmente em ponto fixo (DEC-032). Muda só desempates exatos em A2; LFR com n = 4.000 cai de 423 s para 1,2 s.
+- `tvk` esparso, heaps com o mesmo desempate e índice de membros dinâmico (DEC-033). Partições idênticas.
+- Opção `--cand-vizinhos` (M6, DEC-034): Etapas 2 e 5 testam só as comunidades dos vizinhos. Default inalterado. +0,020 de AMI médio nos grafos reais grandes.
+- `scripts/tcc.py run --optim-args=…` e `scripts/run_sota_baselines.py --grafos/--csv/--sem-tex/--sim-baselines=…`.
+- Primeira rodada nos grafos reais grandes (DEC-031) contra os SOTA: `experiments/sota_reais_grandes.csv`. Investigação da fragmentação em `docs/investigacoes.md` (INV-001).
+
 ## [Não commitado] — `tvk` agregado por vértice (2026-11-03)
 
 - `delta_triangles_at_vertex` agrega a atualização de `tvk` de todos os triângulos internos de v: O(d_v + Σ_a d_a) em vez de O(t_v·Δ) (DEC-030). Partições idênticas; S2 1,5–2,2× mais rápido nos grafos grandes. Detalhes em [docs/desempenho.md](docs/desempenho.md).

@@ -1,0 +1,47 @@
+{
+  "rodada": "chk_a45build_rapido",
+  "modo": "fast",
+  "criada": "2026-11-03T20:10:56-03:00",
+  "legado": false,
+  "descricao": "Checagem: binário com A4/A5 não muda A2/A3 (I1–I5, S3)",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T20:10:56-03:00",
+      "comando": "scripts/tcc.py run --rodada chk_a45build_rapido --grafos rapido --P 1 --A 2,3 --I 1,2,3,4,5 --S 3 -j 2 --descricao Checagem: binário com A4/A5 não muda A2/A3 (I1–I5, S3)",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "9234b1c2509a1275",
+      "variantes": [
+        "P1A2I1S3",
+        "P1A2I2S3",
+        "P1A2I3S3",
+        "P1A2I4S3",
+        "P1A2I5S3",
+        "P1A3I1S3",
+        "P1A3I2S3",
+        "P1A3I3S3",
+        "P1A3I4S3",
+        "P1A3I5S3"
+      ],
+      "grafos": [
+        "Karate",
+        "Dolphins",
+        "LFR1",
+        "LFR3",
+        "LFR4",
+        "F1",
+        "F3",
+        "F10",
+        "F11",
+        "F12",
+        "F17",
+        "F20",
+        "F22",
+        "F24",
+        "Polbooks",
+        "Football"
+      ],
+      "optim_args": []
+    }
+  ]
+}

@@ -29,6 +29,7 @@ import itertools
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -44,9 +45,9 @@ SIM = ROOT / "sim"
 EVAL_NMI = ROOT / "eval_nmi"
 PLOT = ROOT / "plot_partition.py"
 
-AXES = {"P": (1, 2), "A": (1, 2, 3), "I": (1, 2, 3), "S": (1, 2)}
+AXES = {"P": (1, 2), "A": (1, 2, 3, 4, 5, 6), "I": (1, 2, 3, 4, 5, 6), "S": (1, 2, 3)}
 DEFAULT_VARIANT = "P1A1I1S1"
-CODE_RE = re.compile(r"^P([12])A([123])I([123])S([12])$")
+CODE_RE = re.compile(r"^P([12])A([1-6])I([1-6])S([123])$")
 
 # Grupos de grafos (nomes de pastas em Tests/).
 GROUPS: dict[str, list[str]] = {
@@ -56,6 +57,9 @@ GROUPS: dict[str, list[str]] = {
     # Regressão rápida (~10 s para as 36 variantes).
     "rapido": ["Karate", "Dolphins", "LFR1", "LFR3", "LFR4", "F1", "F3", "F10", "F11", "F12", "F17",
                "F20", "F22", "F24", "Polbooks", "Football"],
+    # Grafos reais maiores, em ordem crescente de n (DEC-031).
+    "reais_grandes": ["Cora", "AmazonPhoto", "LastFMAsia", "AmazonComputers", "CoauthorCS", "PubMed",
+                      "CoauthorPhysics", "OgbnArxiv"],
 }
 
 SUMMARY_FIELDS = ["variante", "P", "A", "I", "S", "grafo", "modo", "status", "segundos", "n", "K",
@@ -278,10 +282,11 @@ def plot(edges: Path, part: Path, png: Path, title: str) -> None:
                    cwd=ROOT, capture_output=True, env={**os.environ, "MPLBACKEND": "Agg"})
 
 
-def run_one(graph: Graph, code: str, d: Path, mode: str, plots: bool, timeout: float | None) -> dict:
+def run_one(graph: Graph, code: str, d: Path, mode: str, plots: bool, timeout: float | None,
+            optim_args: list[str] | None = None) -> dict:
     run_dir = d / code / graph.name
     run_dir.mkdir(parents=True, exist_ok=True)
-    cmd = [str(OPTIM), str(graph.edges), str(run_dir), *code_flags(code)]
+    cmd = [str(OPTIM), str(graph.edges), str(run_dir), *code_flags(code), *(optim_args or [])]
     if mode == "debug":
         cmd.append("--debug")
     v = parse_code(code)
@@ -320,8 +325,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     graphs = resolve_graphs(args.grafos)
     mode = "debug" if args.debug else "fast"
     d = rodada_dir(args.rodada)
+    optim_args = shlex.split(args.optim_args) if args.optim_args else []
 
     manifest = load_manifest(d)
+    if manifest and manifest.get("invocacoes") and manifest["invocacoes"][0].get("optim_args", []) != optim_args:
+        raise SystemExit(f"A rodada {args.rodada} usou --optim-args diferentes; não misturar.")
     if manifest and not args.continuar:
         raise SystemExit(f"A rodada {args.rodada} já existe. Use --continuar para acrescentar/retomar, "
                          "ou escolha outro nome.")
@@ -334,6 +342,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     manifest["invocacoes"].append({
         "data": now_iso(), "comando": " ".join(sys.argv), **git_info(),
         "optim_sha256": file_sha256(OPTIM), "variantes": codes, "grafos": [g.name for g in graphs],
+        "optim_args": optim_args,
     })
     save_manifest(d, manifest)
 
@@ -349,7 +358,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     failures = 0
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        futures = {pool.submit(run_one, g, c, d, mode, args.plots, args.timeout): (g, c) for g, c in todo}
+        futures = {pool.submit(run_one, g, c, d, mode, args.plots, args.timeout, optim_args): (g, c) for g, c in todo}
         for i, fut in enumerate(as_completed(futures), 1):
             m = fut.result()
             ok = m["status"] == "ok"
@@ -439,6 +448,8 @@ def main() -> int:
     r.add_argument("--continuar", action="store_true", help="retoma/acrescenta a uma rodada existente")
     r.add_argument("--timeout", type=float, default=None, help="limite em segundos por execução")
     r.add_argument("--descricao", help="texto livre gravado no manifest (só na criação)")
+    r.add_argument("--optim-args", help="flags extras repassadas ao optim (ex. \"--cand-vizinhos\"); "
+                                        "gravadas no manifest; uma rodada não mistura valores")
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("compare", help="compara duas rodadas")

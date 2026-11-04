@@ -2,6 +2,8 @@
 
 Documento de passagem entre sessões (2026-11-03). Objetivo do próximo passo: avaliar o particionador em cenários reais **com ground truth** e n na casa de dezenas de milhares. Este arquivo reúne o que já se sabe para planejar esses testes. Estado do código: branch `otimizacoes-estatisticas`, commit `427d397`.
 
+> **Situação em 2026-11-03 (fim do dia):** o bloqueio de escala foi resolvido em boa parte (τ incremental, DEC-032; `tvk` esparso e heaps, DEC-033; candidatas restritas opcionais, DEC-034). As 3 variantes rodaram nos 7 grafos reais com GT até 34 mil vértices, em 0,1 s a 39 min (o tempo depende da densidade). OgbnArxiv não terminou. **Na qualidade, ficamos abaixo dos SOTA em todos os 7 grafos** (melhor AMI médio 0,404 contra 0,519 do Leiden). A causa foi investigada em [investigacoes.md › INV-001](investigacoes.md#inv-001--por-que-o-método-fragmenta-os-grafos-reais-grandes): twins com S2 premia a fragmentação. Próximo passo proposto: integridade S3 com termo nulo (Pendência 9 em [decisoes.md](decisoes.md#pendências-e-questões-em-aberto)).
+
 ---
 
 ## 1. Variantes escolhidas
@@ -42,6 +44,8 @@ Nos grafos pequenos (K ≤ 30) esse termo era só ~18%; em escala ele domina. O 
 
 ### O que precisa mudar antes dos testes grandes
 
+> **Atualização 2026-11-03:** o item 1 (τ incremental) foi feito em ponto fixo (DEC-032). LFR com n = 4.000 caiu de 423 s para 1,2 s; n = 32.000 leva 89–124 s com 503 MB, e o crescimento agora é pouco acima de n². As três variantes escolhidas não mudaram de partição. O que falta para ficar abaixo de n² (M1–M6: `tvk` esparso, filas bucket, CSR, σ incremental e candidatas restritas nas Etapas 2/5) está em [desempenho.md › Melhorias possíveis](desempenho.md#melhorias-possíveis). A lista abaixo é a original.
+
 1. **τ incremental (obrigatório).** τ = (1/n) Σ_v η(v, c(v)). Um move de v só altera `tvk[x][·]` para x a distância ≤ 2 de v, nas comunidades de origem e destino. Basta manter η por vértice (e talvez o top-2 de `tvk[x][·]` por vértice, para obter t_max em O(1)) e atualizar só os afetados: O(|N²(v)|) por trial em vez de O(n·K). σ em S2 já é O(1) por comunidade, mas a soma Σ_k também é O(K) e pode ser mantida da mesma forma.
    - **Atenção (DEC-018):** a soma incremental muda a ordem das operações de ponto flutuante. O twins pode diferir nos últimos bits e inverter comparações `>`, alterando partições. É uma mudança que exige **DEC própria e nova rodada** de todas as variantes escolhidas. Antes de aceitar, comparar com `tcc.py compare` e quantificar quantas partições mudam (espera-se poucas ou nenhuma). Alternativa mais segura: somas compensadas (Kahan) ou inteiras onde der.
 2. **Etapas 2 e 5 com candidatas restritas (mudança de método).** Hoje cada órfão testa todas as K comunidades. Restringir às comunidades dos vizinhos (como na Etapa 3) muda os resultados de vértices sem vizinho rotulado, então precisa de DEC e rodada. Com τ incremental, avaliar se ainda é necessário.
@@ -53,7 +57,9 @@ Nos grafos pequenos (K ≤ 30) esse termo era só ~18%; em escala ele domina. O 
 
 ## 3. Datasets candidatos (a verificar na próxima sessão)
 
-Os números abaixo são de memória e devem ser **verificados** na fonte.
+> **Atualização 2026-11-03 (DEC-031):** oito grafos reais com GT disjunto já foram baixados, verificados nas fontes e importados em `Tests/` (grupo `reais_grandes` do `tcc.py`): Cora 2.485, AmazonPhoto 7.487, LastFMAsia 7.624, AmazonComputers 13.381, CoauthorCS 18.333, PubMed 19.717, CoauthorPhysics 34.493 e OgbnArxiv 169.343 vértices (maior componente conexa). Tabela completa, fontes e descartes em [decisoes.md › DEC-031](decisoes.md#dec-031). Reimportar: `bash scripts/fetch_benchmark_sources.sh && .venv/bin/python scripts/import_benchmarks.py reais_grandes`. O recorte SNAP top-5000 abaixo deixou de ser necessário para a faixa de 10k–50k. Antes de DEC-032, um teste com P1A1I1 S1 levou 114 s no Cora e passou de 10 min no LastFMAsia.
+
+A tabela abaixo é a lista original, feita de memória.
 
 | Fonte | Tamanho aproximado | Ground truth | Observações |
 |-------|--------------------|--------------|-------------|

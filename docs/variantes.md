@@ -10,8 +10,8 @@ O particionador tem **quatro eixos independentes**. Uma execução escolhe exata
 |------|-----------|-----------|---------|-----------------|--------|
 | **P** — partição inicial | Como nascem as comunidades | P1, P2 | P1 | Etapa 1 | `partitioner.c` (`partition_by_triangles`) |
 | **A** — atratividade τ | Intensidade triangular `tvk` e engajamento η | A1, A2, A3 | A1 | 2, 3, 5 e métricas finais (via twins) | `graph_stats.c` (`tvk`), `objective.c` (`engagement_eta`) |
-| **I** — insularidade | Critério de fusão de comunidades | I1, I2, I3 | I1 | Etapa 4 | `partitioner.c` (`insularity_merge_ok`) |
-| **S** — integridade σ | Coesão interna de cada comunidade | S1, S2 | S1 | 2, 3, 5 e métricas finais (via twins) | `graph_stats.c` (E_k), `objective.c` (`community_integrity_k`) |
+| **I** — insularidade | Critério de fusão de comunidades | I1–I6 | I1 | Etapa 4 | `partitioner.c` (`insularity_merge_ok`) |
+| **S** — integridade σ | Coesão interna de cada comunidade | S1, S2, S3 | S1 | 2, 3, 5 e métricas finais (via twins) | `graph_stats.c` (E_k), `objective.c` (`community_integrity_k`) |
 
 Total: 2 × 3 × 3 × 2 = **36 combinações**. Todas são exercitadas pelo teste de regressão (`scripts/tcc.py run --todas-variantes`, ver [experimentos.md](experimentos.md#teste-de-regressão-antes-de-alterar-o-código)).
 
@@ -22,6 +22,9 @@ Total: 2 × 3 × 3 × 2 = **36 combinações**. Todas são exercitadas pelo test
 | **A1** | η por razão | Implementada (default) | `--A1` | η = t_{v,k} / (t_{v,k} + t_v^max) |
 | **A2** | η por empates | Implementada | `--A2` | η = 1 / #{i : t_{v,i} ≥ t_{v,k}} |
 | **A3** | `tvk` com triângulos quase contidos | Implementada | `--A3` | `tvk` de A1 + 3 por wedge de v para dentro de C_k; η = A1 |
+| **A4** | Triângulos próprios | Implementada (em teste, DEC-038) | `--A4` | o_{v,k} = triângulos que contêm v com os outros dois em C_k; η = o_{v,k}/(o_{v,k} + o_v^max) |
+| **A5** | Triângulos próprios com termo regional | Implementada (em teste, DEC-038) | `--A5` | τ_k = max(0, média de o_{v,k}/Σ_i o_{v,i} − vol_k/vol(R_k)), R_k = C_k ∪ comunidades adjacentes |
+| **A6** | Triângulos próprios por empates | Implementada (em teste, DEC-038) | `--A6` | o_{v,k} de A4; η = 1 / #{i : o_{v,i} ≥ o_{v,k}} (forma de A2) |
 | **I1** | Triângulos internos × cruzados | Implementada (default) | `--I1` | Funde se T_in(from) < T_cross(from,into) |
 | **I2** | Arestas internas × de corte | Implementada | `--I2` | Funde se E_in(from) ≤ e(from,into) |
 | **I3** | Triângulos internos × arestas para triângulos | Implementada | `--I3` | Funde se T_in(from) ≤ E_tri(from,into) |
@@ -89,6 +92,26 @@ Cada migração de vértice recalcula \(E_k\) nas comunidades afectadas (BFS no 
 \]
 
 **Incremental:** não corre BFS em migrações; σ depende só de contagens de arestas internas e tamanhos de comunidade (O(1) por comunidade afectada após o delta estrutural). A atratividade τ **não muda** entre S1 e S2.
+
+---
+
+## Integridade 3 (S3) — fração interna do grau menos a esperada
+
+**Estado no código:** implementada (`--S3`, DEC-035); usa `internal_edges[k]` (\(m_k\)), `degree_sum[k]` (\(\mathrm{vol}_k\), soma dos graus no grafo completo) e o total de arestas do grafo \(m\) (`m_total`), todos já mantidos.
+
+\[
+\sigma_k =
+\begin{cases}
+0 & \mathrm{vol}_k = 0 \\
+\dfrac{2m_k}{\mathrm{vol}_k} - \dfrac{\mathrm{vol}_k}{2m} & \text{caso contrário}
+\end{cases}
+\qquad
+\sigma = \frac{1}{n}\sum_{k=1}^{c} n_k \sigma_k
+\]
+
+**Motivação ([investigacoes.md › INV-001](investigacoes.md#inv-001--por-que-o-método-fragmenta-os-grafos-reais-grandes)):** a densidade de S2 cai com o tamanho da comunidade, então twins com S2 premia fragmentar (nos grafos reais grandes, a partição fragmentada tinha twins 3–27× maior que a do GT). A fração interna \(2m_k/\mathrm{vol}_k\) não cai com o tamanho, mas sozinha é máxima com uma só comunidade (σ = 1). O termo \(\mathrm{vol}_k/2m\) é a fração esperada ao acaso (modelo de configuração): com K = 1 dá σ = 0, e com singletons dá σ ≈ 0. Com peso \(\mathrm{vol}_k/2m\) em vez de \(n_k/n\), a soma seria exatamente a modularidade; aqui o peso é o mesmo de S1/S2 (vértices).
+
+**Incremental:** O(1) por comunidade, sem BFS, como S2. τ não muda.
 
 ---
 
@@ -301,6 +324,66 @@ A diferença aparece em \(t_{v,i}\) para **outras** comunidades \(i\neq k\): A3 
 
 ---
 
+## Atratividades 4, 5 e 6 (A4, A5, A6) — triângulos próprios
+
+**Estado no código:** implementadas (`--A4`, `--A5`) em [`graph_stats.c`](../graph_stats.c) (construção e atualização de `tvk`, volume regional) e [`objective.c`](../objective.c) (η e τ). Em teste: DEC-038, investigação em [investigacoes.md › INV-004](investigacoes.md).
+
+**Motivação:** em A1–A3, \(t_{v,k}\) soma os triângulos internos de \(C_k\) que **tocam a vizinhança fechada** de \(v\). Um vértice "enxerga" triângulos de comunidades vizinhas mesmo sem participar deles, e fundir duas comunidades elimina a rival \(t_v^{\max}\). No anel de cliques, isso faz o τ preferir juntar cliques vizinhas (INV-004).
+
+### Intensidade triangular própria (A4 e A5)
+
+\[
+o_{v,k} = \bigl|\{\{a,b\} \subseteq N(v) : (a,b) \in E,\; a \in C_k,\; b \in C_k\}\bigr|
+\]
+
+é o número de triângulos que **contêm** \(v\) e cujos outros dois vértices estão em \(C_k\). Não depende do rótulo do próprio \(v\): se \(v \in C_k\), são os triângulos internos de \(C_k\) que contêm \(v\); se \(v \notin C_k\), são os triângulos que ficariam internos se \(v\) entrasse em \(C_k\). Triângulos com os três vértices em comunidades diferentes, ou com os outros dois em comunidades diferentes entre si, não contam para nenhuma comunidade.
+
+Comparação com A3: A3 também conta os triângulos "quase contidos" (\(v\) mais dois de \(C_k\)), mas com peso 3, e soma os triângulos internos de \(C_k\) que tocam \(N[v]\) sem conter \(v\). A4/A5 ficam só com a primeira parte, com peso 1.
+
+### A4 — engajamento por rival (forma de A1)
+
+\[
+o_v^{\max} = \max_{i \neq k} o_{v,i}, \qquad
+\eta_{v,k} = \frac{o_{v,k}}{o_{v,k} + o_v^{\max}} \quad (0 \text{ se o denominador for } 0)
+\]
+
+\(\tau = \frac{1}{n}\sum_v \eta_{v,c(v)}\), como em A1. Puramente local: só olha os triângulos de \(v\). No anel de cliques, a aresta-ponte não está em nenhum triângulo, então τ = 1 com as cliques separadas ou fundidas (neutra).
+
+### A5 — fração própria menos o termo regional
+
+\[
+\eta_{v,k} = \frac{o_{v,k}}{\sum_i o_{v,i}} - \frac{\mathrm{vol}_k}{\mathrm{vol}(R_k)},
+\qquad R_k = C_k \cup \{C_j : e(k,j) > 0\},
+\qquad \mathrm{vol}(R_k) = \mathrm{vol}_k + \sum_{j:\,e(k,j)>0} \mathrm{vol}_j
+\]
+
+(primeiro termo 0 se \(v\) não tem triângulos). O termo subtraído é a fatia que \(C_k\) ocupa **na sua região** (ela e as comunidades com que tem arestas), não no grafo inteiro: a ideia da modularidade local de Muff, Rao e Caflisch (2005). Com K = 1, η = 1 − 1 = 0; fundir duas comunidades aumenta \(\mathrm{vol}_k/\mathrm{vol}(R_k)\) para os vértices fundidos, então a fusão só compensa se os triângulos deles cruzarem a fronteira de forma desproporcional.
+
+**Truncamento por comunidade.** A diferença pode ser negativa. Como o objetivo é o produto σ·τ, com τ < 0 o otimizador passa a ganhar ao **diminuir** σ (no LFR4, a Etapa 3 chegou a σ = −0,13 e τ = −0,42, twins = +0,055, e a I4 fundiu tudo em K = 1). Por isso a atratividade de cada comunidade é truncada em 0:
+
+\[
+\tau_k = \max\Bigl(0,\; \frac{1}{n_k}\sum_{v\in C_k} \frac{o_{v,k}}{\sum_i o_{v,i}} - \frac{\mathrm{vol}_k}{\mathrm{vol}(R_k)}\Bigr),
+\qquad
+\tau = \frac{1}{n}\sum_k n_k\,\tau_k \;\ge 0
+\]
+
+Uma comunidade que não concentra os triângulos dos seus vértices mais do que o seu peso na região contribui com 0, nunca negativo. A primeira versão, sem truncamento, está nas rodadas `a45_*`; a truncada, em `a5t_*`. `sim --tau-alt` (O2) continua sem truncamento.
+
+### A6 — engajamento por empates (forma de A2)
+
+\[
+\eta_{v,k} = \frac{1}{\#\{i : o_{v,i} \ge o_{v,k}\}}
+\]
+
+com a mesma convenção de A2 quando \(o_{v,k} = 0\) (todas as K comunidades empatam, η = 1/K). Fecha a comparação 2 × 2 entre a forma de η (razão A1/A3/A4 ou ranking A2/A6) e o t_{v,k} (alcance por N[v] em A1–A3 ou triângulos próprios em A4–A6).
+
+### Custo
+
+- **A4/A5/A6, `tvk`:** mover \(v\) muda só \(o_{a,c}\) e \(o_{b,c}\) dos triângulos \(\{v,a,b\}\) de \(v\) (antigo e novo rótulo de \(v\)); \(o_{v,\cdot}\) não muda. Não há a propagação aos vizinhos dos vértices do triângulo que A1/A3 fazem.
+- **A5, região:** \(\mathrm{vol}(R_k)\) é mantido por move: O(K) para a mudança de volume de \(C_{\text{antiga}}\) e \(C_{\text{nova}}\) (varre uma linha de `inter_edges`) e O(1) por par de comunidades que passa a ser (ou deixa de ser) adjacente. O termo regional de τ é somado em O(K) por avaliação, como σ.
+
+---
+
 ## Insularidade 1 (I1) — triângulos internos vs triângulos cruzados
 
 **Onde:** Etapa 4, [`refine_insularity_community_merges`](../partitioner.c) / `insularity_merge_ok`. Atua apenas como **filtro de fusão**; não produz valor numérico agregado.
@@ -440,6 +523,20 @@ I1 compara triângulo com triângulo cruzado; I3 compara triângulos internos co
 
 ---
 
+## Insularidades 4, 5 e 6 (I4, I5, I6) — fusões com termo nulo
+
+**Estado no código:** implementadas (`--I4`, `--I5`, `--I6`, DEC-037) em `partitioner.c` (`insularity_merge_gain`). Mesma varredura da Etapa 4 (comunidades da menor para a maior), mas cada comunidade c funde com o vizinho de **maior ganho** entre os de ganho estritamente positivo, em vez do primeiro aprovado.
+
+| Variante | Ganho de fundir c e j | Leitura |
+|----------|-----------------------|---------|
+| I4 | \(2m\,e(c,j) - \mathrm{vol}_c\,\mathrm{vol}_j\) | ligação acima da esperada ao acaso (> 0 ⇔ ganho de modularidade do par > 0) |
+| I5 | \(\Delta \sum_k n_k \sigma_k\) com a fórmula de S3 | a fusão aumenta a integridade S3 ponderada por vértices |
+| I6 | o de I4, só se \(T_{\mathrm{cross}}(c,j) > 0\) | termo nulo com evidência triangular entre as duas |
+
+**Motivação ([investigacoes.md › INV-002](investigacoes.md#inv-002--a-s3-corrige-a-fragmentação-e-o-que-falta-na-insularidade)):** I1–I3 comparam contagens absolutas e recusam fundir comunidades pequenas e densas, que é o que gera a fragmentação nos grafos reais. I4/I5 têm o limite de resolução do termo nulo (anel de cliques); I6 o evita quando as cliques se ligam por arestas sem triângulo.
+
+---
+
 ## Exemplos de linha de comando
 
 ```bash
@@ -488,6 +585,7 @@ Detalhes, histórico das pastas e como reproduzir: [experimentos.md](experimento
 | I1, I2, I3 | `partitioner.c` — `insularity_merge_ok` |
 | S1 | `graph_stats.c` (`community_efficiency_k_bufs`); `objective.c` (`community_integrity_k`) |
 | S2 | `objective.c` (`community_integrity_k`, a partir de `internal_edges` e `community_size`) |
+| S3 | `objective.c` (`community_integrity_k`, a partir de `internal_edges`, `degree_sum` e `m_total`) |
 | Flags | `variants.h` (`parse_variant_flag`), `optim.c`, `sim.c`, `scripts/tcc.py` (`AXES`, `CODE_RE`) |
 
 ---

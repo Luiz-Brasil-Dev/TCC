@@ -1,0 +1,64 @@
+method,objective,graph,has_gt,nmi,nmi_std,ami,ami_std,ari,Q,twins,K,seconds,status
+Louvain,modularity (Louvain),Cora,1,0.46696547,,0.45939678,,0.29757198,0.8014,0.0287,27,0.2578,ok
+Leiden_Q,modularity (Leiden),Cora,1,0.48072473,,0.47342029,,0.29707136,0.8122,0.0300,27,0.1667,ok
+Infomap,map equation,Cora,1,0.47786657,,0.47384617,,0.30459834,0.7876,0.0159,14,0.2599,ok
+LabelPropagation,label propagation,Cora,1,0.44299187,,0.39955341,,0.18322869,0.7369,0.1434,171,0.0292,ok
+GreedyModularity,greedy modularity (CNM),Cora,1,0.48130756,,0.47335221,,0.30870423,0.7965,0.0290,28,1.3291,ok
+Walktrap,random-walk distance,Cora,1,0.44270248,,0.39999394,,0.22134094,0.7531,0.1240,163,0.2391,ok
+Twins_A3I3S2,twins σ·τ,Cora,1,0.37736305,,0.35321776,,0.16226301,0.7023,0.0817,71,,ok
+Twins_A2I3S2,twins σ·τ,Cora,1,0.38473820,,0.36036176,,0.17133183,0.6996,0.0886,73,,ok
+Twins_A3I2S2,twins σ·τ,Cora,1,0.38179283,,0.33970813,,0.11814049,0.6656,0.1362,135,,ok
+Louvain,modularity (Louvain),AmazonPhoto,1,0.67310226,,0.67207943,,0.57680164,0.7350,0.0437,15,3.7086,ok
+Leiden_Q,modularity (Leiden),AmazonPhoto,1,0.69858586,,0.69769171,,0.59310283,0.7392,0.0412,14,1.6037,ok
+Infomap,map equation,AmazonPhoto,1,0.54564321,,0.54512501,,0.35295693,0.5972,0.0186,5,1.3280,ok
+LabelPropagation,label propagation,AmazonPhoto,1,0.54634567,,0.54165389,,0.28904806,0.6416,0.0881,49,0.5239,ok
+GreedyModularity,greedy modularity (CNM),AmazonPhoto,1,0.52828435,,0.52645054,,0.38337179,0.6424,0.0286,16,110.2382,ok
+Walktrap,random-walk distance,AmazonPhoto,1,,,,,,,,,,skip_large
+Twins_A3I3S2,twins σ·τ,AmazonPhoto,1,0.48126220,,0.47233582,,0.18892452,0.5406,0.1346,82,,ok
+Twins_A2I3S2,twins σ·τ,AmazonPhoto,1,0.48676242,,0.47755000,,0.20658095,0.5145,0.1623,89,,ok
+Twins_A3I2S2,twins σ·τ,AmazonPhoto,1,0.49439824,,0.48745337,,0.18273865,0.5631,0.1101,61,,ok
+Louvain,modularity (Louvain),LastFMAsia,1,0.62233138,,0.61779710,,0.55185588,0.8161,0.0160,30,1.4079,ok
+Leiden_Q,modularity (Leiden),LastFMAsia,1,0.62826683,,0.62422140,,0.56888703,0.8164,0.0147,27,0.5308,ok
+Infomap,map equation,LastFMAsia,1,0.58971176,,0.58798322,,0.59199811,0.7869,0.0066,9,0.5550,ok
+LabelPropagation,label propagation,LastFMAsia,1,0.62127798,,0.60430161,,0.53035658,0.7790,0.0517,151,0.3746,ok
+GreedyModularity,greedy modularity (CNM),LastFMAsia,1,0.62922190,,0.62342074,,0.61577686,0.7960,0.0178,43,39.1565,ok
+Walktrap,random-walk distance,LastFMAsia,1,,,,,,,,,,skip_large
+Twins_A3I3S2,twins σ·τ,LastFMAsia,1,0.57527203,,0.56700143,,0.47858193,0.7587,0.0317,50,,ok
+Twins_A2I3S2,twins σ·τ,LastFMAsia,1,0.55400584,,0.54537337,,0.44980158,0.7359,0.0335,49,,ok
+Twins_A3I2S2,twins σ·τ,LastFMAsia,1,0.57187572,,0.55968938,,0.47378842,0.7555,0.0421,83,,ok
+Louvain,modularity (Louvain),AmazonComputers,1,0.52380401,,0.52246794,,0.28393644,0.6310,0.0224,19,12.4551,ok
+Leiden_Q,modularity (Leiden),AmazonComputers,1,0.54374647,,0.54260034,,0.32995622,0.6359,0.0210,17,5.6136,ok
+Infomap,map equation,AmazonComputers,1,0.37407505,,0.37374426,,0.21296564,0.2471,0.0059,3,3.0971,ok
+LabelPropagation,label propagation,AmazonComputers,1,0.46274074,,0.45877496,,0.22523967,0.3085,0.0338,35,1.4547,ok
+GreedyModularity,greedy modularity (CNM),AmazonComputers,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,AmazonComputers,1,,,,,,,,,,skip_large
+Twins_A3I3S2,twins σ·τ,AmazonComputers,1,0.42205235,,0.40885573,,0.26500040,0.3424,0.1100,136,,ok
+Twins_A2I3S2,twins σ·τ,AmazonComputers,1,0.42462111,,0.41193177,,0.28981619,0.3550,0.1225,136,,ok
+Twins_A3I2S2,twins σ·τ,AmazonComputers,1,0.29304522,,0.28813795,,0.09051415,0.1611,0.0291,28,,ok
+Louvain,modularity (Louvain),CoauthorCS,1,0.55683672,,0.55473247,,0.38652204,0.7350,0.0078,34,7.5226,ok
+Leiden_Q,modularity (Leiden),CoauthorCS,1,0.60613423,,0.60462727,,0.45580932,0.7474,0.0068,27,2.0122,ok
+Infomap,map equation,CoauthorCS,1,0.56592361,,0.56513374,,0.50497788,0.6962,0.0034,11,2.4791,ok
+LabelPropagation,label propagation,CoauthorCS,1,0.52707912,,0.50237789,,0.31441102,0.6937,0.0815,436,1.2710,ok
+GreedyModularity,greedy modularity (CNM),CoauthorCS,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,CoauthorCS,1,,,,,,,,,,skip_large
+Twins_A3I3S2,twins σ·τ,CoauthorCS,1,0.43032059,,0.39784414,,0.16133532,0.5721,0.1141,529,,ok
+Twins_A2I3S2,twins σ·τ,CoauthorCS,1,0.42556674,,0.39240082,,0.11245585,0.5481,0.1364,552,,ok
+Twins_A3I2S2,twins σ·τ,CoauthorCS,1,0.42388345,,0.37595887,,0.05095236,0.5155,0.1633,926,,ok
+Louvain,modularity (Louvain),PubMed,1,0.19631501,,0.19555686,,0.09516005,0.7666,0.0036,38,5.2643,ok
+Leiden_Q,modularity (Leiden),PubMed,1,0.20511303,,0.20431560,,0.10100942,0.7805,0.0039,40,1.4486,ok
+Infomap,map equation,PubMed,1,0.22909105,,0.22852259,,0.20874810,0.7336,0.0025,26,2.0858,ok
+LabelPropagation,label propagation,PubMed,1,0.18980897,,0.17564616,,0.08163246,0.6918,0.0530,914,0.6823,ok
+GreedyModularity,greedy modularity (CNM),PubMed,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,PubMed,1,,,,,,,,,,skip_large
+Twins_A3I3S2,twins σ·τ,PubMed,1,0.17909524,,0.17634864,,0.15210313,0.5393,0.0102,76,,ok
+Twins_A2I3S2,twins σ·τ,PubMed,1,0.18404889,,0.18159114,,0.14378063,0.5317,0.0093,65,,ok
+Twins_A3I2S2,twins σ·τ,PubMed,1,0.16753371,,0.16321921,,0.09793244,0.5694,0.0190,164,,ok
+Louvain,modularity (Louvain),CoauthorPhysics,1,0.43807852,,0.43768790,,0.19593765,0.6624,0.0053,25,32.3911,ok
+Leiden_Q,modularity (Leiden),CoauthorPhysics,1,0.48543273,,0.48506849,,0.23051355,0.6827,0.0049,24,6.0595,ok
+Infomap,map equation,CoauthorPhysics,1,0.55012032,,0.54989353,,0.50205703,0.5923,0.0033,15,5.6690,ok
+LabelPropagation,label propagation,CoauthorPhysics,1,0.43532000,,0.42482065,,0.48065615,0.3398,0.0628,476,3.5321,ok
+GreedyModularity,greedy modularity (CNM),CoauthorPhysics,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,CoauthorPhysics,1,,,,,,,,,,skip_large
+Twins_A3I3S2,twins σ·τ,CoauthorPhysics,1,0.26847005,,0.25011828,,0.01585736,0.4316,0.1876,1474,,ok
+Twins_A2I3S2,twins σ·τ,CoauthorPhysics,1,0.33554523,,0.32240629,,0.39515051,0.3129,0.1057,580,,ok
+Twins_A3I2S2,twins σ·τ,CoauthorPhysics,1,0.27169904,,0.25614013,,0.24398532,0.1839,0.0678,477,,ok

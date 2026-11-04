@@ -10,7 +10,10 @@ from collections import Counter
 from pathlib import Path
 
 import igraph as ig
+import numpy as np
+import scipy.sparse as sp
 from scipy.io import mmread
+from scipy.sparse.csgraph import connected_components
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "Tests"
@@ -270,14 +273,91 @@ def import_dolphins_gt() -> None:
     )
 
 
+# --------------------------------------------------------------------------- grafos reais maiores (DEC-031)
+
+def write_lcc(name: str, n: int, rows, cols, labels, source: str) -> None:
+    """Simetriza, remove laços/duplicatas, mantém a maior componente conexa e
+    renumera 0..n'-1 (IDs contíguos, então vértice denso = ID)."""
+    rows = np.asarray(rows, dtype=np.int64)
+    cols = np.asarray(cols, dtype=np.int64)
+    keep = rows != cols
+    a = sp.coo_matrix((np.ones(int(keep.sum()), dtype=np.int8), (rows[keep], cols[keep])), shape=(n, n))
+    a = ((a + a.T) > 0).tocsr()
+    _, comp = connected_components(a, directed=False)
+    big = np.bincount(comp).argmax()
+    idx = np.flatnonzero(comp == big)
+    a = sp.triu(a[idx][:, idx], k=1).tocoo()
+    lab = np.asarray(labels)[idx]
+    order = np.lexsort((a.col, a.row))
+    out = TESTS / name
+    out.mkdir(parents=True, exist_ok=True)
+    np.savetxt(out / "edges.txt", np.column_stack((a.row[order], a.col[order])), fmt="%d")
+    write_communities_legacy(
+        out / "communities.txt",
+        [int(c) for c in lab],
+        f"{source}; maior componente conexa ({len(idx)} de {n} nós), simetrizado, sem laços",
+    )
+    print(f"{name}: {len(idx)}/{n} nós (LCC), {a.nnz} arestas, {len(set(lab.tolist()))} comunidades")
+
+
+def import_npz(name: str, fname: str, source: str) -> None:
+    # Formato Shchur et al.: adjacência CSR + rótulos densos (um por nó).
+    with np.load(SRC / f"{fname}.npz", allow_pickle=False) as d:
+        if "labels" not in d.files:
+            raise SystemExit(f"{fname}.npz: sem chave 'labels' densa ({d.files})")
+        adj = sp.csr_matrix((d["adj_data"], d["adj_indices"], d["adj_indptr"]), shape=tuple(d["adj_shape"]))
+        labels = d["labels"]
+    if labels.shape[0] != adj.shape[0]:
+        raise SystemExit(f"{fname}: {labels.shape[0]} rótulos != {adj.shape[0]} nós")
+    coo = adj.tocoo()
+    write_lcc(name, adj.shape[0], coo.row, coo.col, labels, source)
+
+
+def import_lastfm() -> None:
+    base = SRC / "lasftm_asia"
+    e = np.loadtxt(base / "lastfm_asia_edges.csv", delimiter=",", skiprows=1, dtype=np.int64)
+    t = np.loadtxt(base / "lastfm_asia_target.csv", delimiter=",", skiprows=1, dtype=np.int64)
+    n = int(t[:, 0].max()) + 1
+    if not np.array_equal(t[:, 0], np.arange(n)) or e.max() >= n:
+        raise SystemExit("lastfm_asia: ids de target não são 0..n-1 ou aresta fora do intervalo")
+    write_lcc("LastFMAsia", n, e[:, 0], e[:, 1], t[:, 1], "SNAP feather-lastfm-social (país do usuário)")
+
+
+def import_arxiv() -> None:
+    raw = SRC / "arxiv/raw"
+    e = np.loadtxt(raw / "edge.csv.gz", delimiter=",", dtype=np.int64)
+    lab = np.loadtxt(raw / "node-label.csv.gz", delimiter=",", dtype=np.int64)
+    if e.max() >= lab.shape[0]:
+        raise SystemExit("ogbn-arxiv: aresta com id sem rótulo")
+    write_lcc("OgbnArxiv", lab.shape[0], e[:, 0], e[:, 1], lab, "OGB ogbn-arxiv (área arXiv CS, 40 classes)")
+
+
+NPZ_DATASETS = {
+    "cora": ("Cora", "cora", "Shchur gnn-benchmark cora.npz (7 áreas)"),
+    "amazon_photo": ("AmazonPhoto", "amazon_electronics_photo", "Shchur gnn-benchmark Amazon Photo (categoria)"),
+    "amazon_computers": ("AmazonComputers", "amazon_electronics_computers",
+                         "Shchur gnn-benchmark Amazon Computers (categoria)"),
+    "coauthor_cs": ("CoauthorCS", "ms_academic_cs", "Shchur gnn-benchmark Coauthor CS (área de estudo)"),
+    "pubmed": ("PubMed", "pubmed", "Shchur gnn-benchmark pubmed.npz (3 classes)"),
+    "coauthor_physics": ("CoauthorPhysics", "ms_academic_phy",
+                         "Shchur gnn-benchmark Coauthor Physics (área de estudo)"),
+}
+REAIS_GRANDES = [*NPZ_DATASETS, "lastfm", "arxiv"]
+
+
 def main() -> None:
     tasks = sys.argv[1:] or ["polbooks", "polblogs", "email", "celegans", "dolphins"]
+    if tasks == ["reais_grandes"]:
+        tasks = REAIS_GRANDES
     dispatch = {
         "polbooks": import_polbooks,
         "polblogs": import_polblogs,
         "email": import_email,
         "celegans": import_celegans,
         "dolphins": import_dolphins_gt,
+        "lastfm": import_lastfm,
+        "arxiv": import_arxiv,
+        **{k: (lambda a=args: import_npz(*a)) for k, args in NPZ_DATASETS.items()},
     }
     for name in tasks:
         if name not in dispatch:

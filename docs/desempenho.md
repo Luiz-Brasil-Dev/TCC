@@ -136,14 +136,171 @@ Crescimento ≈ n⁴. Perfil (gprof, n = 2.000): ~99% em `objective_metrics` →
 
 ---
 
-## Gargalos em aberto
+## 2026-11-03 — τ incremental em ponto fixo (DEC-032)
 
-Identificados na análise de 2026-11-02 e ainda não tratados:
+### Mudança
 
-| ID | Descrição | Prioridade (S2) |
-|----|-----------|-----------------|
-| — | Laço de pares de vizinhos com busca binária em `delta_triangles_at_vertex`: O(d_v² log Δ), ~60% do tempo em S2 (perfil de 2026-11-03). Ideia: marcar N(v) num vetor de carimbos e percorrer adj[a] para cada a ∈ N(v), O(Σ_{a∈N(v)} d_a) | Alta |
-| G5 | Termos O(n·K): τ percorre n vértices por comunidade; índice de membros da Etapa 3 com K listas de capacidade n; `calloc(K)` por candidato | ~18% nos grafos atuais; **~99% em escala** (LFR n ≥ 2.000) e dominante em P2. Bloqueia testes com dezenas de milhares de vértices |
-| G6 | Seleções por varredura linear: argmax da gulosa, escolha de fronteira nas Etapas 2/5, inserção ordenada na fila da Etapa 3 | Baixa |
-| G7 | Guardas de 4n varreduras × 512 voltas (só pior caso) | Diagnóstico |
-| G1 | BFS de E_k em S1 | Fora de escopo (DEC-028) |
+| Onde | Antes | Depois |
+|------|-------|--------|
+| `objective_metrics` → `attractivity` (`objective.c`) | τ recalculado inteiro a cada trial: percorre n vértices para cada uma das K comunidades, η em O(K). O(n·K) por trial | τ = `eta_total`·2⁻⁴⁰ / n, O(1). `eta_fixed[v]` (η em ponto fixo, inteiro de 64 bits) é mantido por vértice |
+| `graph_stats_move_vertex_structural` (`graph_stats.c`) | — | Os deltas de triângulos marcam os vértices cuja linha de `tvk` mudou; ao fim do move, só esses (mais v) têm η recalculado, em O(K) cada |
+| `graph_stats_compact_labels` | — | Recalcula todos os η uma vez (A2 depende de K) |
+
+σ não mudou (laço O(K) por avaliação, bit a bit igual).
+
+### Verificação de resultados
+
+| Verificação | Execuções | Resultado |
+|-------------|-----------|-----------|
+| `make asan` + `GRAPH_STATS_SELF_CHECK=1`, `eta_fixed`/`eta_total` comparados por igualdade exata com o rebuild | 720 | 0 falhas |
+| `tcc.py compare depois_g1tvk_rapido depois_tauinc_rapido` | 576 | 549 idênticas, 27 diferentes (todas A2) |
+| `tcc.py compare depois_g1tvk_todos depois_tauinc_base43` | 1.548 | 1.503 idênticas, 45 diferentes (todas A2: 43 em P2, 2 em P1) |
+| `tcc.py compare depois_g1tvk_grandes depois_tauinc_grandes` (P1, S2) | 18 | 18 idênticas |
+| Curva LFR, n = 1.000 a 4.000, três variantes escolhidas | 9 | 9 idênticas |
+
+As diferenças são empates exatos que a soma antiga em `double` desempatava por arredondamento. Um binário de controle, com o código novo e o τ antigo, reproduz as partições antigas. Detalhes em DEC-032. As variantes escolhidas (P1A3I3S2, P1A2I3S2, P1A3I2S2) não mudaram em nenhum grafo.
+
+### Ganhos medidos
+
+**Grafos reais (P1, S2, `-j 4`):** 1,0–1,4× (Email-Eu-core 17,8–29,3 s; Polblogs 6,7–9,9 s). O ganho é pequeno porque ali K ≤ 30 e o laço de pares de vizinhos dominava.
+
+**Curva de escala** (LFR do networkx: τ₁ = 3, τ₂ = 1,5, μ = 0,1, grau médio 10, grau máximo 50, comunidades de 20 a 100, semente 42; execuções sequenciais; memória = pico de RSS):
+
+| n | m | K (GT) | P1A3I3S2 antes | P1A3I3S2 agora | P1A2I3S2 agora | P1A3I2S2 agora | Memória | AMI |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 1.000 | 5.376 | 22 | 1,9 s | 0,13 s | 0,11 s | 0,13 s | 3 MB | 0,97–0,98 |
+| 2.000 | 10.804 | 50 | 21,7 s | 0,34 s | 0,29 s | 0,32 s | 5 MB | 0,99 |
+| 4.000 | 20.610 | 94 | 423 s | 1,21 s | 0,82 s | 1,18 s | 13 MB | 0,985–0,989 |
+| 8.000 | 41.257 | 172 | — | 5,2 s | 4,0 s | 5,0 s | 42 MB | 0,986–0,992 |
+| 16.000 | 83.800 | 369 | — | 22,3 s | 16,2 s | 21,7 s | 146 MB | 0,984–0,993 |
+| 32.000 | 166.895 | 742 | — | 124 s | 89 s | 123 s | 503 MB | 0,986–0,994 |
+| 64.000 | 335.049 | 1.433 | — | 757 s | 569 s | 742 s | 1,9 GB | 0,987–0,993 |
+
+Com n = 4.000, o ganho é de ~350×. O crescimento passou de ≈ n⁴ para ~4–6× por duplicação de n (pouco acima de n²). A memória também cresce ≈ n², por causa de `tvk` (n·K doubles): 1,9 GB com n = 64.000, o que torna M1 (`tvk` esparso) necessário antes de n ≈ 10⁵.
+
+### Perfil após a mudança
+
+gprof, LFR n = 8.000, P1A3I3S2:
+
+| Função | Fração | O que é |
+|--------|------:|---------|
+| `objective_engagement` | 64% | recálculo de η dos vértices afetados: varre as K colunas de `tvk[x][·]` para achar t_max (A1/A3) ou contar t_i ≥ t_k (A2) |
+| `community_integrity_k` + `attractivity` | ~18% | σ: laço sobre as K comunidades a cada avaliação (o gprof divide o código inlined entre os dois símbolos) |
+| `sorted_contains` + `delta_triangles_at_vertex` | ~11% | laço de pares de vizinhos e aplicação de `tvk` |
+
+---
+
+## 2026-11-03 — `tvk` esparso, heaps e índice dinâmico (M1–M3, DEC-033) e candidatas restritas (M6, DEC-034)
+
+### Mudanças
+
+| ID | Onde | Antes | Depois |
+|----|------|-------|--------|
+| M1 | `GraphStats.tvk`, `objective_engagement` | `tvk` denso n·K; η varre as K colunas | Linha esparsa por vértice (só t ≠ 0); η em O(nnz) |
+| M2 | Etapa 1, Etapas 2/5, Etapa 3 | argmax e fronteira por varredura O(n); fecho com `memset` + varredura de n; fila com inserção ordenada | Heaps com remoção preguiçosa e o mesmo desempate; fecho como lista ordenada |
+| M3 | Índice de membros da Etapa 3 | K listas de capacidade n por chamada; `calloc(K)` por candidato | Listas de capacidade dinâmica (O(n + K)); vetor de carimbos |
+| M6 | Etapas 2 e 5, com `--cand-vizinhos` | Todas as K comunidades por vértice | Só as comunidades dos vizinhos rotulados (todas se não houver). Opcional; muda resultados |
+
+### Verificação de resultados
+
+| Verificação | Execuções | Resultado |
+|-------------|-----------|-----------|
+| M1 sozinho: `compare depois_tauinc_rapido chk_m1_rapido` | 576 | 576 idênticas |
+| M1–M3: `compare depois_tauinc_rapido depois_m123_rapido` | 576 | 576 idênticas |
+| M1–M3: `compare depois_tauinc_base43 depois_m123_base43` | 1.548 | 1.548 idênticas |
+| M1–M3: `compare depois_tauinc_grandes depois_m123_grandes` | 18 | 18 idênticas |
+| M1–M3: `make asan` + `GRAPH_STATS_SELF_CHECK=1`, comparação exata (inclusive das linhas esparsas) | 720 | 0 falhas, 0 diferenças |
+| Binário com M6, sem a flag: `compare depois_m123_rapido chk_m6off_rapido` | 576 | 576 idênticas |
+| M6 ligado: `make asan` + `GRAPH_STATS_SELF_CHECK=1` | 720 | 0 falhas |
+
+Efeito do M6 na qualidade em [decisoes.md › DEC-034](decisoes.md#dec-034).
+
+### Tempos medidos
+
+**Email-Eu-core / Polblogs** (P1, S2, `-j 4`; DEC-032 → M1–M3 → M1–M3 + M6), em segundos:
+
+| Variante | Email-Eu-core | Polblogs |
+|----------|--------------:|---------:|
+| P1A3I3S2 | 22,2 → 23,6 → 21,4 | 8,5 → 9,1 → 8,4 |
+| P1A2I3S2 | 29,3 → 28,7 → 26,3 | 8,7 → 9,0 → 8,7 |
+| P1A3I2S2 | 22,4 → 21,7 → 20,1 | 9,9 → 10,0 → 9,1 |
+
+Com K pequeno, M1–M3 não mudam o tempo (o laço de pares de vizinhos domina), e M6 ganha 3–10%.
+
+**Grafos reais grandes** (rodadas `reais_grandes_m123` / `reais_grandes_m6`, `-j 3`), em segundos, sem M6 / com M6:
+
+| Grafo | n | m | P1A3I3S2 | P1A2I3S2 | P1A3I2S2 |
+|-------|--:|--:|--:|--:|--:|
+| Cora | 2.485 | 5.069 | 0,1 / 0,1 | 0,1 / 0,1 | 0,1 / 0,1 |
+| LastFMAsia | 7.624 | 27.806 | 3,3 / 2,6 | 2,7 / 2,1 | 3,2 / 2,9 |
+| PubMed | 19.717 | 44.324 | 4,3 / 2,2 | 4,1 / 2,5 | 6,3 / 3,5 |
+| CoauthorCS | 18.333 | 81.894 | 33,5 / 19,2 | 31,0 / 13,6 | 34,7 / 22,8 |
+| AmazonPhoto | 7.487 | 119.043 | 192 / 231 | 220 / 179 | 186 / 219 |
+| CoauthorPhysics | 34.493 | 247.962 | 366 / 339 | 215 / 154 | 227 / 166 |
+| AmazonComputers | 13.381 | 245.778 | 2.103 / 1.937 | 2.326 / 1.700 | 1.839 / 1.501 |
+| OgbnArxiv | 169.343 | 1.157.799 | não terminou (> 4,5 h) | não terminou | não terminou |
+
+Referência: antes de DEC-032, LastFMAsia passava de 10 min (P1A1I1S1). Os baselines SOTA levam de 0,1 a 12 s nesses grafos (Leiden 5,6 s em AmazonComputers), com exceção de GreedyModularity (110 s em AmazonPhoto).
+
+O tempo agora acompanha a **densidade**, não n: PubMed (n = 19.717, grau médio 4,5) roda em 2–6 s, e AmazonComputers (n = 13.381, grau médio 37) em 1.500–2.300 s. Isso aponta para o laço de pares de vizinhos, O(d_v² log Δ) por move (M4), como próximo gargalo. Ainda não foi perfilado.
+
+A curva de escala em LFR com M1–M3 e M6 foi agendada para a madrugada de 2026-11-03, mas não rodou: a máquina reiniciou e apagou o `/tmp` (scripts e LFR gerados). Os números de LFR acima (DEC-032) continuam válidos para comparação.
+
+---
+
+## Melhorias possíveis
+
+> **Situação em 2026-11-03:** M1, M2 e M3 feitos (DEC-033, exatos); M6 feito como opção `--cand-vizinhos` (DEC-034). Restam M4 (laço de pares, agora o provável gargalo em grafos densos) e M5 (σ incremental).
+
+Atualizado em 2026-11-03, depois de DEC-032. O que ainda faz o custo crescer acima de n²: (a) cada recálculo de η custa O(K); (b) σ custa O(K) por avaliação; (c) nas Etapas 2 e 5, cada órfão testa todas as K comunidades, um total de |O|·K ∝ n² trials; (d) varreduras lineares O(n) por órfão e por semente; (e) estruturas n·K (`tvk`, índice de membros da Etapa 3).
+
+### A. Sem mudança de resultado (validação bit a bit, DEC-015)
+
+| ID | Melhoria | Efeito esperado |
+|----|----------|-----------------|
+| M1 | **`tvk` esparso**: por vértice, só as comunidades com t > 0 (em geral poucas: as que tocam N²(v)). η passa a custar O(nnz) em vez de O(K); em A2, se t_k = 0 então n_ge = K, senão basta contar entre os não nulos. Os valores são os mesmos inteiros, então o resultado é idêntico | Remove o fator K de (a), hoje 64% do tempo. Memória de n·K para Σ nnz (hoje 503 MB com n = 32.000) |
+| M2 | **Bucket queue / heap** com o mesmo desempate para o argmax da gulosa (Etapa 1) e para a fronteira das Etapas 2 e 5; heap mínimo na fila da Etapa 3 | Remove (d): O(K₀·n) e O(\|O\|·n) viram O(n log n) |
+| M3 | **Índice de membros em CSR** e `seen` com carimbo de geração na Etapa 3 | Remove a parte de (e) que é realocada a cada chamada da Etapa 3, O(n·K) |
+| M4 | Laço de pares de vizinhos sem busca binária: marcar N(v) num vetor de carimbos e percorrer adj[a] para cada a ∈ N(v), O(Σ_{a∈N(v)} d_a) | Domina com K pequeno (~60% em Email-Eu-core/Polblogs); volta a importar depois de M1 |
+
+Com M1–M3, o custo de cada trial deixa de depender de K, mas ainda sobram |O|·K trials nas Etapas 2 e 5. Estimativa para n = 50.000 (|O| ≈ 30%, K ≈ 2,5%): ~2·10⁷ trials baratos, viável.
+
+### B. Pode mudar desempates exatos (como DEC-032)
+
+| ID | Melhoria | Efeito esperado |
+|----|----------|-----------------|
+| M5 | **σ incremental em ponto fixo**: manter Σ_k n_k·σ_k (em S2, n_k·σ_k = 2m_k/(n_k−1)) como soma de inteiros, atualizada só nas comunidades de origem e destino | Remove (b), ~18% do tempo. Exige DEC e rodada; espera-se o mesmo padrão de DEC-032 (diferenças só em empates exatos) |
+
+### C. Mudança de método (DEC própria, atrás de flag, sem mudar o default)
+
+| ID | Melhoria | Efeito esperado |
+|----|----------|-----------------|
+| M6 | **Etapas 2 e 5 testam só as comunidades dos vizinhos** (como a Etapa 3), com volta a testar todas quando o vértice não tem vizinho rotulado | Remove (c): os trials caem de \|O\|·K para Σ d_v, e o custo total fica perto de O(m·d̄) por varredura, abaixo de n² |
+
+Medição de risco para M6 (2026-11-03, código com DEC-032; binário instrumentado em scratch): quantas escolhas das Etapas 2 e 5 caem numa comunidade que **não** é de nenhum vizinho do vértice, por variante (P1A3I3S2 / P1A2I3S2 / P1A3I2S2):
+
+| Grafo | Escolhas | Fora dos vizinhos | Sem vizinho rotulado |
+|-------|------:|------:|------:|
+| Karate, Football, Dolphins, Polbooks, LFR2, LFR4, Celegans | 5–205 | 0 / 0 / 0 | 0 |
+| LFR1 | 44 | 1 / 1 / 1 | 0 |
+| LFR3 | 74 | 0 / 0 / 2 | 0 |
+| Email-Eu-core | 321 | 23 / 41 / 5 (2–13%) | 0 |
+| Polblogs | 516 | 7 / 7 / 4 (~1%) | 1 |
+| LFR n = 4.000 | 1.105 | 0 / 0 / 0 | 0 |
+| LFR n = 8.000 | 2.266 | 1 / 1 / 1 | 0 |
+
+Na maioria dos grafos, M6 não mudaria nenhuma escolha. Onde muda, a escolha fora dos vizinhos é provavelmente um artefato de S2: um vértice sem arestas numa comunidade reduz n_k·σ_k em exatamente σ_k (a densidade dela), então a "melhor" comunidade não adjacente tende a ser simplesmente a mais esparsa. M6 pode até melhorar o AMI em Email-Eu-core, mas isso precisa de rodada de comparação.
+
+### Ordem sugerida
+
+1. M1 + M2 + M3 (exatos), validados bit a bit.
+2. Repetir a curva de escala até n = 64.000 (tempo e memória).
+3. M6 atrás de uma flag nova, com rodada de AMI em todos os grafos com GT.
+4. M5 se σ ainda aparecer no perfil.
+
+### Fora de escopo
+
+| ID | Descrição | Situação |
+|----|-----------|----------|
+| G1 | BFS de E_k em S1 | DEC-028 |
+| G7 | Guardas de 4n varreduras × 512 voltas | Só diagnóstico |

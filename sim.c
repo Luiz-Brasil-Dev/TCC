@@ -5,10 +5,11 @@
 #include "graph_stats.h"
 #include "objective.h"
 #include "variants.h"
+#include "tau_alt.h"
 
 static void usage(const char *prog) {
     fprintf(stderr,
-            "Usage: %s edges.txt communities.txt [--A1|--A2|--A3] [--S1|--S2]\n"
+            "Usage: %s edges.txt communities.txt [--A1|--A2|--A3|--A4|--A5|--A6] [--S1|--S2|--S3] [--tau-alt]\n"
             "  Reavalia σ, τ, twins na partição dada (default --A1, --S1).\n",
             prog);
 }
@@ -23,7 +24,12 @@ int main(int argc, char *argv[]) {
     VariantSet v = VARIANT_SET_DEFAULT;
     unsigned seen = 0;
 
+    int tau_alt = 0;
     for (int i = 3; i < argc; i++) {
+        if (strcmp(argv[i], "--tau-alt") == 0) {
+            tau_alt = 1;
+            continue;
+        }
         int rc = parse_variant_flag(argv[i], "AS", &v, &seen);
         if (rc < 0)
             return 1;
@@ -49,6 +55,8 @@ int main(int argc, char *argv[]) {
     printf("Integrity: %.4f\n", sigma);
     printf("Attractivity: %.4f\n", tau);
     printf("Twins: %.4f\n", sigma * tau);
+    if (tau_alt)
+        tau_alt_print(argv[1], &stats, &p, sigma);
 
     int K = p.num_communities;
     double *sigma_k = (double *)malloc((size_t)K * sizeof(double));

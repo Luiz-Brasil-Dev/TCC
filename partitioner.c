@@ -18,6 +18,7 @@
  */
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -39,7 +40,75 @@ typedef struct {
     AttractivityVariant attractivity;
     InsularityVariant insularity;
     IntegrityVariant integrity;
+    int neighbor_candidates; /* M6: Etapas 2 e 5 só com comunidades de vizinhos */
 } GraphCache;
+
+/*
+ * Heap mínimo de chaves (a, b, v), comparadas lexicograficamente. Usado com remoção preguiçosa:
+ * entradas desatualizadas são descartadas ao sair do topo (DEC-033). Substitui varreduras O(n).
+ */
+typedef struct {
+    int a, b, v;
+} HeapKey;
+
+typedef struct {
+    HeapKey *e;
+    int len;
+    int cap;
+} KeyHeap;
+
+static int heap_less(HeapKey x, HeapKey y) {
+    if (x.a != y.a)
+        return x.a < y.a;
+    if (x.b != y.b)
+        return x.b < y.b;
+    return x.v < y.v;
+}
+
+static void heap_push(KeyHeap *h, int a, int b, int v) {
+
+    if (h->len == h->cap) {
+        int cap = h->cap ? 2 * h->cap : 64;
+        HeapKey *e = realloc(h->e, (size_t)cap * sizeof(HeapKey));
+        if (!e) {
+            fprintf(stderr, "heap_push: falha ao alocar.\n");
+            exit(1);
+        }
+        h->e = e;
+        h->cap = cap;
+    }
+    int i = h->len++;
+    HeapKey k = {a, b, v};
+    while (i > 0) {
+        int up = (i - 1) / 2;
+        if (!heap_less(k, h->e[up]))
+            break;
+        h->e[i] = h->e[up];
+        i = up;
+    }
+    h->e[i] = k;
+}
+
+static HeapKey heap_pop(KeyHeap *h) {
+
+    HeapKey top = h->e[0];
+    HeapKey last = h->e[--h->len];
+    int i = 0;
+    for (;;) {
+        int c = 2 * i + 1;
+        if (c >= h->len)
+            break;
+        if (c + 1 < h->len && heap_less(h->e[c + 1], h->e[c]))
+            c++;
+        if (!heap_less(h->e[c], last))
+            break;
+        h->e[i] = h->e[c];
+        i = c;
+    }
+    if (h->len > 0)
+        h->e[i] = last;
+    return top;
+}
 
 static void print_partitioner_stage(const char *titulo, GraphCache *gc, Partition *p, int debug);
 
@@ -80,15 +149,17 @@ static void count_triangle_incidence(int n, int **adj, const int *deg, int *tri_
 }
 
 /*
- * Fecho triangular de u no subgrafo induzido por alive:
- * u e todo par de vizinhos vivos (v,w) de u com aresta v–w.
+ * Fecho triangular de u no subgrafo induzido por alive: u e todo par de vizinhos vivos (v,w) de u
+ * com aresta v–w. Grava os vértices em out em ordem crescente de índice e devolve quantos são.
+ * mark deve chegar zerado e sai zerado.
  */
-static void mark_triangle_closure(int u, int n, int **adj, const int *deg, const unsigned char *alive,
-                                  unsigned char *mark) {
+static int triangle_closure_list(int u, int **adj, const int *deg, const unsigned char *alive, unsigned char *mark,
+                                 int *out) {
 
-    memset(mark, 0, (size_t)n);
     if (!alive[u])
-        return;
+        return 0;
+    int len = 0;
+    out[len++] = u;
     mark[u] = 1;
 
     const int *nu = adj[u];
@@ -102,19 +173,30 @@ static void mark_triangle_closure(int u, int n, int **adj, const int *deg, const
             if (!alive[w])
                 continue;
             if (sorted_contains(adj[v], deg[v], w)) {
-                mark[v] = 1;
-                mark[w] = 1;
+                if (!mark[v]) {
+                    mark[v] = 1;
+                    out[len++] = v;
+                }
+                if (!mark[w]) {
+                    mark[w] = 1;
+                    out[len++] = w;
+                }
             }
         }
     }
+
+    for (int i = 0; i < len; i++)
+        mark[out[i]] = 0;
+    qsort(out, (size_t)len, sizeof(int), cmp_int);
+    return len;
 }
 
 /*
  * Ao remover u do subgrafo restante (alive[u] já false), decrementa tri_count de cada
- * par de vizinhos vivos (v,w) de u que formam triângulo com u.
+ * par de vizinhos vivos (v,w) de u que formam triângulo com u e regista o novo valor no heap.
  */
 static void remove_vertex_from_triangle_counts(int u, int **adj, const int *deg, int *tri_count,
-                                               const unsigned char *alive) {
+                                               const unsigned char *alive, KeyHeap *heap) {
 
     const int *nu = adj[u];
     int du = deg[u];
@@ -129,6 +211,10 @@ static void remove_vertex_from_triangle_counts(int u, int **adj, const int *deg,
             if (sorted_contains(adj[v], deg[v], w)) {
                 tri_count[v]--;
                 tri_count[w]--;
+                if (tri_count[v] > 0)
+                    heap_push(heap, -tri_count[v], 0, v);
+                if (tri_count[w] > 0)
+                    heap_push(heap, -tri_count[w], 0, w);
             }
         }
     }
@@ -176,21 +262,18 @@ static void assert_tri_count_matches_alive(int n, int **adj, const int *deg, con
 }
 #endif
 
-static int pick_max_tri_alive(int n, const int *tri_count, const unsigned char *alive) {
+/*
+ * Vértice vivo de maior tri_count (empate: menor índice), ou -1 se nenhum tem tri_count > 0.
+ * Entradas do heap com valor antigo ou de vértice morto são descartadas (tri_count só decresce).
+ */
+static int pop_max_tri_alive(KeyHeap *heap, const int *tri_count, const unsigned char *alive) {
 
-    int best_u = -1;
-    int best_tri = 0;
-    for (int v = 0; v < n; v++) {
-        if (!alive[v])
-            continue;
-        if (tri_count[v] > best_tri || (tri_count[v] == best_tri && tri_count[v] > 0 && (best_u < 0 || v < best_u))) {
-            best_tri = tri_count[v];
-            best_u = v;
-        }
+    while (heap->len > 0) {
+        HeapKey k = heap_pop(heap);
+        if (alive[k.v] && tri_count[k.v] == -k.a)
+            return k.v;
     }
-    if (best_u < 0 || best_tri <= 0)
-        return -1;
-    return best_u;
+    return -1;
 }
 
 static void eval_objective_live(GraphStats *live, Partition *p, double *out_sigma, double *out_tau, double *out_twins) {
@@ -200,13 +283,17 @@ static void eval_objective_live(GraphStats *live, Partition *p, double *out_sigm
         *out_twins = *out_sigma * *out_tau;
 }
 
-/* Coloca v na comunidade, entre todas as existentes, que maximiza twins global. */
+/*
+ * Coloca v na comunidade que maximiza twins global. Candidatas: todas as existentes; com
+ * gc->neighbor_candidates (M6, DEC-034), só as comunidades dos vizinhos rotulados, em ordem
+ * crescente de índice (mesmo desempate), ou todas se v não tem vizinho rotulado.
+ */
 static int assign_vertex_max_twins(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *w, Partition *p, int v,
-                                   FILE *dbg, int proc_order, int gray_nbr, int assigned_nbr) {
+                                   FILE *dbg, int proc_order, int gray_nbr, int assigned_nbr, int *cand_buf) {
 
     int old_c = p->community[v];
     int best_c = old_c >= 0 ? old_c : 0;
-    double best_obj = -1.0;
+    double best_obj = -HUGE_VAL; /* A5 admite twins < 0 (DEC-038); em A1–A4 twins ≥ 0, mesma escolha */
     double best_sig = 0.0;
     double best_tau = 0.0;
 
@@ -222,7 +309,26 @@ static int assign_vertex_max_twins(GraphCache *gc, GraphStats *live, GraphStatsW
             fprintf(dbg, "\n  vértice %d\n", v + 1);
     }
 
-    for (int c = 0; c < p->num_communities; c++) {
+    int n_cand = 0;
+    if (gc->neighbor_candidates) {
+        for (int i = 0; i < gc->deg[v]; i++) {
+            int c = p->community[gc->adj[v][i]];
+            if (c >= 0)
+                cand_buf[n_cand++] = c;
+        }
+        qsort(cand_buf, (size_t)n_cand, sizeof(int), cmp_int);
+        int u = 0;
+        for (int i = 0; i < n_cand; i++) {
+            if (i == 0 || cand_buf[i] != cand_buf[i - 1])
+                cand_buf[u++] = cand_buf[i];
+        }
+        n_cand = u;
+    }
+    int all = n_cand == 0;
+    int n_try = all ? p->num_communities : n_cand;
+
+    for (int t = 0; t < n_try; t++) {
+        int c = all ? t : cand_buf[t];
         graph_stats_move_vertex(live, w, gc->adj, gc->deg, p, v, c);
         double sig, tau, tw;
         eval_objective_live(live, p, &sig, &tau, &tw);
@@ -265,6 +371,12 @@ static int assign_orphans_by_frontier(GraphCache *gc, GraphStats *live, GraphSta
                                       const unsigned char *excluded, FILE *dbg) {
 
     int *gray_nbr = calloc((size_t)n, sizeof(int));
+    int max_d = 1;
+    for (int v = 0; v < n; v++) {
+        if (deg[v] > max_d)
+            max_d = deg[v];
+    }
+    int *cand_buf = malloc((size_t)max_d * sizeof(int));
     int *assigned_nbr = calloc((size_t)n, sizeof(int));
     unsigned char *pending = calloc((size_t)n, 1);
     if (!gray_nbr || !assigned_nbr || !pending) {
@@ -289,21 +401,21 @@ static int assign_orphans_by_frontier(GraphCache *gc, GraphStats *live, GraphSta
         }
     }
 
+    /* Heap (gray_nbr, −assigned_nbr, índice): mesma ordem da varredura linear, com remoção preguiçosa. */
+    KeyHeap heap = {0};
+    for (int v = 0; v < n; v++) {
+        if (pending[v])
+            heap_push(&heap, gray_nbr[v], -assigned_nbr[v], v);
+    }
+
     int proc = 0;
     while (k > 0) {
         int best_v = -1;
-        int best_gray = n + 1;
-        int best_assigned = -1;
-
-        for (int v = 0; v < n; v++) {
-            if (!pending[v])
-                continue;
-            if (best_v < 0 || gray_nbr[v] < best_gray ||
-                (gray_nbr[v] == best_gray && assigned_nbr[v] > best_assigned) ||
-                (gray_nbr[v] == best_gray && assigned_nbr[v] == best_assigned && v < best_v)) {
-                best_gray = gray_nbr[v];
-                best_assigned = assigned_nbr[v];
-                best_v = v;
+        while (heap.len > 0) {
+            HeapKey top = heap_pop(&heap);
+            if (pending[top.v] && gray_nbr[top.v] == top.a && -assigned_nbr[top.v] == top.b) {
+                best_v = top.v;
+                break;
             }
         }
 
@@ -311,7 +423,7 @@ static int assign_orphans_by_frontier(GraphCache *gc, GraphStats *live, GraphSta
             break;
 
         proc++;
-        assign_vertex_max_twins(gc, live, w, p, best_v, dbg, proc, gray_nbr[best_v], assigned_nbr[best_v]);
+        assign_vertex_max_twins(gc, live, w, p, best_v, dbg, proc, gray_nbr[best_v], assigned_nbr[best_v], cand_buf);
 
         pending[best_v] = 0;
         k--;
@@ -322,9 +434,12 @@ static int assign_orphans_by_frontier(GraphCache *gc, GraphStats *live, GraphSta
                 continue;
             gray_nbr[u]--;
             assigned_nbr[u]++;
+            heap_push(&heap, gray_nbr[u], -assigned_nbr[u], u);
         }
     }
 
+    free(heap.e);
+    free(cand_buf);
     free(gray_nbr);
     free(assigned_nbr);
     free(pending);
@@ -548,6 +663,32 @@ static int insularity_merge_ok(const GraphStats *s, int c, int nb, InsularityVar
     return merge_ok;
 }
 
+/* Σ n_k·σ_k (fórmula S3) de uma comunidade com n_k vértices, m_k arestas internas e volume vol_k. */
+static double s3_weighted(long nk, long mk, long vol, long m_total) {
+    if (vol <= 0 || m_total <= 0)
+        return 0.0;
+    return (double)nk * ((2.0 * (double)mk) / (double)vol - (double)vol / (2.0 * (double)m_total));
+}
+
+/*
+ * I4/I5/I6 (DEC-037): ganho de fundir c e nb. I4: excesso de arestas sobre o esperado ao acaso,
+ * 2m·e(c,nb) − vol_c·vol_nb (> 0 ⇔ ganho de modularidade do par > 0). I5: variação de Σ n_k·σ_k
+ * com a fórmula de S3. I6: I4, mas só se houver triângulo cruzado entre as duas (T_cross > 0).
+ * A fusão só é aceita com ganho estritamente positivo.
+ */
+static double insularity_merge_gain(const GraphStats *s, int c, int nb, InsularityVariant iv) {
+    long e = s->inter_edges[c][nb];
+    long vc = s->degree_sum[c], vn = s->degree_sum[nb];
+    if (iv == INSULARITY_I6 && s->cross_triangles[c][nb] <= 0)
+        return -1.0;
+    if (iv == INSULARITY_I4 || iv == INSULARITY_I6)
+        return (double)(2LL * (long long)s->m_total * (long long)e - (long long)vc * (long long)vn);
+    long nc = s->community_size[c], nn = s->community_size[nb];
+    long mc = s->internal_edges[c], mn = s->internal_edges[nb];
+    return s3_weighted(nc + nn, mc + mn + e, vc + vn, s->m_total) - s3_weighted(nc, mc, vc, s->m_total) -
+           s3_weighted(nn, mn, vn, s->m_total);
+}
+
 /*
  * Fase 4 — filtro de insularidade sequencial (I1/I2/I3):
  * comunidades da menor para a maior; vizinhos da maior para a menor; várias fusões por chamada;
@@ -582,6 +723,12 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, Grap
     else if (iv == INSULARITY_I2)
         partition_dbg_emit(dbg,
                            "  Teste: E_in(from) vs e(from,into); fundir se E_in <= e\n");
+    else if (iv == INSULARITY_I4)
+        partition_dbg_emit(dbg, "  Teste: 2m·e(c,nb) − vol_c·vol_nb > 0; funde com o vizinho de maior excesso\n");
+    else if (iv == INSULARITY_I6)
+        partition_dbg_emit(dbg, "  Teste: I4 com T_cross(c,nb) > 0; funde com o vizinho de maior excesso\n");
+    else if (iv == INSULARITY_I5)
+        partition_dbg_emit(dbg, "  Teste: ganho de Σ n_k·σ_k (S3) > 0; funde com o vizinho de maior ganho\n");
     else
         partition_dbg_emit(dbg,
                            "  Teste: T_in(from) vs E_tri(from,into); fundir se T_in <= E_tri\n");
@@ -629,6 +776,22 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, Grap
             }
             qsort(nbrs, (size_t)nn, sizeof(CommOrder), cmp_comm_size_desc);
 
+            /* I4/I5: entre os vizinhos com ganho > 0, o de maior ganho (empate: ordem de nbrs). */
+            int chosen_nb = -1;
+            if (iv == INSULARITY_I4 || iv == INSULARITY_I5 || iv == INSULARITY_I6) {
+                double best_gain = 0.0;
+                for (int ni = 0; ni < nn; ni++) {
+                    double gain = insularity_merge_gain(live, c, nbrs[ni].id, iv);
+                    partition_dbg_emit(dbg, "    c=%d nb=%d | ganho %.6g\n", c, nbrs[ni].id, gain);
+                    if (gain > best_gain) {
+                        best_gain = gain;
+                        chosen_nb = nbrs[ni].id;
+                    }
+                }
+                if (chosen_nb < 0)
+                    continue;
+            }
+
             for (int ni = 0; ni < nn; ni++) {
                 int nb = nbrs[ni].id;
                 int from;
@@ -636,7 +799,11 @@ static int refine_insularity_community_merges(Partition *p, GraphCache *gc, Grap
                 long left = 0;
                 long right = 0;
 
-                if (!insularity_merge_ok(live, c, nb, iv, &from, &into, &left, &right)) {
+                if (chosen_nb >= 0) {
+                    if (nb != chosen_nb)
+                        continue;
+                    insularity_orient_pair(live, c, nb, &from, &into);
+                } else if (!insularity_merge_ok(live, c, nb, iv, &from, &into, &left, &right)) {
                     partition_dbg_emit(dbg,
                                      "    c=%d nb=%d | %ld vs %ld | não\n",
                                      c, nb, left, right);
@@ -787,10 +954,15 @@ static unsigned char *compute_2core_membership(int n, int **adj, const int *deg)
     return in_core;
 }
 
+/* Membros por comunidade: listas com capacidade dinâmica, O(n + K) de memória (DEC-033). */
 typedef struct {
     int **lists;
     int *size;
+    int *cap;
     int *pos_in_list;
+    /* Comunidades já testadas para o vértice corrente da Etapa 3: marca por geração [K]. */
+    unsigned *cand_mark;
+    unsigned cand_gen;
 } CommMemberIndex;
 
 static void comm_index_free(CommMemberIndex *idx, int C) {
@@ -801,6 +973,8 @@ static void comm_index_free(CommMemberIndex *idx, int C) {
         free(idx->lists[c]);
     free(idx->lists);
     free(idx->size);
+    free(idx->cap);
+    free(idx->cand_mark);
     free(idx->pos_in_list);
     memset(idx, 0, sizeof(*idx));
 }
@@ -808,15 +982,25 @@ static void comm_index_free(CommMemberIndex *idx, int C) {
 static void comm_index_build(CommMemberIndex *idx, const Partition *p, int C, int n) {
 
     idx->size = calloc((size_t)C, sizeof(int));
+    idx->cap = calloc((size_t)C, sizeof(int));
     idx->pos_in_list = malloc((size_t)n * sizeof(int));
     idx->lists = malloc((size_t)C * sizeof(int *));
-    if (!idx->size || !idx->pos_in_list || !idx->lists) {
+    idx->cand_mark = calloc((size_t)C, sizeof(unsigned));
+    idx->cand_gen = 0;
+    if (!idx->size || !idx->cap || !idx->pos_in_list || !idx->lists || !idx->cand_mark) {
         fprintf(stderr, "comm_index_build: falha ao alocar.\n");
         exit(1);
     }
 
+    for (int v = 0; v < n; v++) {
+        int c = p->community[v];
+        if (c >= 0 && c < C)
+            idx->cap[c]++;
+    }
     for (int c = 0; c < C; c++) {
-        idx->lists[c] = malloc((size_t)n * sizeof(int));
+        if (idx->cap[c] < 4)
+            idx->cap[c] = 4;
+        idx->lists[c] = malloc((size_t)idx->cap[c] * sizeof(int));
         if (!idx->lists[c]) {
             fprintf(stderr, "comm_index_build: falha ao alocar lista.\n");
             exit(1);
@@ -852,6 +1036,16 @@ static void comm_index_remove(CommMemberIndex *idx, int v, int c) {
 
 static void comm_index_add(CommMemberIndex *idx, int v, int c) {
 
+    if (idx->size[c] == idx->cap[c]) {
+        int cap = 2 * idx->cap[c];
+        int *l = realloc(idx->lists[c], (size_t)cap * sizeof(int));
+        if (!l) {
+            fprintf(stderr, "comm_index_add: falha ao alocar.\n");
+            exit(1);
+        }
+        idx->lists[c] = l;
+        idx->cap[c] = cap;
+    }
     int slot = idx->size[c];
     idx->lists[c][slot] = v;
     idx->pos_in_list[v] = slot;
@@ -908,21 +1102,13 @@ static int dirty_queue_build(int *queue, unsigned char *in_gen, int n, int C, co
     return len;
 }
 
-static void dirty_queue_insert_sorted(int *queue, int *gen_len, unsigned char *in_gen, int u) {
+/* Insere u na fila da geração (heap mínimo por índice), se ainda não estiver nela. */
+static void dirty_queue_insert(KeyHeap *queue, unsigned char *in_gen, int u) {
 
     if (in_gen[u])
         return;
-
-    int len = *gen_len;
-    int pos = 0;
-    while (pos < len && queue[pos] < u)
-        pos++;
-
-    for (int j = len; j > pos; j--)
-        queue[j] = queue[j - 1];
-    queue[pos] = u;
     in_gen[u] = 1;
-    (*gen_len)++;
+    heap_push(queue, 0, 0, u);
 }
 
 typedef struct {
@@ -953,17 +1139,17 @@ static int border_vertex_pick_twins(GraphCache *gc, GraphStats *live, GraphStats
     if (need_eff)
         graph_stats_recompute_efficiency(live, w, gc->adj, gc->deg, p, cur);
 
-    unsigned char *candidate_seen = calloc((size_t)C, 1);
-    if (!candidate_seen) {
-        fprintf(stderr, "border_vertex_pick_twins: falha ao alocar.\n");
-        exit(1);
+    if (++idx->cand_gen == 0) {
+        memset(idx->cand_mark, 0, (size_t)C * sizeof(unsigned));
+        idx->cand_gen = 1;
     }
+    unsigned gen = idx->cand_gen;
 
     for (int i = 0; i < deg[v]; i++) {
         int c = p->community[adj[v][i]];
-        if (c < 0 || c >= C || c == cur || candidate_seen[c])
+        if (c < 0 || c >= C || c == cur || idx->cand_mark[c] == gen)
             continue;
-        candidate_seen[c] = 1;
+        idx->cand_mark[c] = gen;
         diag->border_trials++;
 
         double e_c_saved = need_eff ? live->community_efficiency[c] : 0.0;
@@ -988,7 +1174,6 @@ static int border_vertex_pick_twins(GraphCache *gc, GraphStats *live, GraphStats
         }
     }
 
-    free(candidate_seen);
 
     if (best == cur) {
         graph_stats_move_vertex_structural(live, w, gc->adj, gc->deg, p, v, cur);
@@ -1046,6 +1231,7 @@ static int refine_border_twins(GraphCache *gc, GraphStats *live, GraphStatsWorks
     unsigned char *sweep_affected = calloc((size_t)C, 1);
     unsigned char *next_sweep = calloc((size_t)C, 1);
     int *gen_queue = malloc((size_t)n * sizeof(int));
+    KeyHeap queue = {0};
     unsigned char *in_gen = calloc((size_t)n, 1);
     if (!sweep_affected || !next_sweep || !gen_queue || !in_gen) {
         fprintf(stderr, "refine_border_twins: falha ao alocar.\n");
@@ -1077,8 +1263,13 @@ static int refine_border_twins(GraphCache *gc, GraphStats *live, GraphStatsWorks
 
         memset(next_sweep, 0, (size_t)C);
 
-        for (int qi = 0; qi < gen_len; qi++) {
-            int v = gen_queue[qi];
+        /* gen_queue vem ordenada; o heap mínimo devolve a mesma ordem, inclusive com inserções u > v. */
+        queue.len = 0;
+        for (int qi = 0; qi < gen_len; qi++)
+            heap_push(&queue, 0, 0, gen_queue[qi]);
+
+        while (queue.len > 0) {
+            int v = heap_pop(&queue).v;
             int cur = p->community[v];
 
             border_count++;
@@ -1123,7 +1314,7 @@ static int refine_border_twins(GraphCache *gc, GraphStats *live, GraphStatsWorks
                     if (u <= v)
                         continue;
                     if (border_refine_candidate(u, adj, deg, p->community, excluded_2core, sweep_affected, C))
-                        dirty_queue_insert_sorted(gen_queue, &gen_len, in_gen, u);
+                        dirty_queue_insert(&queue, in_gen, u);
                 }
             }
         }
@@ -1150,6 +1341,7 @@ static int refine_border_twins(GraphCache *gc, GraphStats *live, GraphStatsWorks
 
     free(in_gen);
     free(gen_queue);
+    free(queue.e);
     free(next_sweep);
     free(sweep_affected);
     comm_index_free(&comm_idx, C);
@@ -1323,6 +1515,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     gc.attractivity = opts->attractivity;
     gc.insularity = opts->insularity;
     gc.integrity = opts->integrity;
+    gc.neighbor_candidates = opts->neighbor_candidates;
 
     int *tri_count = malloc((size_t)n * sizeof(int));
     count_triangle_incidence(n, adj, deg, tri_count);
@@ -1338,7 +1531,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     for (int i = 0; i < n; i++)
         alive[i] = 1;
 
-    unsigned char *mark = malloc((size_t)n);
+    unsigned char *mark = calloc((size_t)n, 1);
     int *seeds = malloc((size_t)n * sizeof(int));
     int *tri_at_seed = malloc((size_t)n * sizeof(int));
     int n_seeds = 0;
@@ -1362,8 +1555,15 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
          * P1 — fase gulosa: semente com maior tri_count, fecho triangular,
          * nova comunidade; remove vértices do restante e atualiza tri_count por delta.
          */
+        KeyHeap heap = {0};
+        for (int v = 0; v < n; v++) {
+            if (tri_count[v] > 0)
+                heap_push(&heap, -tri_count[v], 0, v);
+        }
+        int *closure = malloc((size_t)n * sizeof(int));
+
         for (;;) {
-            int u = pick_max_tri_alive(n, tri_count, alive);
+            int u = pop_max_tri_alive(&heap, tri_count, alive);
             if (u < 0)
                 break;
 
@@ -1371,27 +1571,26 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             tri_at_seed[n_seeds] = tri_count[u];
             n_seeds++;
 
-            mark_triangle_closure(u, n, adj, deg, alive, mark);
+            int len = triangle_closure_list(u, adj, deg, alive, mark, closure);
 
-            for (int v = 0; v < n; v++) {
-                if (!mark[v])
-                    continue;
-                if (assigned[v] < 0)
-                    assigned[v] = num_comm;
+            for (int i = 0; i < len; i++) {
+                if (assigned[closure[i]] < 0)
+                    assigned[closure[i]] = num_comm;
             }
             num_comm++;
 
-            for (int v = 0; v < n; v++) {
-                if (!mark[v])
-                    continue;
+            for (int i = 0; i < len; i++) {
+                int v = closure[i];
                 alive[v] = 0;
-                remove_vertex_from_triangle_counts(v, adj, deg, tri_count, alive);
+                remove_vertex_from_triangle_counts(v, adj, deg, tri_count, alive, &heap);
             }
 #ifdef PARTITIONER_GREEDY_SELF_CHECK
             assert_tri_count_matches_alive(n, adj, deg, alive, tri_count);
 #endif
         }
 
+        free(closure);
+        free(heap.e);
         free(alive);
         free(mark);
     }

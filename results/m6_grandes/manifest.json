@@ -1,0 +1,34 @@
+{
+  "rodada": "m6_grandes",
+  "modo": "fast",
+  "criada": "2026-11-03T03:31:57-03:00",
+  "legado": false,
+  "descricao": "M6 (DEC-034): Email/Polblogs, P1, S2",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T03:31:57-03:00",
+      "comando": "scripts/tcc.py run --rodada m6_grandes --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3 --S 2 -j 4 --optim-args=--cand-vizinhos --descricao M6 (DEC-034): Email/Polblogs, P1, S2",
+      "commit": "5808e12",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "85750f0323ad63fe",
+      "variantes": [
+        "P1A1I1S2",
+        "P1A1I2S2",
+        "P1A1I3S2",
+        "P1A2I1S2",
+        "P1A2I2S2",
+        "P1A2I3S2",
+        "P1A3I1S2",
+        "P1A3I2S2",
+        "P1A3I3S2"
+      ],
+      "grafos": [
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": [
+        "--cand-vizinhos"
+      ]
+    }
+  ]
+}

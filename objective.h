@@ -18,4 +18,7 @@ void objective_metrics(GraphStats *s, Partition *p, double *out_sigma, double *o
  * Ponteiros podem ser NULL para omitir um dos vetores. */
 void community_integrity_attractivity(GraphStats *s, Partition *p, double *out_sigma_k, double *out_tau_k);
 
+/* η(v, k) conforme s->attractivity, a partir da linha tvk[v][·] (num_communities colunas). */
+double objective_engagement(const GraphStats *s, int v, int k, int num_communities);
+
 #endif
