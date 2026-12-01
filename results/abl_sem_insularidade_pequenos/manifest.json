@@ -1,0 +1,36 @@
+{
+  "rodada": "abl_sem_insularidade_pequenos",
+  "modo": "fast",
+  "criada": "2026-11-27T16:20:13-03:00",
+  "legado": false,
+  "descricao": "Ablação sem-insularidade: pequenos",
+  "invocacoes": [
+    {
+      "data": "2026-11-27T16:20:13-03:00",
+      "comando": "scripts/tcc.py run --variantes P1A3I6S3 --continuar --timeout 7200 -j 4 --rodada abl_sem_insularidade_pequenos --grafos principais,Celegans --optim-args=--refino --sem-insularidade --descricao Ablação sem-insularidade: pequenos",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "580d333c33ee31f2",
+      "variantes": [
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4",
+        "Email-Eu-core",
+        "Polblogs",
+        "Celegans"
+      ],
+      "optim_args": [
+        "--refino",
+        "--sem-insularidade"
+      ]
+    }
+  ]
+}

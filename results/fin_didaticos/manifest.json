@@ -1,0 +1,33 @@
+{
+  "rodada": "fin_didaticos",
+  "modo": "fast",
+  "criada": "2026-11-27T17:50:04-03:00",
+  "legado": false,
+  "descricao": "Casos didáticos F12–F21, sem refino",
+  "invocacoes": [
+    {
+      "data": "2026-11-27T17:50:04-03:00",
+      "comando": "scripts/tcc.py run --variantes P1A3I6S3,P1A3I4S3 --continuar --timeout 7200 -j 4 --rodada fin_didaticos --grafos F12,F13,F14,F15,F16,F17,F18,F19,F20,F21 --descricao Casos didáticos F12–F21, sem refino",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "580d333c33ee31f2",
+      "variantes": [
+        "P1A3I6S3",
+        "P1A3I4S3"
+      ],
+      "grafos": [
+        "F12",
+        "F13",
+        "F14",
+        "F15",
+        "F16",
+        "F17",
+        "F18",
+        "F19",
+        "F20",
+        "F21"
+      ],
+      "optim_args": []
+    }
+  ]
+}

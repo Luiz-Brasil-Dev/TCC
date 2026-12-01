@@ -1,0 +1,32 @@
+{
+  "rodada": "reg045_reais_r1",
+  "modo": "fast",
+  "criada": "2026-11-28T01:35:40-03:00",
+  "legado": false,
+  "descricao": "DEC-045 regressão: reais, --refino",
+  "invocacoes": [
+    {
+      "data": "2026-11-28T01:35:40-03:00",
+      "comando": "scripts/tcc.py run --variantes P1A3I4S3,P1A3I6S3 --continuar --timeout 7200 -j 2 --rodada reg045_reais_r1 --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --optim-args=--refino --descricao DEC-045 regressão: reais, --refino",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "cce15da0da956752",
+      "variantes": [
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "AmazonPhoto",
+        "LastFMAsia",
+        "AmazonComputers",
+        "CoauthorCS",
+        "PubMed",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

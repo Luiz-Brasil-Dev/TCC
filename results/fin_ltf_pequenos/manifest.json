@@ -1,0 +1,35 @@
+{
+  "rodada": "fin_ltf_pequenos",
+  "modo": "fast",
+  "criada": "2026-11-27T18:44:47-03:00",
+  "legado": false,
+  "descricao": "Leiden-twins + filtro, 10 pequenos",
+  "invocacoes": [
+    {
+      "data": "2026-11-27T18:44:47-03:00",
+      "comando": "scripts/tcc.py run --rodada fin_ltf_pequenos --grafos principais --variantes P1A3I4S3,P1A3I6S3 --optim-args=--leiden-twins-filtro -j 2 --continuar --timeout 7200 --descricao Leiden-twins + filtro, 10 pequenos",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "580d333c33ee31f2",
+      "variantes": [
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4",
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    }
+  ]
+}

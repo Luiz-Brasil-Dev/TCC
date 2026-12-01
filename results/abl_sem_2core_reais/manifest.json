@@ -1,0 +1,32 @@
+{
+  "rodada": "abl_sem_2core_reais",
+  "modo": "fast",
+  "criada": "2026-11-27T16:43:08-03:00",
+  "legado": false,
+  "descricao": "Ablação sem-2core: 7 reais",
+  "invocacoes": [
+    {
+      "data": "2026-11-27T16:43:08-03:00",
+      "comando": "scripts/tcc.py run --variantes P1A3I6S3 --continuar --timeout 7200 -j 2 --rodada abl_sem_2core_reais --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --optim-args=--refino --sem-2core --descricao Ablação sem-2core: 7 reais",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "580d333c33ee31f2",
+      "variantes": [
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "AmazonPhoto",
+        "LastFMAsia",
+        "AmazonComputers",
+        "CoauthorCS",
+        "PubMed",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--refino",
+        "--sem-2core"
+      ]
+    }
+  ]
+}

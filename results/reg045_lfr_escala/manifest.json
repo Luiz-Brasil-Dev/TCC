@@ -1,0 +1,30 @@
+{
+  "rodada": "reg045_lfr_escala",
+  "modo": "fast",
+  "criada": "2026-11-28T01:54:25-03:00",
+  "legado": false,
+  "descricao": "DEC-045 regressão: LFR escala",
+  "invocacoes": [
+    {
+      "data": "2026-11-28T01:54:25-03:00",
+      "comando": "scripts/tcc.py run --variantes P1A3I4S3,P1A3I6S3 --continuar --timeout 7200 -j 1 --rodada reg045_lfr_escala --grafos lfr_escala --descricao DEC-045 regressão: LFR escala",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "cce15da0da956752",
+      "variantes": [
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "LFR-E1k",
+        "LFR-E2k",
+        "LFR-E4k",
+        "LFR-E8k",
+        "LFR-E16k",
+        "LFR-E32k",
+        "LFR-E64k"
+      ],
+      "optim_args": []
+    }
+  ]
+}

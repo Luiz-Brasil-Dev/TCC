@@ -1,0 +1,53 @@
+{
+  "rodada": "m7_grandes",
+  "modo": "fast",
+  "criada": "2026-11-03T22:23:38-03:00",
+  "legado": false,
+  "descricao": "M7 (DEC-039): Email/Polblogs",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T22:23:38-03:00",
+      "comando": "scripts/tcc.py run --rodada m7_grandes --continuar --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3,4,6 --S 2,3 -j 4 --descricao M7 (DEC-039): Email/Polblogs",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "14832aa6ccee9a32",
+      "variantes": [
+        "P1A1I1S2",
+        "P1A1I1S3",
+        "P1A1I2S2",
+        "P1A1I2S3",
+        "P1A1I3S2",
+        "P1A1I3S3",
+        "P1A1I4S2",
+        "P1A1I4S3",
+        "P1A1I6S2",
+        "P1A1I6S3",
+        "P1A2I1S2",
+        "P1A2I1S3",
+        "P1A2I2S2",
+        "P1A2I2S3",
+        "P1A2I3S2",
+        "P1A2I3S3",
+        "P1A2I4S2",
+        "P1A2I4S3",
+        "P1A2I6S2",
+        "P1A2I6S3",
+        "P1A3I1S2",
+        "P1A3I1S3",
+        "P1A3I2S2",
+        "P1A3I2S3",
+        "P1A3I3S2",
+        "P1A3I3S3",
+        "P1A3I4S2",
+        "P1A3I4S3",
+        "P1A3I6S2",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": []
+    }
+  ]
+}

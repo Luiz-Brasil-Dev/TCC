@@ -1,0 +1,9 @@
+method,objective,graph,has_gt,nmi,nmi_std,ami,ami_std,ari,Q,twins,K,seconds,status
+Louvain,modularity (Louvain),OgbnArxiv,1,0.40083972,,0.39849467,,0.25280198,0.7071,0.5813,144,98.3842,ok
+Leiden_Q,modularity (Leiden),OgbnArxiv,1,0.39854378,,0.39650072,,0.24594478,0.7127,0.5920,133,25.3194,ok
+Infomap,map equation,OgbnArxiv,1,0.42402427,,0.42243778,,0.37534137,0.6337,0.5918,70,41.1630,ok
+LabelPropagation,label propagation,OgbnArxiv,1,0.37134850,,0.32633026,,0.12947383,0.3890,0.4021,3678,25.9445,ok
+GreedyModularity,greedy modularity (CNM),OgbnArxiv,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,OgbnArxiv,1,,,,,,,,,,skip_large
+Twins_A4I4S3,twins σ·τ,OgbnArxiv,1,0.36178010,,0.36071180,,0.28405810,0.6774,0.5189,58,,ok
+Twins_A3I4S3,twins σ·τ,OgbnArxiv,1,0.36371849,,0.36242610,,0.29264905,0.6566,0.6211,82,,ok

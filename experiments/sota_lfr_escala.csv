@@ -1,0 +1,57 @@
+method,objective,graph,has_gt,nmi,nmi_std,ami,ami_std,ari,Q,twins,K,seconds,status
+Louvain,modularity (Louvain),LFR-E1k,1,1.00000000,,1.00000000,,1.00000000,0.7537,0.6517,22,0.0749,ok
+Leiden_Q,modularity (Leiden),LFR-E1k,1,0.99832841,,0.99817563,,0.99795911,0.7537,0.6520,22,0.0689,ok
+Infomap,map equation,LFR-E1k,1,0.99832841,,0.99817563,,0.99795911,0.7537,0.6520,22,0.0666,ok
+LabelPropagation,label propagation,LFR-E1k,1,0.99674917,,0.99645206,,0.99626403,0.7537,0.6521,22,0.0930,ok
+GreedyModularity,greedy modularity (CNM),LFR-E1k,1,0.88431017,,0.87700493,,0.72047045,0.7119,0.6106,15,0.5962,ok
+Walktrap,random-walk distance,LFR-E1k,1,0.99850340,,0.99836662,,0.99877988,0.7537,0.6517,22,0.0811,ok
+Twins_A3I4S3,twins σ·τ,LFR-E1k,1,0.98240747,,0.98079979,,0.98043735,0.7509,0.6538,22,,ok
+Twins_A4I4S3,twins σ·τ,LFR-E1k,1,0.99681551,,0.99652448,,0.99666312,0.7537,0.7241,22,,ok
+Louvain,modularity (Louvain),LFR-E2k,1,0.98763237,,0.98539108,,0.96772337,0.7875,0.6785,45,0.1664,ok
+Leiden_Q,modularity (Leiden),LFR-E2k,1,0.99235104,,0.99091487,,0.98117424,0.7876,0.6784,47,0.1288,ok
+Infomap,map equation,LFR-E2k,1,0.99880701,,0.99857164,,0.99851694,0.7875,0.6780,50,0.0884,ok
+LabelPropagation,label propagation,LFR-E2k,1,0.99721175,,0.99665646,,0.99602587,0.7859,0.6754,51,0.0229,ok
+GreedyModularity,greedy modularity (CNM),LFR-E2k,1,0.86182796,,0.84474541,,0.53267019,0.7440,0.6337,30,1.6648,ok
+Walktrap,random-walk distance,LFR-E2k,1,0.99682195,,0.99619513,,0.99440668,0.7870,0.6771,50,0.2482,ok
+Twins_A3I4S3,twins σ·τ,LFR-E2k,1,0.98331410,,0.98029374,,0.95721815,0.7864,0.6795,45,,ok
+Twins_A4I4S3,twins σ·τ,LFR-E2k,1,0.99021258,,0.98840567,,0.97567860,0.7876,0.7670,46,,ok
+Louvain,modularity (Louvain),LFR-E4k,1,0.97165781,,0.96515965,,0.89952373,0.7960,0.6752,72,0.4304,ok
+Leiden_Q,modularity (Leiden),LFR-E4k,1,0.97404732,,0.96802502,,0.90777794,0.7961,0.6752,73,0.3193,ok
+Infomap,map equation,LFR-E4k,1,0.99891448,,0.99861266,,0.99731753,0.7954,0.6727,94,0.1822,ok
+LabelPropagation,label propagation,LFR-E4k,1,0.99941374,,0.99925075,,0.99862067,0.7954,0.6728,94,0.0461,ok
+GreedyModularity,greedy modularity (CNM),LFR-E4k,1,0.82646978,,0.80123330,,0.36749352,0.7466,0.6244,45,4.4071,ok
+Walktrap,random-walk distance,LFR-E4k,1,0.99774584,,0.99711942,,0.99522277,0.7949,0.6717,94,0.8907,ok
+Twins_A3I4S3,twins σ·τ,LFR-E4k,1,0.95374854,,0.94341985,,0.84483396,0.7911,0.6785,70,,ok
+Twins_A4I4S3,twins σ·τ,LFR-E4k,1,0.97009319,,0.96327135,,0.88220968,0.7956,0.7503,72,,ok
+Louvain,modularity (Louvain),LFR-E8k,1,0.95342735,,0.94141060,,0.81249834,0.8028,0.6926,102,1.4902,ok
+Leiden_Q,modularity (Leiden),LFR-E8k,1,0.95287918,,0.94079345,,0.80995316,0.8030,0.6933,101,0.5213,ok
+Infomap,map equation,LFR-E8k,1,0.99941477,,0.99920598,,0.99903226,0.8015,0.6888,172,0.4286,ok
+LabelPropagation,label propagation,LFR-E8k,1,0.99796871,,0.99723748,,0.99357241,0.7974,0.6826,175,0.0911,ok
+GreedyModularity,greedy modularity (CNM),LFR-E8k,1,0.82024720,,0.79135776,,0.26364086,0.7631,0.6527,63,15.2348,ok
+Walktrap,random-walk distance,LFR-E8k,1,,,,,,,,,,skip_large
+Twins_A3I4S3,twins σ·τ,LFR-E8k,1,0.95337996,,0.94103803,,0.81894791,0.8016,0.6941,106,,ok
+Twins_A4I4S3,twins σ·τ,LFR-E8k,1,0.96159328,,0.95110676,,0.85154991,0.8028,0.7573,110,,ok
+Louvain,modularity (Louvain),LFR-E16k,1,0.91909684,,0.89315040,,0.61416345,0.8110,0.7005,145,2.4398,ok
+Leiden_Q,modularity (Leiden),LFR-E16k,1,0.92326086,,0.89799438,,0.63042148,0.8111,0.7003,151,1.2731,ok
+Infomap,map equation,LFR-E16k,1,0.99974950,,0.99961384,,0.99950623,0.8079,0.6931,369,1.0141,ok
+LabelPropagation,label propagation,LFR-E16k,1,0.99931253,,0.99893928,,0.99720328,0.8061,0.6905,371,0.3510,ok
+GreedyModularity,greedy modularity (CNM),LFR-E16k,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,LFR-E16k,1,,,,,,,,,,skip_large
+Twins_A3I4S3,twins σ·τ,LFR-E16k,1,0.91651711,,0.88966157,,0.60377930,0.8091,0.7011,147,,ok
+Twins_A4I4S3,twins σ·τ,LFR-E16k,1,0.92244923,,0.89696556,,0.61949177,0.8103,0.7765,152,,ok
+Louvain,modularity (Louvain),LFR-E32k,1,0.89822173,,0.86030929,,0.48301974,0.8133,0.7015,208,6.5049,ok
+Leiden_Q,modularity (Leiden),LFR-E32k,1,0.90066112,,0.86304700,,0.49217003,0.8132,0.7013,214,2.8316,ok
+Infomap,map equation,LFR-E32k,1,0.99977465,,0.99961624,,0.99948442,0.8089,0.6923,742,1.8788,ok
+LabelPropagation,label propagation,LFR-E32k,1,0.99919528,,0.99862781,,0.99659517,0.8068,0.6888,749,0.8546,ok
+GreedyModularity,greedy modularity (CNM),LFR-E32k,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,LFR-E32k,1,,,,,,,,,,skip_large
+Twins_A3I4S3,twins σ·τ,LFR-E32k,1,0.89281789,,0.85348440,,0.46471877,0.8110,0.7023,205,,ok
+Twins_A4I4S3,twins σ·τ,LFR-E32k,1,0.89213345,,0.85339322,,0.45376240,0.8124,0.7738,198,,ok
+Louvain,modularity (Louvain),LFR-E64k,1,0.88056456,,0.83178462,,0.37115505,0.8160,0.7069,291,28.0005,ok
+Leiden_Q,modularity (Leiden),LFR-E64k,1,0.87828511,,0.82930556,,0.36510353,0.8160,0.7069,282,9.0042,ok
+Infomap,map equation,LFR-E64k,1,0.99979430,,0.99962050,,0.99946820,0.8108,0.6970,1433,5.6248,ok
+LabelPropagation,label propagation,LFR-E64k,1,0.99948649,,0.99905251,,0.99768101,0.8103,0.6962,1438,2.6487,ok
+GreedyModularity,greedy modularity (CNM),LFR-E64k,1,,,,,,,,,,skip_large
+Walktrap,random-walk distance,LFR-E64k,1,,,,,,,,,,skip_large
+Twins_A3I4S3,twins σ·τ,LFR-E64k,1,0.87517039,,0.82527081,,0.35693866,0.8141,0.7075,280,,ok
+Twins_A4I4S3,twins σ·τ,LFR-E64k,1,0.87677377,,0.82759900,,0.35766608,0.8153,0.7772,280,,ok

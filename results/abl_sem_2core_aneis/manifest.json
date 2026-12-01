@@ -1,0 +1,38 @@
+{
+  "rodada": "abl_sem_2core_aneis",
+  "modo": "fast",
+  "criada": "2026-11-27T16:20:11-03:00",
+  "legado": false,
+  "descricao": "Ablação sem-2core: anéis",
+  "invocacoes": [
+    {
+      "data": "2026-11-27T16:20:11-03:00",
+      "comando": "scripts/tcc.py run --variantes P1A3I6S3 --continuar --timeout 7200 -j 4 --rodada abl_sem_2core_aneis --grafos AnelST-A1,AnelST-A2,AnelST-A3,AnelST-E1,AnelST-E2,AnelST-E3,AnelST-E5,AnelST-G-A2,AnelST-G-E6,F1,F1b,F1d,F2 --optim-args=--refino --sem-2core --descricao Ablação sem-2core: anéis",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "580d333c33ee31f2",
+      "variantes": [
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "AnelST-A1",
+        "AnelST-A2",
+        "AnelST-A3",
+        "AnelST-E1",
+        "AnelST-E2",
+        "AnelST-E3",
+        "AnelST-E5",
+        "AnelST-G-A2",
+        "AnelST-G-E6",
+        "F1",
+        "F1b",
+        "F1d",
+        "F2"
+      ],
+      "optim_args": [
+        "--refino",
+        "--sem-2core"
+      ]
+    }
+  ]
+}

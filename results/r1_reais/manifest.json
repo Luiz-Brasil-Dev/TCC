@@ -1,0 +1,36 @@
+{
+  "rodada": "r1_reais",
+  "modo": "fast",
+  "criada": "2026-11-04T02:40:36-03:00",
+  "legado": false,
+  "descricao": "R1 (DEC-040): reais_grandes, --refino",
+  "invocacoes": [
+    {
+      "data": "2026-11-04T02:40:36-03:00",
+      "comando": "scripts/tcc.py run --rodada r1_reais --continuar --grafos Cora,LastFMAsia,PubMed,CoauthorCS,AmazonPhoto,CoauthorPhysics,AmazonComputers --variantes P1A2I4S3,P1A3I4S3,P1A4I4S3,P1A5I4S3,P1A6I4S3,P1A3I6S3 -j 3 --timeout 14400 --optim-args=--refino --descricao R1 (DEC-040): reais_grandes, --refino",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "f1242e2b93a041c5",
+      "variantes": [
+        "P1A2I4S3",
+        "P1A3I4S3",
+        "P1A4I4S3",
+        "P1A5I4S3",
+        "P1A6I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "CoauthorCS",
+        "AmazonPhoto",
+        "CoauthorPhysics",
+        "AmazonComputers"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

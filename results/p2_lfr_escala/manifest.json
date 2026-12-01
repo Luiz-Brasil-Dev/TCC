@@ -1,0 +1,75 @@
+{
+  "rodada": "p2_lfr_escala",
+  "modo": "fast",
+  "criada": "2026-11-05T11:08:18-03:00",
+  "legado": false,
+  "descricao": "Prioridade 2: curva de escala LFR (μ=0,1), execuções sequenciais",
+  "invocacoes": [
+    {
+      "data": "2026-11-05T11:08:18-03:00",
+      "comando": "scripts/tcc.py run --rodada p2_lfr_escala --continuar --grafos lfr_escala --variantes P1A4I4S3,P1A3I4S3,P1A3I6S3 -j 1 --timeout 7200 --descricao Prioridade 2: curva de escala LFR (μ=0,1), execuções sequenciais",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a55017b01b6530f0",
+      "variantes": [
+        "P1A4I4S3",
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "LFR-E1k",
+        "LFR-E2k",
+        "LFR-E4k",
+        "LFR-E8k",
+        "LFR-E16k",
+        "LFR-E32k",
+        "LFR-E64k"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-05T15:46:10-03:00",
+      "comando": "scripts/tcc.py run --rodada p2_lfr_escala --continuar --grafos lfr_escala --variantes P1A4I4S3,P1A3I4S3,P1A3I6S3 -j 1 --timeout 7200 --descricao Prioridade 2: curva de escala LFR (μ=0,1), execuções sequenciais",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a55017b01b6530f0",
+      "variantes": [
+        "P1A4I4S3",
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "LFR-E1k",
+        "LFR-E2k",
+        "LFR-E4k",
+        "LFR-E8k",
+        "LFR-E16k",
+        "LFR-E32k",
+        "LFR-E64k"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-09T15:54:55-03:00",
+      "comando": "scripts/tcc.py run --rodada p2_lfr_escala --continuar --grafos lfr_escala --variantes P1A4I4S3,P1A3I4S3,P1A3I6S3 -j 1 --timeout 7200 --descricao Prioridade 2: curva de escala LFR (μ=0,1), execuções sequenciais",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a55017b01b6530f0",
+      "variantes": [
+        "P1A4I4S3",
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "LFR-E1k",
+        "LFR-E2k",
+        "LFR-E4k",
+        "LFR-E8k",
+        "LFR-E16k",
+        "LFR-E32k",
+        "LFR-E64k"
+      ],
+      "optim_args": []
+    }
+  ]
+}

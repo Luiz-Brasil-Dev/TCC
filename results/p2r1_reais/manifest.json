@@ -1,0 +1,28 @@
+{
+  "rodada": "p2r1_reais",
+  "modo": "fast",
+  "criada": "2026-11-04T15:15:38-03:00",
+  "legado": false,
+  "descricao": "Prioridade 3: P2 + --refino nos reais",
+  "invocacoes": [
+    {
+      "data": "2026-11-04T15:15:38-03:00",
+      "comando": "scripts/tcc.py run --rodada p2r1_reais --continuar --grafos Cora,LastFMAsia,PubMed,AmazonPhoto --variantes P2A3I4S3 -j 2 --timeout 14400 --optim-args=--refino --descricao Prioridade 3: P2 + --refino nos reais",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a55017b01b6530f0",
+      "variantes": [
+        "P2A3I4S3"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "AmazonPhoto"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

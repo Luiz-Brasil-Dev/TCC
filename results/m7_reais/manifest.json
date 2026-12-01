@@ -1,0 +1,34 @@
+{
+  "rodada": "m7_reais",
+  "modo": "fast",
+  "criada": "2026-11-03T22:24:53-03:00",
+  "legado": false,
+  "descricao": "M7 (DEC-039): reais_grandes, tempos",
+  "invocacoes": [
+    {
+      "data": "2026-11-03T22:24:53-03:00",
+      "comando": "scripts/tcc.py run --rodada m7_reais --continuar --grafos Cora,LastFMAsia,PubMed,CoauthorCS,AmazonPhoto,CoauthorPhysics,AmazonComputers --variantes P1A2I4S3,P1A3I4S3,P1A4I4S3,P1A5I4S3,P1A6I4S3,P1A3I6S3 -j 3 --timeout 14400 --descricao M7 (DEC-039): reais_grandes, tempos",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "14832aa6ccee9a32",
+      "variantes": [
+        "P1A2I4S3",
+        "P1A3I4S3",
+        "P1A4I4S3",
+        "P1A5I4S3",
+        "P1A6I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "CoauthorCS",
+        "AmazonPhoto",
+        "CoauthorPhysics",
+        "AmazonComputers"
+      ],
+      "optim_args": []
+    }
+  ]
+}

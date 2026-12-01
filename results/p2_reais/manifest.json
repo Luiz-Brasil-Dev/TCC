@@ -1,0 +1,57 @@
+{
+  "rodada": "p2_reais",
+  "modo": "fast",
+  "criada": "2026-11-04T15:03:25-03:00",
+  "legado": false,
+  "descricao": "Prioridade 3: P2 nos reais (singletons no 2-core)",
+  "invocacoes": [
+    {
+      "data": "2026-11-04T15:03:25-03:00",
+      "comando": "scripts/tcc.py run --rodada p2_reais --continuar --grafos Cora,LastFMAsia,PubMed,AmazonPhoto --variantes P2A3I4S3,P2A4I4S3,P2A3I6S3 -j 2 --timeout 14400 --descricao Prioridade 3: P2 nos reais (singletons no 2-core)",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a55017b01b6530f0",
+      "variantes": [
+        "P2A3I4S3",
+        "P2A4I4S3",
+        "P2A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "AmazonPhoto"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-04T15:06:25-03:00",
+      "comando": "scripts/tcc.py run --rodada p2_reais --continuar --grafos AmazonComputers --variantes P2A3I4S3,P2A4I4S3 -j 1 --timeout 14400",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a55017b01b6530f0",
+      "variantes": [
+        "P2A3I4S3",
+        "P2A4I4S3"
+      ],
+      "grafos": [
+        "AmazonComputers"
+      ],
+      "optim_args": []
+    },
+    {
+      "data": "2026-11-05T11:07:05-03:00",
+      "comando": "scripts/tcc.py run --rodada p2_reais --continuar --grafos CoauthorCS --variantes P2A3I4S3 -j 1 --timeout 14400",
+      "commit": "1073219",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "a55017b01b6530f0",
+      "variantes": [
+        "P2A3I4S3"
+      ],
+      "grafos": [
+        "CoauthorCS"
+      ],
+      "optim_args": []
+    }
+  ]
+}
