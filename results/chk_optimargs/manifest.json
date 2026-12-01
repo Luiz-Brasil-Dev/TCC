@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T03:31:05-03:00",
       "comando": "scripts/tcc.py run --rodada chk_optimargs --grafos Karate --variantes P1A3I3S2 --optim-args=--cand-vizinhos --descricao teste da sintaxe --optim-args",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "85750f0323ad63fe",
       "variantes": [

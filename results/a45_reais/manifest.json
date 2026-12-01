@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T20:12:45-03:00",
       "comando": "scripts/tcc.py run --rodada a45_reais --continuar --grafos Cora,LastFMAsia,PubMed,CoauthorCS --P 1 --A 4,5 --I 4,6 --S 3 -j 4 --timeout 14400 --descricao A4/A5 (DEC-038): reais_grandes sem OgbnArxiv, P1, S3, I4/I6",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "9234b1c2509a1275",
       "variantes": [
@@ -28,7 +28,7 @@
     {
       "data": "2026-11-03T20:13:13-03:00",
       "comando": "scripts/tcc.py run --rodada a45_reais --continuar --grafos AmazonPhoto,CoauthorPhysics,AmazonComputers --P 1 --A 4,5 --I 4,6 --S 3 -j 3 --timeout 14400",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "9234b1c2509a1275",
       "variantes": [
@@ -47,7 +47,7 @@
     {
       "data": "2026-11-03T20:16:42-03:00",
       "comando": "scripts/tcc.py run --rodada a45_reais --continuar --grafos AmazonPhoto,CoauthorPhysics,AmazonComputers --P 1 --A 4 --I 4,6 --S 3 -j 3 --timeout 14400",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a510c8660a099d84",
       "variantes": [

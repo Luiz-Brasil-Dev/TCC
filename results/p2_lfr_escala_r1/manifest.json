@@ -8,7 +8,7 @@
     {
       "data": "2026-11-05T11:09:22-03:00",
       "comando": "scripts/tcc.py run --rodada p2_lfr_escala_r1 --continuar --grafos lfr_escala --variantes P1A3I4S3 -j 1 --timeout 7200 --optim-args=--refino --descricao Prioridade 2: curva de escala LFR com --refino",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [
@@ -30,7 +30,7 @@
     {
       "data": "2026-11-05T15:46:10-03:00",
       "comando": "scripts/tcc.py run --rodada p2_lfr_escala_r1 --continuar --grafos lfr_escala --variantes P1A3I4S3 -j 1 --timeout 7200 --optim-args=--refino --descricao Prioridade 2: curva de escala LFR com --refino",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [
@@ -52,7 +52,7 @@
     {
       "data": "2026-11-09T15:54:55-03:00",
       "comando": "scripts/tcc.py run --rodada p2_lfr_escala_r1 --continuar --grafos lfr_escala --variantes P1A3I4S3 -j 1 --timeout 7200 --optim-args=--refino --descricao Prioridade 2: curva de escala LFR com --refino",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [

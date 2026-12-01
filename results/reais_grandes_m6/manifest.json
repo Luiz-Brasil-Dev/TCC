@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T04:18:57-03:00",
       "comando": "scripts/tcc.py run --rodada reais_grandes_m6 --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --variantes P1A3I3S2,P1A2I3S2,P1A3I2S2 -j 3 --timeout 21600 --optim-args=--cand-vizinhos --descricao Grafos reais_grandes, 3 variantes, com M6 (--cand-vizinhos, DEC-034)",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "85750f0323ad63fe",
       "variantes": [

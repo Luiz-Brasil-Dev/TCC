@@ -8,7 +8,7 @@
     {
       "data": "2026-11-04T14:50:46-03:00",
       "comando": "scripts/tcc.py run --rodada chk_p4_s12 --grafos rapido --P 1,2 --A 1,2,3 --I 1,2,3 --S 1,2 -j 4 --descricao Regressão DEC-041 (modo sem matrizes K×K no sim/optim final): P1/P2, A1–A3, I1–I3, S1/S2",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [

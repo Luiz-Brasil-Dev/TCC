@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T01:35:39-03:00",
       "comando": "scripts/tcc.py run --rodada depois_tauinc_rapido --grafos rapido --todas-variantes -j 3 --descricao τ incremental em ponto fixo (DEC-031)",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "6349c470079b9cee",
       "variantes": [

@@ -1,6 +1,6 @@
 # Contexto para os testes em escala (dezenas de milhares de vértices)
 
-Documento de passagem entre sessões (2026-11-03). Objetivo do próximo passo: avaliar o particionador em cenários reais **com ground truth** e n na casa de dezenas de milhares. Este arquivo reúne o que já se sabe para planejar esses testes. Estado do código: branch `otimizacoes-estatisticas`, commit `427d397`.
+Documento de passagem entre sessões (2026-11-03). Objetivo do próximo passo: avaliar o particionador em cenários reais **com ground truth** e n na casa de dezenas de milhares. Este arquivo reúne o que já se sabe para planejar esses testes. Estado do código: branch `otimizacoes-estatisticas`, commit `cae85e8`.
 
 > **Situação em 2026-11-03 (fim do dia):** o bloqueio de escala foi resolvido em boa parte (τ incremental, DEC-032; `tvk` esparso e heaps, DEC-033; candidatas restritas opcionais, DEC-034). As 3 variantes rodaram nos 7 grafos reais com GT até 34 mil vértices, em 0,1 s a 39 min (o tempo depende da densidade). OgbnArxiv não terminou. **Na qualidade, ficamos abaixo dos SOTA em todos os 7 grafos** (melhor AMI médio 0,404 contra 0,519 do Leiden). A causa foi investigada em [investigacoes.md › INV-001](investigacoes.md#inv-001--por-que-o-método-fragmenta-os-grafos-reais-grandes): twins com S2 premia a fragmentação. Próximo passo proposto: integridade S3 com termo nulo (Pendência 9 em [decisoes.md](decisoes.md#pendências-e-questões-em-aberto)).
 
@@ -26,7 +26,7 @@ Referências SOTA no mesmo conjunto (AMI médio, `experiments/sota_summary.csv`)
 
 ## 2. Escalabilidade medida: **o código atual não chega a dezenas de milhares**
 
-LFR gerado com `networkx.LFR_benchmark_graph(n, tau1=3, tau2=1.5, mu=0.1, average_degree=10, max_degree=50, min_community=20, max_community=100, seed=42)`, uma execução por vez, código do commit `427d397`:
+LFR gerado com `networkx.LFR_benchmark_graph(n, tau1=3, tau2=1.5, mu=0.1, average_degree=10, max_degree=50, min_community=20, max_community=100, seed=42)`, uma execução por vez, código do commit `cae85e8`:
 
 | n | m | K (GT) | P1A3I3S2 | P1A2I3S2 | P1A3I2S2 | AMI |
 |--:|--:|--:|--:|--:|--:|--:|

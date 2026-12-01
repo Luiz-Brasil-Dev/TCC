@@ -111,7 +111,7 @@ Decisões DEC-001 a DEC-011 foram **registradas retroativamente** em 2026-10-26,
 - **Consequências:** `tvk` ocupa O(n·K) memória e é mantido incrementalmente.
 
 ### DEC-008
-**Insularidade como filtro de fusão sequencial (I1–I3)** · Vigente · I1–I3 em 2026-08-30 (`516a24b`/`b2b79e4`); varredura sequencial não commitada até 2026-10-26
+**Insularidade como filtro de fusão sequencial (I1–I3)** · Vigente · I1–I3 em 2026-08-30 (`f132d79`/`7ca9b3d`); varredura sequencial não commitada até 2026-10-26
 
 - **Decisão:** a insularidade não entra na função objetivo; é um teste booleano de fusão entre comunidades vizinhas, avaliado da menor para a maior comunidade, com várias fusões por chamada e estatísticas atualizadas entre fusões.
 - **Consequências:** a ordem de avaliação influencia o resultado (determinístico).
@@ -511,6 +511,7 @@ Contexto: análise de complexidade do particionador (artefato "Complexidade do P
 **Decisão:** complementa a DEC-014. Passam a ser versionados: `monografia/` (fontes `.tex`, `.bib`, tabelas geradas, figuras e `gerar_tabelas.py`), `leiden_twins.c/h`, `docs/prioridades/*.md` e o gerador `gerar_pdf.py`, `experiments/*.csv` novos, os `manifest.json`/`summary.csv` de todas as rodadas e os scripts de fila `results/*_fila.sh`, além de `rascunho.tex` e `evoluçãodospedidos.txt` (histórico do texto e dos pedidos do orientador). Ficam fora: `*.zip` (o modelo do curso e o pacote para o Overleaf, regeneráveis), PDFs gerados (`monografia/*.pdf`, `docs/prioridades/pdf/`), intermediários do LaTeX/bibtex/glossaries e logs das filas (`results/*.log`).
 **Motivo:** pedido do autor para organizar o repositório em commits antes da versão final da monografia; o texto precisa ser rastreável junto com os resultados que cita.
 **Consequências:** os commits do trabalho acumulado desde 2026-11-03 foram separados por tema (código e documentação; resultados; monografia). As entradas "[Não commitado]" do CHANGELOG passam a ter só a data.
+**Autoria (2026-12-01):** os commits ainda não enviados ao GitHub (posteriores a `b3b0fa0`, o `main` remoto) foram reescritos com `git filter-branch --env-filter` para o autor "Luiz Brasil" com o e-mail noreply da conta do GitHub, configurado agora no `.git/config` do repositório; o e-mail anterior era o corporativo. As árvores são idênticas (conferido commit a commit). Os hashes citados em `manifest.json`, CHANGELOG e docs foram trocados pelos novos: `5da4d81` → `57dcfa7`, `be332e4` → `1f4959b`, `422faf9` → `ae0756c`, `1073219` → `64fc679`, `973cf1e` → `c26c3e9`, `5808e12` → `3a77969`, `427d397` → `cae85e8`, `7816bb4` → `821e411`, `b2b79e4` → `7ca9b3d`, `516a24b` → `f132d79`. Na mesma reescrita, as mensagens "a" e "b" de 2026-08-30 foram trocadas por descrições do conteúdo (variantes A1–A3/I1–I3). Os commits já publicados no `main` não foram alterados.
 
 ## Pendências e questões em aberto
 

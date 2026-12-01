@@ -8,7 +8,7 @@
     {
       "data": "2026-11-04T14:50:59-03:00",
       "comando": "scripts/tcc.py run --rodada chk_p4_s3 --grafos rapido --P 1 --A 2,3,4,5,6 --I 1,3,4,6 --S 3 -j 4 --descricao Regressão DEC-041: P1, A2–A6, S3",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [

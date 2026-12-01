@@ -29,7 +29,7 @@ Efeito na complexidade: C_tri(v) passou de O(d_v² log Δ + t_v·Δ log Δ) para
 | `antes_g234_grandes` × `depois_g234_grandes` (Email-Eu-core e Polblogs, P1, A1–A3 × I1–I3 × S1/S2) | 36 | 36 idênticas |
 | Build `make asan` + `GRAPH_STATS_SELF_CHECK=1`: `graph_stats_assert_matches_rebuild` compara **todos** os campos de `GraphStats` (incluindo `tvk` e E_k) por igualdade exata com um rebuild, após cada fusão e após cada compactação. 20 grafos × 36 variantes | 720 | 0 falhas, 0 partições diferentes |
 
-Linha de base: commit `7816bb4` (branch `otimizacoes-estatisticas`).
+Linha de base: commit `821e411` (branch `otimizacoes-estatisticas`).
 
 ### Ganhos medidos
 
@@ -124,7 +124,7 @@ gprof (`-O2 -pg`, P1A1I1S2, execução única), fração do tempo próprio:
 
 ## 2026-11-03 — curva de escala em LFR (medição, sem mudança de código)
 
-LFR do networkx (`tau1=3, tau2=1.5, mu=0.1, average_degree=10, max_degree=50, min_community=20, max_community=100, seed=42`), commit `427d397`, execuções sequenciais.
+LFR do networkx (`tau1=3, tau2=1.5, mu=0.1, average_degree=10, max_degree=50, min_community=20, max_community=100, seed=42`), commit `cae85e8`, execuções sequenciais.
 
 | n | m | P1A3I3S2 | P1A2I3S2 | P1A3I2S2 | AMI |
 |--:|--:|--:|--:|--:|--:|

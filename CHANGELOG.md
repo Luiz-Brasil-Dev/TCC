@@ -109,7 +109,7 @@ Presente na árvore de trabalho no início da organização, sem commit:
 - Etapa 4 em varredura sequencial (comunidades menor → maior, várias fusões por chamada).
 - Scripts de matriz, baselines SOTA e relatórios (`run_tests_matrix.sh`, `run_sota_compare.sh`, `scripts/`).
 
-## 2026-08-30 — `516a24b`, `b2b79e4`
+## 2026-08-30 — `f132d79`, `7ca9b3d`
 - Variantes de atratividade **A1/A2/A3** e insularidade **I1/I2/I3** com flags; `variants.h`; registro em `experiments/variants.md`.
 
 ## 2026-08-05 — `d63e049`, `b3b0fa0`

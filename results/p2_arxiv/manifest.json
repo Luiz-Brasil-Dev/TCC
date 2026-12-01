@@ -8,7 +8,7 @@
     {
       "data": "2026-11-05T16:01:58-03:00",
       "comando": "scripts/tcc.py run --rodada p2_arxiv --continuar --grafos OgbnArxiv --variantes P1A4I4S3 -j 1 --timeout 21600 --descricao Prioridade 2: OgbnArxiv",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [
@@ -22,7 +22,7 @@
     {
       "data": "2026-11-05T16:09:52-03:00",
       "comando": "scripts/tcc.py run --rodada p2_arxiv --continuar --grafos OgbnArxiv --variantes P1A3I4S3 -j 1 --timeout 21600",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [
@@ -36,7 +36,7 @@
     {
       "data": "2026-11-09T15:57:00-03:00",
       "comando": "scripts/tcc.py run --rodada p2_arxiv --continuar --grafos OgbnArxiv --variantes P1A4I4S3 -j 1 --timeout 21600 --descricao Prioridade 2: OgbnArxiv",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [
@@ -50,7 +50,7 @@
     {
       "data": "2026-11-09T15:57:00-03:00",
       "comando": "scripts/tcc.py run --rodada p2_arxiv --continuar --grafos OgbnArxiv --variantes P1A3I4S3 -j 1 --timeout 21600",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [

@@ -8,7 +8,7 @@
     {
       "data": "2026-11-05T04:01:22-03:00",
       "comando": "scripts/tcc.py run --rodada p4_ltf_reais --continuar --grafos Cora,LastFMAsia,PubMed,CoauthorCS,AmazonPhoto,CoauthorPhysics,AmazonComputers --variantes P1A3I6S3,P1A3I4S3 -j 3 --timeout 14400 --optim-args=--leiden-twins-filtro --descricao Prioridade 4 (DEC-041): Leiden-twins com filtro nos reais",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [

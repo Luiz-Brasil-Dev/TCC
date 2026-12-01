@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T02:02:07-03:00",
       "comando": "scripts/tcc.py run --rodada depois_tauinc_grandes --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3 --S 2 -j 4 --descricao τ incremental (DEC-032): Email/Polblogs, P1, S2",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "6349c470079b9cee",
       "variantes": [

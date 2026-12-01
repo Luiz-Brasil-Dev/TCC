@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T13:03:04-03:00",
       "comando": "scripts/tcc.py run --rodada chk_i6build_rapido --grafos rapido --P 1 --A 2,3 --I 1,2,3,4,5 --S 3 -j 2 --descricao Checagem: binário com I6 não muda I1–I5",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "4e1d511492b9bd81",
       "variantes": [

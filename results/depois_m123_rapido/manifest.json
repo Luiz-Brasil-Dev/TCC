@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T02:56:38-03:00",
       "comando": "scripts/tcc.py run --rodada depois_m123_rapido --grafos rapido --todas-variantes -j 4 --descricao M1+M2+M3 exatos (DEC-033)",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "fcba057eaf7d652a",
       "variantes": [

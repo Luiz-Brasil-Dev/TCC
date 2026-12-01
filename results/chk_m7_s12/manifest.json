@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T22:23:16-03:00",
       "comando": "scripts/tcc.py run --rodada chk_m7_s12 --continuar --grafos rapido --P 1,2 --A 1,2,3 --I 1,2,3 --S 1,2 -j 4 --descricao Checagem M7 (DEC-039): P1/P2, A1–A3, I1–I3, S1/S2",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "14832aa6ccee9a32",
       "variantes": [

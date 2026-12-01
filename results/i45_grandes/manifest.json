@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T12:16:24-03:00",
       "comando": "scripts/tcc.py run --rodada i45_grandes --continuar --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 4,5 --S 2,3 -j 4 --descricao I4/I5 (DEC-037): Email/Polblogs, P1",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "ebe994ff3b72011b",
       "variantes": [

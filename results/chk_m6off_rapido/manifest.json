@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T03:14:42-03:00",
       "comando": "scripts/tcc.py run --rodada chk_m6off_rapido --grafos rapido --todas-variantes -j 4 --descricao Checagem: binário com M6, sem a flag",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "85750f0323ad63fe",
       "variantes": [

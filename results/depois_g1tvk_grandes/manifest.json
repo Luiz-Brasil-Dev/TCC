@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T00:28:48-03:00",
       "comando": "scripts/tcc.py run --rodada depois_g1tvk_grandes --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3 --S 2 -j 4 --descricao Após agregação de tvk (DEC-030): Email/Polblogs, P1, S2",
-      "commit": "7816bb4",
+      "commit": "821e411",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "648d609f2c675297",
       "variantes": [

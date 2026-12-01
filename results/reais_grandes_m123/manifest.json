@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T03:33:15-03:00",
       "comando": "scripts/tcc.py run --rodada reais_grandes_m123 --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --variantes P1A3I3S2,P1A2I3S2,P1A3I2S2 -j 3 --timeout 21600 --descricao Grafos reais_grandes (DEC-031), 3 variantes escolhidas, código DEC-033 (M1–M3), sem M6",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "85750f0323ad63fe",
       "variantes": [
@@ -30,7 +30,7 @@
     {
       "data": "2026-11-03T04:57:34-03:00",
       "comando": "scripts/tcc.py run --rodada reais_grandes_m123 --continuar --grafos OgbnArxiv --variantes P1A3I3S2,P1A2I3S2,P1A3I2S2 -j 3 --timeout 21600",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "85750f0323ad63fe",
       "variantes": [

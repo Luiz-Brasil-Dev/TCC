@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T03:13:04-03:00",
       "comando": "scripts/tcc.py run --rodada depois_m123_grandes --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3 --S 2 -j 4 --descricao M1+M2+M3 exatos (DEC-033): Email/Polblogs, P1, S2",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "fcba057eaf7d652a",
       "variantes": [

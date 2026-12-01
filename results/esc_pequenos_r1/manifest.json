@@ -8,7 +8,7 @@
     {
       "data": "2026-11-27T10:03:48-03:00",
       "comando": "scripts/tcc.py run --variantes P1A1I4S3,P1A1I6S3,P1A2I6S3,P1A3I4S3,P1A3I6S3 -j 2 --continuar --rodada esc_pequenos_r1 --grafos principais,Celegans --optim-args=--refino --descricao Escolha da config: pequenos, --refino",
-      "commit": "1073219",
+      "commit": "64fc679",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a55017b01b6530f0",
       "variantes": [

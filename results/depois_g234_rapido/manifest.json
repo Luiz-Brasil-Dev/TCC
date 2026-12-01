@@ -8,7 +8,7 @@
     {
       "data": "2026-11-02T23:33:44-03:00",
       "comando": "scripts/tcc.py run --rodada depois_g234_rapido --grafos rapido --todas-variantes -j 4 --descricao Após G2/G3/G4 (DEC-029)",
-      "commit": "7816bb4",
+      "commit": "821e411",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "a8bed4d01455454f",
       "variantes": [

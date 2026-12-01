@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T02:54:45-03:00",
       "comando": "scripts/tcc.py run --rodada chk_m1_rapido --grafos rapido --todas-variantes -j 4 --descricao Checagem intermediária: só M1 (tvk esparso)",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "5e03614109101cc6",
       "variantes": [

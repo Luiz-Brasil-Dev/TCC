@@ -3,12 +3,12 @@
   "modo": "fast",
   "criada": "2026-11-02T22:05:48-03:00",
   "legado": false,
-  "descricao": "Linha de base antes de G2/G3/G4 (commit 7816bb4)",
+  "descricao": "Linha de base antes de G2/G3/G4 (commit 821e411)",
   "invocacoes": [
     {
       "data": "2026-11-02T22:05:48-03:00",
-      "comando": "scripts/tcc.py run --rodada antes_g234_rapido --grafos rapido --todas-variantes -j 4 --descricao Linha de base antes de G2/G3/G4 (commit 7816bb4)",
-      "commit": "7816bb4",
+      "comando": "scripts/tcc.py run --rodada antes_g234_rapido --grafos rapido --todas-variantes -j 4 --descricao Linha de base antes de G2/G3/G4 (commit 821e411)",
+      "commit": "821e411",
       "codigo_alterado_sem_commit": false,
       "optim_sha256": "584966addd022b5d",
       "variantes": [

@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T20:10:56-03:00",
       "comando": "scripts/tcc.py run --rodada chk_a45build_rapido --grafos rapido --P 1 --A 2,3 --I 1,2,3,4,5 --S 3 -j 2 --descricao Checagem: binário com A4/A5 não muda A2/A3 (I1–I5, S3)",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "9234b1c2509a1275",
       "variantes": [

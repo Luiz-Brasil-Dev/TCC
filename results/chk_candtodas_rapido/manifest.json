@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T10:01:05-03:00",
       "comando": "scripts/tcc.py run --rodada chk_candtodas_rapido --grafos rapido --todas-variantes --S 1,2 -j 4 --optim-args=--cand-todas --descricao Checagem: --cand-todas reproduz o default antigo (DEC-036)",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "262bef84cb774bda",
       "variantes": [

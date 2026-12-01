@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T00:26:57-03:00",
       "comando": "scripts/tcc.py run --rodada depois_g1tvk_rapido --grafos rapido --todas-variantes -j 3 --descricao Após agregação de tvk por vértice (gargalo 1, DEC-030)",
-      "commit": "7816bb4",
+      "commit": "821e411",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "648d609f2c675297",
       "variantes": [

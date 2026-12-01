@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T10:01:08-03:00",
       "comando": "scripts/tcc.py run --rodada chk_m6default_rapido --grafos rapido --todas-variantes --S 1,2 -j 4 --descricao Checagem: novo default (M6) = rodadas com --cand-vizinhos (DEC-036)",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "262bef84cb774bda",
       "variantes": [

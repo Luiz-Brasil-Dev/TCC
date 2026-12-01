@@ -8,7 +8,7 @@
     {
       "data": "2026-10-26T17:24:27-03:00",
       "comando": "scripts/tcc.py run --rodada verif_fast_S1 --grafos todos --A 1,2,3 --I 1,2,3 -j 8 --descricao Verificação: o código atual reproduz legado_fast_S1?",
-      "commit": "b2b79e4",
+      "commit": "7ca9b3d",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "584966addd022b5d",
       "variantes": [

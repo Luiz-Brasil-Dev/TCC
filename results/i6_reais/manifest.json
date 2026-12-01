@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T13:05:39-03:00",
       "comando": "scripts/tcc.py run --rodada i6_reais --continuar --grafos Cora,LastFMAsia,PubMed,CoauthorCS --P 1 --A 2,3 --I 6 --S 3 -j 2 --timeout 14400 --descricao I6 (DEC-037): reais_grandes, P1, A2/A3, S3",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "4e1d511492b9bd81",
       "variantes": [
@@ -26,7 +26,7 @@
     {
       "data": "2026-11-03T17:25:20-03:00",
       "comando": "scripts/tcc.py run --rodada i6_reais --continuar --grafos AmazonPhoto,CoauthorPhysics,AmazonComputers --P 1 --A 2,3 --I 6 --S 3 -j 3 --timeout 14400",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "4e1d511492b9bd81",
       "variantes": [

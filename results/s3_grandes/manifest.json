@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T10:11:17-03:00",
       "comando": "scripts/tcc.py run --rodada s3_grandes --grafos Email-Eu-core,Polblogs --P 1 --A 1,2,3 --I 1,2,3 --S 3 -j 4 --descricao S3 (DEC-035): Email/Polblogs, P1",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "262bef84cb774bda",
       "variantes": [

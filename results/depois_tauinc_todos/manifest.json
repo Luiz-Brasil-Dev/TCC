@@ -8,7 +8,7 @@
     {
       "data": "2026-11-03T01:36:41-03:00",
       "comando": "scripts/tcc.py run --rodada depois_tauinc_todos --grafos AmazonComputers,AmazonPhoto,Celegans,CoauthorCS,CoauthorPhysics,Cora,Dolphins,F1,F10,F10S,F11,F11S,F12,F13,F14,F15,F16,F17,F18,F19,F1a,F1b,F1c,F1d,F2,F20,F21,F22,F23,F24,F3,F3a,F3b,F3c,F3d,F4,F5,F6,F7,F8,F9,Football,Karate,LFR1,LFR2,LFR3,LFR4,LastFMAsia,OgbnArxiv,Polbooks,PubMed --todas-variantes -j 3 --descricao τ incremental (DEC-031): todos exceto Email/Polblogs",
-      "commit": "5808e12",
+      "commit": "3a77969",
       "codigo_alterado_sem_commit": true,
       "optim_sha256": "6349c470079b9cee",
       "variantes": [
