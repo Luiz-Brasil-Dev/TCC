@@ -1,0 +1,120 @@
+\chapter{PSEUDOCÓDIGO DO PARTICIONADOR}\label{ap:a}
+% FONTE: docs/algoritmo.md e partitioner.c (2026-11-27). Substitui docs/pseudocodigo_particionador.tex,
+% que assumia a integridade S1 e tau em O(nK). Nível de detalhe: o das Seções 4.10–4.11; as estruturas
+% incrementais (GraphStats, M7) estão em docs/algoritmo.md e docs/prioridades/p1_complexidade.md.
+Este apêndice apresenta o particionador da Seção~\ref{sec:particionador} em pseudocódigo. A função $\Omega(\mathcal{C})$ é o índice Twins~(\ref{eq:twins}) da partição corrente; na implementação, ela é mantida incrementalmente, e cada teste de movimento é feito aplicando o movimento e desfazendo-o. Comparações de $\Omega$ são estritas, e empates são resolvidos pelo menor índice de comunidade.
+
+\begin{algorithm}[htb]
+\caption{Particionador (visão geral)}\label{alg:particionador}
+\begin{algorithmic}[1]
+\Require grafo $G=(V,E)$ conexo e não direcionado; opção \textsc{refino}
+\Ensure partição $\mathcal{C}$ de $V$
+\State $\mathcal{T}_v \gets$ triângulos de cada $v$; $V_2 \gets$ 2-core de $G$ \Comment{Etapa 0}
+\State $\mathcal{C} \gets \Call{FechoTriangular}{G[V_2]}$ \Comment{Etapa 1}
+\State $O \gets \{v \in V_2 : v \text{ sem comunidade}\}$; \Call{AtribuirPorFronteira}{$O$} \Comment{Etapa 2}
+\State $A \gets \mathcal{C}$ \Comment{comunidades afetadas}
+\Repeat \Comment{Etapas 3 e 4}
+    \State $\mathit{mig} \gets \Call{RefinoDeBorda}{A}$
+    \State $(\mathit{fus}, A) \gets \Call{FusõesPorInsularidade}{\,}$
+    \If{$\mathit{fus} = 0$} $A \gets \emptyset$ \EndIf
+\Until{$\mathit{mig} = 0$ \textbf{and} $\mathit{fus} = 0$}
+\If{\textsc{refino}} \Call{RefinoPorTwins}{\,} \Comment{Etapa 5}
+\EndIf
+\State \Call{AtribuirPorFronteira}{$V \setminus V_2$} \Comment{Etapa 6}
+\State \Return $\mathcal{C}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+\caption{Etapa 1: partição inicial por fecho triangular}\label{alg:fecho}
+\begin{algorithmic}[1]
+\Function{FechoTriangular}{$H$}
+\State $\mathit{vivo}(v) \gets$ \textbf{true} e $t(v) \gets |\mathcal{T}_v \cap \mathcal{T}(H)|$ para todo $v$
+\While{existe $v$ vivo com $t(v) > 0$}
+    \State $s \gets \arg\max\{t(v) : v \text{ vivo}\}$ \Comment{empate: menor índice}
+    \State $F \gets \{s\} \cup \{u, w \text{ vivos} : \{s,u,w\} \in \mathcal{T}(H)\}$
+    \State crie a comunidade $F$; marque $F$ como não vivo
+    \State desconte de $t(\cdot)$ os triângulos destruídos pela remoção de $F$
+\EndWhile
+\State \Return as comunidades criadas \Comment{vértices restantes: órfãos}
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+\caption{Etapas 2 e 6: atribuição por fronteira dinâmica}\label{alg:fronteira}
+\begin{algorithmic}[1]
+\Function{AtribuirPorFronteira}{$P$}
+\While{$P \neq \emptyset$}
+    \State $v \gets$ vértice de $P$ com menos vizinhos sem comunidade; empate: mais vizinhos com comunidade; depois, menor índice
+    \State $D \gets$ comunidades dos vizinhos de $v$ (todas, se não houver)
+    \State coloque $v$ na comunidade $k \in D$ que maximiza $\Omega$
+    \State $P \gets P \setminus \{v\}$; atualize os contadores dos vizinhos de $v$ em $P$
+\EndWhile
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+\caption{Etapa 3: refino de borda}\label{alg:borda}
+\begin{algorithmic}[1]
+\Function{RefinoDeBorda}{$A$}
+\State $\mathit{mig} \gets 0$
+\Repeat \Comment{no máximo $4n$ varreduras}
+    \State $Q \gets$ vértices de $V_2$ com vizinho em outra comunidade e que tocam alguma comunidade de $A$, em ordem crescente
+    \State $A' \gets \emptyset$
+    \ForAll{$v \in Q$}
+        \State $k^\ast \gets \arg\max\{\Omega \text{ com } v \text{ em } k : k \text{ comunidade de um vizinho de } v\}$
+        \If{$\Omega$ com $v$ em $k^\ast$ $>$ $\Omega$ atual}
+            \State $A' \gets A' \cup \{c(v)\}$; mova $v$ para $k^\ast$; $\mathit{mig} \gets \mathit{mig}+1$
+        \EndIf
+    \EndFor
+    \State $A \gets A'$
+\Until{nenhuma migração na varredura}
+\State \Return $\mathit{mig}$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+\caption{Etapa 4: fusões por insularidade}\label{alg:insularidade}
+\begin{algorithmic}[1]
+\Function{FusõesPorInsularidade}{\,}
+\State $\mathit{fus} \gets 0$; $A \gets \emptyset$
+\Repeat
+    \State $f \gets 0$
+    \ForAll{comunidade $C_c$, da menor para a maior}
+        \State $J \gets \{C_j \text{ vizinha} : g(c,j) > 0 \text{ e } T_{\mathrm{cross}}(c,j) > 0\}$ \Comment{(\ref{eq:i4}) e (\ref{eq:i6})}
+        \If{$J \neq \emptyset$}
+            \State $C_j \gets \arg\max_{J} g(c,j)$; funda a menor das duas na maior
+            \State $A \gets A \cup \{\text{a que absorveu}\}$; $f \gets f+1$
+        \EndIf
+    \EndFor
+    \State $\mathit{fus} \gets \mathit{fus} + f$
+\Until{$f = 0$}
+\State compacte os rótulos
+\State \Return $(\mathit{fus}, A)$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+\caption{Etapa 5: refino por Twins}\label{alg:refino}
+\begin{algorithmic}[1]
+\Function{RefinoPorTwins}{\,}
+\For{$p = 1$ \textbf{to} $32$}
+    \State $\mathit{mudou} \gets$ \textbf{false}
+    \ForAll{comunidade $C$ com $|C| \geq 4$}
+        \State $\mathcal{S} \gets$ \Call{FechoTriangular}{$G[C]$}, aglomerado pelo ganho $g$ calculado dentro de $C$
+        \State testes: cada $S \in \mathcal{S}$ com $|S|\geq 2$ (exceto a maior) para uma comunidade nova; cada $S$ para cada comunidade vizinha de $S$; e a divisão completa de $C$
+        \If{o melhor teste aumenta $\Omega$} aplique-o; $\mathit{mudou} \gets$ \textbf{true}
+        \EndIf
+    \EndFor
+    \If{\textbf{not} $\mathit{mudou}$} \textbf{break} \EndIf
+    \State compacte os rótulos; \Call{RefinoDeBorda}{comunidades alteradas}
+\EndFor
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+% Conferir com partitioner.c: (1) se a divisão completa só é testada com 3 a 17 subcomunidades de tamanho
+% >= 2 (docs/algoritmo.md diz que sim); (2) se o teste "S para comunidade vizinha" inclui a maior subcomunidade.

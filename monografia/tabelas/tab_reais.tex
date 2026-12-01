@@ -1,0 +1,23 @@
+% GERADO por monografia/gerar_tabelas.py — não editar à mão. FONTE: results/esc_reais_r1; experiments/sota_reais_grandes.csv
+\begin{table}[htb]
+\centering
+\caption{AMI e número de comunidades (entre parênteses) nos grafos reais grandes.}\label{tab:reais}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & LPA \\
+\midrule
+Cora & 0{,}432 (76) & 0{,}464 (17) & 0{,}459 (27) & 0{,}473 (27) & \textbf{0{,}474} (14) & 0{,}400 (171) \\
+LastFMAsia & 0{,}630 (39) & \textbf{0{,}634} (17) & 0{,}618 (30) & 0{,}624 (27) & 0{,}588 (9) & 0{,}604 (151) \\
+PubMed & 0{,}202 (83) & 0{,}205 (20) & 0{,}196 (38) & 0{,}204 (40) & \textbf{0{,}229} (26) & 0{,}176 (914) \\
+CoauthorCS & 0{,}559 (109) & 0{,}576 (18) & 0{,}555 (34) & \textbf{0{,}605} (27) & 0{,}565 (11) & 0{,}502 (436) \\
+AmazonPhoto & 0{,}628 (18) & 0{,}629 (13) & 0{,}672 (15) & \textbf{0{,}698} (14) & 0{,}545 (5) & 0{,}542 (49) \\
+CoauthorPhysics & 0{,}457 (103) & 0{,}470 (16) & 0{,}438 (25) & 0{,}485 (24) & \textbf{0{,}550} (15) & 0{,}425 (476) \\
+AmazonComputers & \textbf{0{,}567} (35) & 0{,}547 (28) & 0{,}522 (19) & 0{,}543 (17) & 0{,}374 (3) & 0{,}459 (35) \\
+\midrule
+Média & 0{,}496 & 0{,}504 & 0{,}494 & 0{,}519 & 0{,}475 & 0{,}444 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\parbox{\textwidth}{\footnotesize Baselines: uma execução. Walktrap e CNM não terminaram em todos os grafos e foram omitidos.}
+\fonte{Elaborado pelo autor.}
+\end{table}

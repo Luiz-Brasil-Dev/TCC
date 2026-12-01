@@ -1,0 +1,36 @@
+\chapter{REPRODUTIBILIDADE}\label{ap:e}
+% FONTE: docs/experimentos.md; scripts/tcc.py; DEC-015, DEC-024–027; monografia/gerar_tabelas.py.
+Todos os números deste trabalho podem ser reproduzidos a partir do repositório do projeto. Este apêndice descreve como.
+
+\section{Código}
+O particionador é implementado em C, sem dependências externas, e compilado pelo \texttt{Makefile} do repositório. Três executáveis são usados: \texttt{optim}, o particionador; \texttt{sim}, que calcula a modularidade, a integridade, a atratividade e o índice Twins de uma partição pronta; e \texttt{eval\_nmi}, que calcula o $NMI_{avg}$. A configuração principal corresponde a
+\begin{center}
+\texttt{./optim edges.txt saida/ --P1 --A3 --I6 --S3 --refino}
+\end{center}
+O método é determinístico: a mesma entrada produz sempre a mesma partição.
+% TODO: endereço do repositório e commit da versão final.
+
+\section{Experimentos}
+Os experimentos são executados por uma ferramenta única, \texttt{scripts/tcc.py}, que organiza cada \emph{rodada} em uma pasta com um manifesto (parâmetros, versão do código, \textit{hash} do executável e histórico de invocações) e um resumo com uma linha por grafo e variante, incluindo AMI, $NMI_{avg}$, ARI, $K$, $Q$, $\Omega$ e tempo. O Quadro~\ref{qua:rodadas} lista as rodadas usadas no Capítulo~\ref{cap:resultados}.
+
+\begin{quadro}[htb]
+\centering
+\caption{Rodadas de experimentos usadas no texto.}\label{qua:rodadas}
+\footnotesize
+\begin{tabularx}{\textwidth}{|p{4.2cm}|X|}
+\hline
+\textbf{Rodada} & \textbf{Conteúdo} \\ \hline
+\texttt{esc\_\{aneis,pequenos,reais\}\_r1} & Configuração principal e variante base, com a Etapa 5 \\ \hline
+\texttt{esc\_\{aneis,pequenos,reais\}} & As mesmas, sem a Etapa 5 (variante econômica) \\ \hline
+\texttt{abl\_sem\_*\_\{aneis,pequenos,reais\}} & Ablação do modelo \\ \hline
+\texttt{reg044\_*} & Regressão bit a bit das opções de ablação \\ \hline
+\texttt{fin\_didaticos*}, \texttt{fin\_lfr\_escala*} & Casos didáticos e curva de escala \\ \hline
+\end{tabularx}
+\fonte{Elaborado pelo autor.}
+\end{quadro}
+
+Os métodos da literatura são executados por \texttt{scripts/run\_sota\_baselines.py}, com as bibliotecas e versões fixadas em \texttt{requirements.txt}, e os resultados ficam em \texttt{experiments/}. As tabelas do Capítulo~\ref{cap:resultados} e do Apêndice~\ref{ap:d} são geradas por \texttt{monografia/gerar\_tabelas.py} diretamente desses arquivos.
+
+\section{Regressão bit a bit}
+Toda mudança de implementação que não deveria alterar resultados, como otimizações e novas opções desligadas por padrão, foi validada comparando, partição por partição, uma rodada antes e outra depois da mudança. Uma única diferença bloqueia a mudança. As opções de ablação, por exemplo, foram validadas em 240 partições, todas idênticas.
+As medições de tempo foram feitas na máquina descrita na Seção~\ref{sec:protocolo}: Intel Core i5-1235U, Ubuntu 24.04 sob WSL2, 4 processadores lógicos e 11 GiB de memória.

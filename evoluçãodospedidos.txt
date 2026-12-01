@@ -1,0 +1,117 @@
+2/4
+
+- Deixar a linha e o indice começando por 1 para não ficar confuso.
+- Criar um arquivo python para criar uma figura ilustrativa com os nós tendo cores a partir da saida nosso particionador e da nossa lista de arestas
+- A insularidade mede se a sua comunidade fecha estritamente mais triangulos com a sua própria comunidade do que para alguma comunidade especifica 
+- Revisar se para cada mudança da partição de um nó de borda se estamos revendo todos nós de borda (ingenuo) e avaliar se compensa rever somente a borda das partições alteradas
+- Em algum momento, implementar o NMI para comparar nossa partição com a partição real (normalizado pela média das entropias)
+- No futuro, vamos realizar alguns testes com diferentes normalizações do MI
+- No futuro, detecção de comunidade pelo valor de Fiedler (ler a respeito e ver trabalhos relacionados)
+- Pro futuro, (cobrar o Ronald) estrutura de anel de clique que sabota o infomap
+
+9/4
+
+- Deixar a linha e o indice começando por 1 para não ficar confuso.
+- Analisar simplificações e otimizações do código
+- Implementar a melhoria na atratividade
+- No futuro, vamos realizar alguns testes com diferentes normalizações do MI
+- No futuro, detecção de comunidade pelo valor de Fiedler (ler a respeito e ver trabalhos relacionados)
+- Pro futuro, (cobrar o Ronald) estrutura de anel de clique que sabota o infomap
+
+16/4
+
+- No futuro, adaptar nossa leitura de arestas para ler vertices não sequenciais.
+- Estudar modelos de desenho de grafos. Um famoso é o Fruchterman-Reingold
+- Limitar a 500 vertices no plot de um grafo, por razões de desempenho e ganho de intuição
+- Testar reduzir Teste F2 para 100 no grande clique, achar um ótimo entre conseguir plottar e mostrar o defeito da resolução da modularidade
+- Na fase 2, desconsiderar grafo linha e vertices de grau 1 (poluem a clusterização). Implementar 2-Core.
+- Discutir convergência do algoritmo de particionamento, mostrar que converge
+- No futuro, formular matematicamente a convergencia entre as etapas de refino de borda e fusão da insularidade
+- Pensar de começo em um cenario com 3 comunidades em que a etapa da insularidade é necessaria pós etapa 5.
+- Evoluir a atratividade de modo que dado vertice este deve se ligar a mais triangulo internos a sua comunidade do que a triangulos em outra comunidade em especifico. A atratividade é calculada no fato de um vertice se ligar a mais promotores dentro de sua comunidade em relação a qualquer outra comunidade especifica
+- Vamos usar o jargão de nós promotores e nós não-promotores
+
+30/4
+
+- Fruchterman-Reingold é o padrão academico e ja esta sendo usado em nosso algoritmo, só mudei algumas caracteristicas das arestas.
+- Limitei a 500 vertices no plot de um grafo.
+- Reduzi F2 para 100 nós no grande cluster e mantivemos a disparidade de resultados entre o nosso e a modularidade.
+
+21/5
+
+Rever a definição de engajamento, atratividade da comunidade e global 
+What is? Posso tirar uma última dúvida uhum isso aqui eu tô na dúvida se isso aqui faz porque isso aqui eu copia aí da flextividade hojeO tamanho da comunidade deve importar, talvez valhe relativizar
+Buscar rede c-elegans e Facebook (snap)
+
+28/5
+
+- Otimizar o código para que ao calcular twins na borda de modo guloso, guardar somente as comunidades com maior intensidade triangular em uma lista de hvk (objetivo é fazer com que não seja necessário calcular twins para todas comunidades vizinhas na borda). 
+- Fazer código alternativo em que os orfãs só são considerados no final
+- Ler o football graph, e entender o contexto e o nível de granularidade (por que não cravou)
+- IMPORTANTE! Fazer um resumo para a SIAC
+
+18/6
+
+- Pesquise sobre o uso de SBM (Stochastic Block Model)
+- Discussão: Inicialmente uma boa definição é usar a densidade, porém a densidade não captura a situação X. Idealmente em uma comunidade, todos os seus membros estão relativamente proximos uns dos outros, ou seja, a excentricidade de uma comunidade é baixa (citar definição de excentricidade), porém usar a excentricidade diretamente tem o problema de gerar um valor no minimo 1 e não tem um upperbound, então alternativamente utilizamos uma métrica classica de redes complexas que é a de eficiencia global(investigar origem, acredito que seja de Girvan-Newman), porém restrita ao escopo da comunidade.
+- Procure criar redes pelo método LFR
+
+30/7
+
+- Corrigir a atratividade para penalizar nós que não estão ligados aos outros, na fórmula atual não existe qualquer penalização a nós que não se ligam
+- Corrigir o refino de borda para que seja aplicado aos nós de comunidades afetadas pela etapa de fusão anterior, entender o limiar de área afetada
+Equação 12 - denominador deve ser somario de tvi da comunidade k e max TV,i sem ser k, ou seja, os dois maiores
+
+4/8
+
+- Revisar qual int (32 ou 64) está sendo usado no ativismo, pois pode haver overflow
+- Testar versões relevantes da insularidade e analisar resultados
+- Testar versões relevantes da atratividade (em especial engajamento = 1/a quantidade de comunidades para a quais tvi >= tvk) e analisar resultados
+- Na etapa 2, arrumar uma maneira de percorrer orfãs de maneira eficiente (minha sugestão é fugir ao maximo de começar pelos vertices que tem muito vizinho cinza, esse caso é quase um chute no escuro)
+
+11/8
+
+- Realizar testes focando ema atacar vértices de articulação, tentar achar vulnerabilidades na atratividade e integridade.
+- Aumentar a gama de resultados com as atratividades, testar com testes pequenos, testes com ground truth
+- Anotar a descoberta sobre os efeitos colaterais de se mover um nó de uma comunidade para outra, analisar integridade de ambas comunidades, engajamento do nó movido, engajamento dos vizinhos do nó em ambas comunidades e atratividade global e das comunidades
+- Acho que a parte de definir o conjunto de triangulos totalmente contidos em uma comunidae está muito forte, podemos repensar para algo com triangulos mistos também
+
+21/9
+
+- Montar apresentação da SIAC, pensar no roteiro e no conjunto de resultados (Não priorizado)
+- Infomap sabotado com anel de cliques, avaliar caso
+- Comparar nossos resultados com tecnicas estado da arte(tanto funções objetivos quanto com particionadores, leiden, pegar um baseline como a modularidade e um com a melhor qualidade atual. Tentar infomap) nas nossas redes com ground truth
+- Para um teste LFR, a menor comunidade deve ter tamanho interno suficiente para ser insular, testar com menor comunidade tendo 100 vertices
+- Usar o SBM
+- Escrever um pseudocódigo que representa o estado atual do nosso particionador, serve tanto para ser citado no TCC, quanto para identificação de gargalos
+- Estudar voltar integridade para versão original
+- Otimizar a atratividade para que não seja recalculado o ativismo para rede toda, apenas para os nós migrados.
+- O ativismo ao migrar um nó, o indice deve ser recalculado para todos os vizinhos deste nó (em geral vizinhos que foram afetados por tal migração)
+
+24/9
+
+Pegar a menor comunidade para ver as funções e vê a maior vizinha
+Depois do chute inicial, olhar da comunidade menor de todas ate a maior, ver se funde com a maior vizinha, reclassifica o ranking de modo que não precisemos calculaar tudo de novo, e vai fundindo tudo numa etapa
+
+25/9
+
+Olhar novamente a parte da atratividade para garantir que esta otimizado
+Desligar a métrica de eficiência e comparar resultados 
+Estudar a insularidade e outras técnicas 
+Apresentação da siac ate 15 minutos + 5 arguição 
+Montar slides, tem que ter uma pergunta do que é comunidade, falar que a definição é surpreendente vaga, como as técnicas tentam detectar,  é algo vago e quantitativo entre arestas internas e externas, nossa proposta é trazer noções qualitativas esperadas em comunidades bem formadas 
+Senso comum, idealmente temos atratividade com ativismo, engajamento, integridade 
+Mas como mapear essas características como função objetivo?
+Vamos definir matematicamente os os conceitos
+Ao incorporamos dimensões qualitativas obteremos melhores particionamento
+Resultado: batendo estado da arte e em alguns grafos mt melhor
+Curiosamente nossa tecnica é a única capaz de detectar comunidades perfeitamente delimitadas
+
+11/11
+
+* Prioridade 1: Incorporar no texto a analise de complexidade dos algoritmos da nossa solução, para cada algoritmo individualmente, para o twins, para a insularidade
+* Prioridade 2:Testar as melhores soluções em complexidade em testes de centenas ou dezenas de milhares de nós (ground-truth)
+* Prioridade 3:Testar versão em que chute inicial é cada vértice isolado
+* Testar leiden usando twins seguido do filtro da insularidade por ser monotonico
+* Montar o anel de cliques com vértice se conectando a outros cliques sem formar triangulo, verificar se outros algoritmos identificam tão bem como o nosso
+* Incluir no texto discussão (trabalhos futuros) sobre possível paralelismo dos algoritmos com impacto direto em escalabilidade

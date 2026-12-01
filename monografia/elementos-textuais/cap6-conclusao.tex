@@ -1,0 +1,46 @@
+\chapter{CONCLUSÃO}\label{cap:conclusao}
+% Números citados aqui são os do Cap. 5 (FONTES lá). Revisar se a rodada do LFR mudar algo.
+
+\section{Considerações finais}
+Este trabalho partiu de uma pergunta simples, o que é uma comunidade, e da hipótese de que incorporar dimensões qualitativas à própria definição de comunidade melhora a detecção. Propusemos uma definição léxica, a de que comunidades são grupos coesos de indivíduos notavelmente engajados em torno de um senso comum, e traduzimos cada um dos seus termos em um objeto matemático: o triângulo, a integridade, a atratividade e a insularidade. Sobre eles construímos um índice de qualidade, o índice Twins, e um particionador que busca o compromisso entre esse índice e a insularidade.
+
+Os resultados sustentam a hipótese. Nas redes sociais clássicas, em que as comunidades têm significado próprio, o método recupera bem as partições de referência, como a do clube de caratê, e se mantém competitivo com os métodos comparados nos grafos sintéticos e reais. A ablação mostra que cada dimensão tem papel próprio, e que a atratividade, a mais original delas, é decisiva justamente nas redes em que as comunidades têm significado social.
+
+O experimento com o algoritmo de Leiden separou a função-objetivo do particionador: o índice Twins, otimizado pelo mesmo método que otimiza a modularidade, mostrou-se um critério competitivo por si só, o que indica que boa parte do custo e das limitações do método está na busca, e não na definição de comunidade que ele implementa.
+
+Um segundo resultado mudou a forma como entendemos o próprio método. Avaliado isoladamente, o índice Twins não escapa do limite de resolução: a integridade o herda do seu termo nulo, e a atratividade, ao deixar que uma aresta solta crie uma alternativa para o vértice, chega a antecipá-lo. O que protege o método desse efeito não é uma função-objetivo melhor, mas a separação entre o critério que aloca os vértices e o critério que funde as comunidades, este último exigindo senso comum compartilhado. É essa separação, mais do que qualquer fórmula isolada, a proposta central do trabalho.
+
+\section{Contribuições}
+As contribuições do trabalho são:
+\begin{alineas}
+\item uma definição de comunidade mais robusta, léxica e matemática, que torna explícitas as dimensões que as funções-objetivo usuais deixam implícitas;
+\item a interpretação do triângulo como estrutura atômica da comunidade, o senso comum, usada tanto na avaliação das comunidades quanto na decisão de fundi-las;
+\item o conceito de atratividade, construído sobre o ativismo e o engajamento, que avalia cada vértice pela comparação com a sua melhor alternativa e captura o efeito de um movimento sobre os vizinhos;
+\item o conceito de insularidade, um critério de fusão que exige um triângulo cruzado entre as comunidades;
+\item a evidência, com o algoritmo de Leiden, de que o índice Twins é um critério competitivo com a modularidade quando otimizado pelo mesmo método;
+\item o paradigma do compromisso entre a função-objetivo e a insularidade, realizado por um particionador determinístico, com convergência demonstrada para o ciclo de refino e fusão;
+\item uma avaliação experimental com ablação de cada componente, e um conjunto de ferramentas que permite reproduzir todos os números do texto.
+\end{alineas}
+
+\section{Limitações}
+O método tem limitações que precisam ser consideradas por quem o usar.
+\begin{itemize}
+    \item \textbf{Custo computacional.} Avaliar um movimento exige atualizar os triângulos do vértice e o engajamento dos vizinhos, enquanto o ganho de modularidade é calculado em tempo constante. Nos grafos densos, o método é mais de cem vezes mais lento que o Leiden (765 contra 5,6 segundos no AmazonComputers). A variante econômica, sem a Etapa 5, reduz o custo em cerca de 2,5 vezes nos grafos reais e, nos grafos LFR esparsos, iguala o tempo do Leiden.
+    \item \textbf{Dependência de triângulos.} Em grafos com poucos triângulos, a partição inicial é pobre, e a exigência de triângulo cruzado impede fusões legítimas. Nos grafos reais, o método encontra mais comunidades do que a referência e do que o Leiden.
+    \item \textbf{Desempenho nos grafos reais.} Nos grafos reais grandes, cuja referência são rótulos de metadado, a forma base da insularidade, que não exige triângulo cruzado, obtém AMI ligeiramente maior que a forma adotada.
+    \item \textbf{Proximidade com a modularidade.} A forma base da insularidade equivale ao teste de fusão da modularidade. O que distingue o método é a atratividade triangular e a exigência de senso comum para fundir comunidades.
+    \item \textbf{Vértices compartilhados por todos os triângulos.} Quando um vértice está em todos os triângulos de duas ou mais comunidades, como no centro de uma gravata, o fecho triangular da partição inicial junta as comunidades, e nem a Etapa 5 as separa.
+    \item \textbf{Alcance da proteção contra o limite de resolução.} A proteção vale quando as comunidades se ligam por arestas que não formam triângulos entre si. Não foi testada em anéis cujas ligações formem triângulos.
+\end{itemize}
+
+\section{Trabalhos futuros}
+Os resultados apontam algumas direções.
+\begin{itemize}
+    \item \textbf{Escalabilidade.} Paralelizar a avaliação dos movimentos, que é independente entre vértices distantes, e explorar formas mais baratas de atualizar a atratividade.
+    \item \textbf{Tornar o Leiden-twins viável.} O Leiden com o índice Twins e o filtro de insularidade dá bons resultados, mas leva horas. Calcular o ganho de mover um nó agregado sem mover os seus vértices um a um, com uma aproximação da atratividade no grafo agregado, é a extensão mais promissora do trabalho. Buscas locais iteradas guiadas pelo índice são outra possibilidade.
+    \item \textbf{Um índice mais qualitativo.} Avaliado sozinho, o índice Twins prefere fundir as cliques de um anel antes mesmo da modularidade. Um ativismo que ignore as arestas que não formam triângulo e uma integridade sem termo nulo global são as duas direções para um índice que dependa menos da divisão de papéis.
+    \item \textbf{Teoria.} Caracterizar os grafos em que o índice Twins e a modularidade divergem.
+    \item \textbf{Onde cada dimensão importa.} A ablação sugere que a atratividade é decisiva em redes com significado social e menos em grafos sintéticos gerados sem noção de senso comum. Caracterizar essa diferença com mais grafos é uma pergunta aberta.
+    \item \textbf{Avaliação.} Comparar com métodos de inferência estatística, como os modelos de blocos estocásticos, e usar esses modelos para gerar novos \textit{benchmarks}; testar anéis de cliques cujas ligações formem triângulos; avaliar com outras normalizações da informação mútua.
+    \item \textbf{Generalizações do problema.} Estender as definições a grafos ponderados (triângulos com peso), direcionados (triângulos orientados), multiplexados e com atributos, e a comunidades sobrepostas, em que o engajamento de um vértice poderia ser distribuído entre várias comunidades.
+\end{itemize}

@@ -1,0 +1,47 @@
+\chapter{CATÁLOGO DE VARIANTES}\label{ap:b}
+% FONTE: variants.h, optim.c (usage), docs/variantes.md, docs/decisoes.md (DEC-034…044), docs/investigacoes.md.
+Ao longo do desenvolvimento, cada componente do modelo teve mais de uma forma. O executável do particionador aceita todas elas por opções de linha de comando, o que permitiu compará-las com o mesmo código. O Quadro~\ref{qua:variantes} lista as variantes, a opção que as seleciona e o seu estado. A configuração principal é \texttt{--P1 --A3 --I6 --S3 --refino}; a variante base troca \texttt{--I6} por \texttt{--I4}; a variante econômica omite \texttt{--refino}.
+
+\begin{quadro}[htb]
+\centering
+\caption{Variantes do particionador.}\label{qua:variantes}
+\footnotesize
+\begin{tabularx}{\textwidth}{|p{1.1cm}|p{2.6cm}|X|p{2.3cm}|}
+\hline
+\textbf{Opção} & \textbf{Componente} & \textbf{Definição} & \textbf{Estado} \\ \hline
+\texttt{--P1} & Partição inicial & Fecho triangular guloso com reordenamento (Seção~\ref{sec:particionador}) & Adotada \\ \hline
+\texttt{--P2} & Partição inicial & Cada vértice do 2-core isolado & Descartada: $\Omega$ nulo em toda parte; memória $K\times K$ \\ \hline
+\texttt{--S1} & Integridade & Eficiência global de Latora e Marchiori na comunidade~(\ref{eq:eficiencia}) & Descartada: custo \\ \hline
+\texttt{--S2} & Integridade & Densidade~(\ref{eq:densidade}) & Descartada: premia fragmentar \\ \hline
+\texttt{--S3} & Integridade & Fração interna do grau menos a esperada~(\ref{eq:s3}) & Adotada \\ \hline
+\texttt{--A1} & Atratividade & Ativismo por triângulos internos; engajamento contra a melhor alternativa & Empata com A3 nos testes \\ \hline
+\texttt{--A2} & Atratividade & Ativismo de A1; engajamento $1/N$ (comunidades empatadas) & Mais fraca \\ \hline
+\texttt{--A3} & Atratividade & Ativismo~(\ref{eq:ativismo}), incluindo triângulos que contêm $v$; engajamento~(\ref{eq:engajamento}) & Adotada \\ \hline
+\texttt{--A4} & Atratividade & Ativismo só pelos triângulos que contêm $v$ & Em teste: mais barata, perde no Karate \\ \hline
+\texttt{--A5} & Atratividade & A4 com termo regional & Em teste \\ \hline
+\texttt{--A6} & Atratividade & Ativismo de A4; engajamento de A2 & Em teste \\ \hline
+\end{tabularx}
+\fonte{Elaborado pelo autor.}
+\end{quadro}
+
+\begin{quadro}[htb]
+\centering
+\caption{Variantes do particionador (continuação).}\label{qua:variantes-2}
+\footnotesize
+\begin{tabularx}{\textwidth}{|p{1.1cm}|p{2.6cm}|X|p{2.3cm}|}
+\hline
+\textbf{Opção} & \textbf{Componente} & \textbf{Definição} & \textbf{Estado} \\ \hline
+\texttt{--I1} & Insularidade & Funde se triângulos internos da menor $<$ triângulos cruzados & Descartada: não funde \\ \hline
+\texttt{--I2} & Insularidade & Funde se arestas internas da menor $\leq$ arestas de corte & Descartada: não funde \\ \hline
+\texttt{--I3} & Insularidade & Funde se triângulos internos da menor $\leq$ arestas de corte que tocam triângulos & Descartada: não funde \\ \hline
+\texttt{--I4} & Insularidade & Ganho~(\ref{eq:i4}) positivo; vizinho de maior ganho & Variante \\ \hline
+\texttt{--I5} & Insularidade & Ganho da integridade ponderada positivo & Descartada: igual a I4, limite de resolução \\ \hline
+\texttt{--I6} & Insularidade & I4 com triângulo cruzado~(\ref{eq:i6}) & Adotada \\ \hline
+\texttt{--refino} & Etapa 5 & Divisão e movimento de blocos por $\Omega$, sem fundir comunidades inteiras & Adotada \\ \hline
+\texttt{--refino-fusao} & Etapa 5 & Como \texttt{--refino}, permitindo mover a comunidade inteira & Descartada: funde as cliques dos anéis \\ \hline
+\texttt{--cand-todas} & Etapas 2 e 6 & Testar todas as comunidades, não só as dos vizinhos & Descartada \\ \hline
+\texttt{--leiden-twins} & Estudo & Leiden com $\Omega$ no lugar das Etapas 2–6 & Fora do método \\ \hline
+\texttt{--sem-*} & Ablação & Retira integridade, atratividade, 2-core ou insularidade & Só para a ablação \\ \hline
+\end{tabularx}
+\fonte{Elaborado pelo autor.}
+\end{quadro}

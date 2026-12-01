@@ -1,0 +1,19 @@
+\chapter{TABELAS COMPLETAS POR GRAFO}\label{ap:d}
+% Tabelas geradas por monografia/gerar_tabelas.py a partir das rodadas esc_* e abl_* e dos CSVs de
+% baselines (experiments/). Não editar os arquivos em tabelas/ à mão.
+Este apêndice reúne as tabelas por grafo que sustentam as médias do Capítulo~\ref{cap:resultados}: a ablação do modelo em cada conjunto e, para os métodos comparados, o $NMI_{avg}$ e o ARI. Em todas, ``Principal'' é a configuração adotada, com insularidade com triângulo cruzado, e ``Var.\ base'' é a mesma configuração com a forma base da insularidade, ambas com a Etapa 5; o melhor valor de cada linha está em negrito.
+
+\section{Ablação do modelo}
+\input{tabelas/tab_ablacao_aneis}
+\input{tabelas/tab_ablacao_pequenos}
+\input{tabelas/tab_ablacao_reais}
+
+\section{Informação mútua normalizada}
+\input{tabelas/tab_nmi_aneis}
+\input{tabelas/tab_nmi_pequenos}
+\input{tabelas/tab_nmi_reais}
+
+\section{Índice de Rand ajustado}
+\input{tabelas/tab_ari_aneis}
+\input{tabelas/tab_ari_pequenos}
+\input{tabelas/tab_ari_reais}

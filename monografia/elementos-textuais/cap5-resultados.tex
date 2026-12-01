@@ -1,0 +1,290 @@
+\chapter{RESULTADOS}\label{cap:resultados}
+% REGRA: todo número deste capítulo vem das rodadas do scripts/tcc.py ou dos CSVs de baselines, com
+% comentário % FONTE. As tabelas são geradas por monografia/gerar_tabelas.py (não editar à mão).
+% Rodadas (2026-11-27, mesmo binário; regressão bit a bit em DEC-044):
+%   principal P1A3I6S3 + Etapa 6 e variante P1A3I4S3 + Etapa 6: esc_{pequenos,aneis,reais}_r1;
+%   sem Etapa 6: esc_{pequenos,aneis,reais}; ablações: abl_sem_*_{pequenos,aneis,reais}.
+
+Este capítulo avalia o modelo proposto. Começamos pelas métricas e pelo protocolo. Em seguida apresentamos os resultados em três conjuntos de grafos, em ordem crescente de dificuldade: os anéis de cliques, que isolam o limite de resolução; os grafos pequenos com partição de referência; e os grafos reais com milhares de vértices. Depois vêm a ablação do modelo, a combinação com o Leiden, o desempenho computacional e a discussão.
+
+Ao longo do capítulo, \emph{principal} designa a configuração adotada (insularidade com triângulo cruzado~(\ref{eq:i6}) e Etapa 5) e \emph{variante base} a mesma configuração com a forma base da insularidade~(\ref{eq:i4}).
+
+% =====================================================================
+\section{Métricas}\label{sec:metricas}
+% PEDIDO DO AUTOR: primeira subseção; explicar NMI, AMI, ARI, as normalizações do MI e a história
+% da escolha.
+Todos os grafos usados têm uma partição de referência, e a qualidade de uma partição encontrada é medida pela sua semelhança com ela. Usamos três medidas.
+
+% FONTE: rascunho.tex §"Normalized Mutual Information (NMI)" (texto pronto).
+A Informação Mútua Normalizada (\textit{Normalized Mutual Information}, NMI) quantifica a similaridade entre duas partições de um mesmo conjunto de vértices. A Informação Mútua (MI) mede a redução da incerteza sobre uma partição ao se conhecer a outra, $MI(X,Y) = H(X) - H(X|Y)$. Seu valor máximo, porém, depende das entropias das partições, o que impede comparações diretas entre experimentos. A normalização relativiza a informação compartilhada em relação à incerteza estrutural das partições, e as diferentes formas de normalizar refletem interpretações distintas de similaridade.
+
+A normalização pela média aritmética das entropias,
+\begin{equation}\label{eq:nmi-avg}
+NMI_{avg}(X,Y) = \frac{2\,MI(X,Y)}{H(X)+H(Y)},
+\end{equation}
+interpreta a similaridade como a fração da incerteza média compartilhada entre as partições e é a forma mais utilizada na literatura de redes complexas \cite{danon2005comparing}.
+A normalização pelo máximo das entropias,
+\begin{equation}\label{eq:nmi-max}
+NMI_{max}(X,Y) = \frac{MI(X,Y)}{\max\{H(X),H(Y)\}},
+\end{equation}
+é mais conservadora: mede quanto da partição mais complexa é explicado pela outra e penaliza discrepâncias de granularidade.
+Por fim, a normalização pela média geométrica,
+\begin{equation}\label{eq:nmi-sqrt}
+NMI_{sqrt}(X,Y) = \frac{MI(X,Y)}{\sqrt{H(X)H(Y)}},
+\end{equation}
+tem interpretação análoga a um coeficiente de correlação.
+Todas as variantes estão em $[0,1]$ e são simétricas; a escolha da normalização é uma decisão metodológica que influencia a interpretação dos resultados.
+
+Nenhuma das normalizações acima corrige o efeito do acaso. Duas partições aleatórias e independentes têm informação mútua positiva, e o seu valor esperado cresce com o número de comunidades. \citeonline{vinh2010information} propuseram a Informação Mútua Ajustada (AMI), que subtrai o valor esperado da informação mútua sob um modelo em que as duas partições são sorteadas ao acaso com os tamanhos de comunidade observados:
+\begin{equation}\label{eq:ami}
+AMI(X,Y) = \frac{MI(X,Y) - \mathbb{E}[MI(X,Y)]}{\frac{1}{2}\left[H(X)+H(Y)\right] - \mathbb{E}[MI(X,Y)]}.
+\end{equation}
+O AMI vale $1$ para partições idênticas e tem valor esperado $0$ para partições independentes, podendo ser ligeiramente negativo. A forma~(\ref{eq:ami}) usa a mesma normalização pela média aritmética do $NMI_{avg}$, de modo que as duas medidas diferem apenas pela correção do acaso.
+
+O Índice de Rand Ajustado (ARI) \cite{hubert1985comparing} segue outra lógica: conta os pares de vértices que as duas partições tratam da mesma forma (juntos em ambas ou separados em ambas) e aplica a mesma correção do valor esperado. Por depender de pares, ele pesa mais as comunidades grandes.
+
+O trabalho começou com o $NMI_{avg}$, a medida mais comum na área e a solicitada nas primeiras avaliações. Ao longo do desenvolvimento, as comparações com os métodos da literatura passaram a reportar também o AMI e o ARI, e o AMI acabou adotado como métrica principal. A justificativa é a de \citeonline{vinh2010information}, e os nossos próprios dados a ilustram. Em uma das versões intermediárias do método, que fragmentava os grafos reais, a partição do CoauthorCS tinha 720 comunidades, contra 15 da referência, e obtinha $NMI_{avg}=0{,}449$ e $AMI=0{,}412$. A do Leiden, com 27 comunidades, tinha $0{,}606$ e $0{,}605$. Em partições com número de comunidades próximo ao da referência, as duas medidas praticamente coincidem; em partições fragmentadas, o NMI fica de $0{,}03$ a $0{,}04$ acima. O NMI favoreceria, portanto, justamente o defeito que o método tinha.
+% FONTE: results/s3_reais e m7_reais (P1A2I2S3, CoauthorCS, K = 720); experiments/sota_reais_grandes.csv
+% (Leiden_Q, CoauthorCS). Diferença NMI - AMI de 0,03–0,04 nas partições com K = 460–720.
+
+Reportamos o AMI em todas as tabelas. O $NMI_{avg}$ e o ARI de todas as execuções estão no Apêndice~D. Como métricas auxiliares, usamos o número de comunidades $K$, a modularidade $Q$, o índice Twins $\Omega$ e o tempo de execução.
+% TODO: gerar as tabelas do Apêndice D (NMI e ARI) com monografia/gerar_tabelas.py.
+
+% =====================================================================
+\section{Conjuntos de dados e protocolo}\label{sec:protocolo}
+% FONTES: docs/experimentos.md; docs/grafos_de_teste.md; DEC-031; DEC-042.
+A Tabela~\ref{tab:dados} resume os grafos. Eles formam três conjuntos.
+\begin{itemize}
+    \item \textbf{Anéis de cliques.} Treze grafos construídos para expor o limite de resolução: quatro anéis de 24 cliques de 5 vértices usados desde a primeira versão do modelo (F1, F1b, F1d e F2, este último com uma clique de 100 vértices no lugar de uma das pequenas) e nove anéis gerados para este trabalho, em que as cliques se ligam por arestas que não formam triângulos entre cliques (AnelST).
+    \item \textbf{Grafos pequenos.} Redes clássicas com partição conhecida: Karate \cite{zachary1977information}, Dolphins \cite{lusseau2003bottlenose}, Polbooks \cite{krebspolbooks}, Football \cite{girvan2002community} e Polblogs \cite{adamic2005political}; e quatro grafos LFR \cite{lancichinetti2008benchmark}, três com 100 vértices e $\mu$ de $0{,}1$, $0{,}3$ e $0{,}5$ (LFR1, LFR3 e LFR4) e um com 500 vértices e $\mu=0{,}4$ (LFR2), com parâmetros no Apêndice~C.
+    \item \textbf{Grafos reais grandes.} Sete grafos de citação, coautoria, co-compra e rede social, de 2.485 a 34.493 vértices \cite{shchur2018pitfalls, rozemberczki2020characteristic, sen2008collective, namata2012query}, cuja referência são rótulos de metadado (área do artigo, categoria do produto, país do usuário).
+\end{itemize}
+% Parâmetros do LFR1–LFR4: Apêndice C (Pendência 4 resolvida). C. elegans excluído (decisão do autor,
+% 2026-11-27): a partição de referência não é um ground truth real.
+
+\input{tabelas/tab_dados}
+
+Dois cuidados de interpretação se aplicam às referências. Nos grafos reais grandes, os rótulos são metadados e não precisam corresponder à estrutura topológica \cite{fortunato2016userguide}: um método pode encontrar comunidades coesas que não coincidem com as categorias. Mesmo nos grafos pequenos, a referência pode conter grupos que não são comunidades no sentido topológico. O exemplo mais claro é o Football: a referência agrupa as conferências da liga universitária americana, e uma das suas doze ``comunidades'' reúne cinco times independentes, que não pertencem a nenhuma conferência. Esses cinco vértices têm uma única aresta entre si; só 4\% das pontas de aresta do grupo ficam dentro dele. São vértices-ponte espalhados pelas outras conferências, e nenhum método que procure grupos coesos pode recuperá-los como comunidade. O teto do AMI nesse grafo é, portanto, inferior a $1$.
+% FONTE: cálculo direto em Tests/Football/{edges,communities}.txt (2026-11-27): comunidade 5 da referência,
+% n = 5, 1 aresta interna, fração interna do volume 0,04; as demais têm 0,55–0,75, exceto a comunidade 10
+% (n = 7, 0,31).
+
+Quanto ao protocolo, o método proposto é determinístico e foi executado uma vez por grafo, por meio da ferramenta de experimentos do repositório, que registra os parâmetros de cada rodada e permite comparar rodadas bit a bit (Apêndice~E). Os métodos da literatura foram executados com as implementações listadas no Capítulo~\ref{cap:metodos}, com parâmetros padrão. Nos grafos pequenos, o Louvain e o Leiden foram executados com 10 sementes, e reportamos a média; os demais, uma vez. O Walktrap e o CNM não foram executados nos grafos reais maiores, por custo. As comparações entre métodos usam o teste de postos sinalizados de Wilcoxon, pareado por grafo.
+Todos os experimentos rodaram em um notebook com processador Intel Core i5-1235U (12.ª geração), em ambiente Linux (Ubuntu 24.04 sob WSL2, com 4 processadores lógicos e 11 GiB de memória disponíveis). O particionador foi compilado com o GCC 13.3 (\texttt{-O2}); os métodos da literatura usaram Python 3.12, NetworkX 3.6.1, python-igraph 1.0.0, leidenalg 0.12.0, infomap 2.15.1 e cdlib 0.4.1. As execuções do nosso método nos grafos reais rodaram duas a duas em paralelo, e as curvas de escala, uma por vez; os tempos devem ser lidos como indicativos da ordem de grandeza.
+% FONTE: lscpu, free -h, gcc --version, versões em .venv (2026-11-27).
+
+% =====================================================================
+\section{O índice Twins como função de avaliação}\label{sec:twins-avaliacao}
+% FONTE: ./sim <anel> <partição> --A3 --S3 e --A4 --S3 (2026-11-28; integridade em ponto fixo). Anéis de q
+% cliques K5, clique i ligada à i+1 (mod q) por uma aresta (último vértice da i ao primeiro da i+1), como o
+% F1 (q = 24); partições: cada clique, e cliques consecutivas aos pares. Registro: docs/investigacoes.md INV-008.
+Antes de avaliar o particionador, é preciso enfrentar uma pergunta incômoda: o índice Twins, sozinho, escapa do limite de resolução? Para respondê-la, avaliamos o índice em partições prontas de anéis de $q$ cliques de 5 vértices, ligadas por uma aresta cada, como o F1, variando $q$. A Tabela~\ref{tab:twins-anel} compara duas partições: cada clique como uma comunidade, que é a referência, e as cliques fundidas aos pares.
+
+\begin{table}[htb]
+\centering
+\caption{Modularidade e índice Twins nos anéis de $q$ cliques de 5 vértices: cada clique como comunidade contra cliques fundidas aos pares.}\label{tab:twins-anel}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+ & \multicolumn{2}{c}{Modularidade $Q$} & \multicolumn{2}{c}{Índice Twins $\Omega$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$q$ & cliques & pares & cliques & pares \\
+\midrule
+10 & \textbf{0{,}8091} & 0{,}7545 & \textbf{0{,}7552} & 0{,}7294 \\
+12 & \textbf{0{,}8258} & 0{,}7879 & \textbf{0{,}7707} & 0{,}7616 \\
+14 & \textbf{0{,}8377} & 0{,}8117 & 0{,}7818 & \textbf{0{,}7846} \\
+22 & 0{,}8636 & 0{,}8636 & 0{,}8061 & \textbf{0{,}8348} \\
+24 & 0{,}8674 & \textbf{0{,}8712} & 0{,}8096 & \textbf{0{,}8422} \\
+40 & 0{,}8841 & \textbf{0{,}9045} & 0{,}8252 & \textbf{0{,}8744} \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelo autor, com o simulador do modelo.}
+\end{table}
+
+A resposta é não, e a tabela mostra algo pior: \emph{o índice Twins prefere as cliques fundidas aos pares antes da modularidade}. A modularidade passa a preferir os pares a partir de 24 cliques, como prevê a Seção~\ref{sec:limite-resolucao}; o índice, a partir de 14. A decomposição do índice explica a diferença.
+
+A integridade herda o limite. Com comunidades de mesmo tamanho e volume, a integridade~(\ref{eq:s3}) coincide com a modularidade. O termo nulo $\mathrm{vol}_k/2m$ depende do tamanho total do grafo, e uma função que depende de uma grandeza global como $m$ não é livre do limite de resolução \cite{traag2011cpm}. Nenhuma escolha da atratividade remove esse efeito.
+
+A atratividade, por sua vez, antecipa o limite. O seu valor nas duas partições não depende de $q$: vale $14/15 \approx 0{,}9333$ com as cliques separadas e $29/30 \approx 0{,}9667$ com os pares. Os dois vértices de cada clique que têm uma aresta para a vizinha enxergam os triângulos dela no seu ativismo~(\ref{eq:ativismo}), porque esses triângulos tocam a sua vizinhança fechada; o seu engajamento cai para $5/6$. Fundindo as cliques vizinhas, essa alternativa desaparece para metade deles. O produto prefere os pares sempre que a modularidade dos pares passa de $28/29$ da modularidade das cliques, o que ocorre bem antes de ela passar a preferi-los.
+
+O resultado expõe uma tensão na própria definição. O modelo afirma que uma aresta solta, que não forma triângulo, não carrega senso comum; no entanto, a atratividade a deixa criar uma alternativa para o vértice. Com o ativismo restrito aos triângulos que contêm o próprio vértice (variante A4 do Apêndice~B), essa alternativa some, a atratividade vale $1$ nas duas partições e o índice passa a coincidir com a modularidade: o efeito de antecipação desaparece, mas o limite herdado da integridade permanece, e essa forma perde no Karate. Não há, portanto, uma fórmula do índice que resolva o problema sozinha.
+
+Por que, então, o método recupera os anéis? Porque o particionador nunca pede ao índice que decida uma fusão. A Etapa 3 move um vértice por vez, e um vértice que deixa a sua clique perde os seus triângulos; a Etapa 5 nunca move uma comunidade inteira; e as fusões são decididas pela insularidade, que as recusa sem triângulo cruzado. Quando deixamos o índice decidir também as fusões, o AMI médio nos quatro anéis testados caiu de $0{,}995$ para $0{,}818$ (Seção~\ref{sec:proposta}). Há duas leituras desse resultado, e as duas são verdadeiras. A primeira é que o índice, sozinho, não é qualitativo o bastante, e uma atratividade que ignore arestas soltas ou uma integridade sem termo global são direções naturais de trabalho futuro. A segunda é que ele é o argumento mais forte para a divisão de papéis: uma função-objetivo única, por mais qualitativa que seja, acaba por herdar os vieses do seu termo nulo, e a evidência exigida para fundir comunidades precisa vir de outro critério.
+
+% =====================================================================
+\section{Anel de cliques e limite de resolução}\label{sec:aneis}
+% OBRIGATÓRIO (pedido do autor). FONTE: results/esc_aneis_r1; experiments/aneis_sem_triangulo.csv;
+% Wilcoxon calculado em 2026-11-27 (monografia/gerar_tabelas.py + scipy).
+A Tabela~\ref{tab:aneis} mostra o AMI nos treze anéis. A configuração principal recupera exatamente as cliques em doze deles e obtém $0{,}981$ no décimo terceiro (F1b), com média $0{,}999$. Ela supera, em todos os treze grafos, a variante base e todos os métodos baseados em modularidade ou em passeios aleatórios (Wilcoxon, $p=0{,}0002$ em cada comparação). A única exceção parcial é a propagação de rótulos, que empata em quatro grafos e perde nos demais ($p=0{,}004$).
+
+\input{tabelas/tab_aneis}
+
+O comportamento dos métodos de modularidade é o previsto pela Seção~\ref{sec:limite-resolucao}. O Louvain, o Leiden e o CNM ficam entre $0{,}54$ e $0{,}86$ porque fundem cliques vizinhas. A variante base erra da mesma forma e pelo mesmo motivo: o seu critério de fusão é o ganho de modularidade do par~(\ref{eq:delta-q}). No F2, com uma clique de 100 vértices, a variante base cai para $0{,}665$: a clique grande aumenta $m$ e, com ele, a escala abaixo da qual as cliques pequenas são fundidas. O Infomap, que não usa a modularidade, é o pior em média ($0{,}670$), com grande variação entre os anéis ($0{,}45$ a $0{,}95$). A implementação usada, com hierarquia de vários níveis, agrupa as cliques em poucos módulos de topo nos anéis em que as cliques vizinhas se ligam por várias arestas; a versão de dois níveis do mesmo método se sai melhor nesses grafos (de $0{,}79$ a $1{,}000$), mas também cai quando as ligações entre cliques aumentam.
+% FONTE: docs/prioridades/p5_aneis_sem_triangulo.md §3–4 (Infomap de dois níveis via igraph, 10 sementes:
+% AnelST-E5 0,814; AnelST-G-E6 0,789; F1/F2/E1/E2 1,000; hierárquico = pacote infomap 2.15 via cdlib).
+
+O Leiden com o CPM~(\ref{eq:cpm}), que não tem limite de resolução, mostra o outro lado do problema. Com o parâmetro bem escolhido, recupera as cliques; mas o valor certo muda de grafo para grafo. Com $\gamma=0{,}05$, funde cliques como a modularidade (AMI $0{,}50$ a $0{,}79$); com $\gamma=0{,}5$, divide algumas delas (até 124 comunidades em um anel de 100 cliques). Em um grafo real, o $\gamma$ adequado não é conhecido. A configuração principal obtém o resultado sem parâmetro e de forma determinística.
+% FONTE: docs/prioridades/p5_aneis_sem_triangulo.md §3, tabela "Sensibilidade do Leiden com CPM ao gamma"
+% (AnelST-E5, AnelST-A3, AnelST-G-E6; gamma de 0,05 a 0,8).
+
+A ablação da Seção~\ref{sec:ablacoes} confirma a leitura da Seção~\ref{sec:twins-avaliacao}: sem a insularidade, os anéis continuam com média $0{,}999$, porque a partição inicial já separa as cliques e nenhuma etapa guiada pelo índice as funde; com a forma base, que não exige triângulo cruzado, elas são fundidas. A proteção vale, portanto, nas condições em que foi testada: comunidades ligadas por arestas que não formam triângulos entre si.
+
+% TODO (se houver tempo): anéis cujas ligações entre cliques formem triângulos, para mostrar o limite da proteção.
+
+% =====================================================================
+\section{Casos didáticos e vértices de articulação}\label{sec:didaticos}
+% FONTE: results/fin_didaticos_r1 e fin_didaticos (2026-11-27; idênticos com e sem a Etapa 6, e entre I4 e I6);
+% Omega da referência: ./sim Tests/F13|F16/... --A3 --S3.
+Os grafos F12 a F21 (Apêndice~C) são pequenos e foram construídos para isolar situações em que um vértice de articulação precisa ser decidido. A configuração principal recupera exatamente a partição de referência em oito dos dez: as duas cliques ligadas por uma ponte (F12) ou por duas (F17), o órfão sem triângulos entre dois triângulos (F14), a cadeia de quatro triângulos (F15), os três triângulos em Y (F18), a clique de 5 ligada a uma de 3 (F19), o caminho pendente na ponte, resolvido pelo 2-core (F20), e a roda, cuja referência é uma comunidade só (F21). Os resultados são os mesmos com e sem a Etapa 5 e com as duas formas da insularidade.
+
+Os dois casos restantes falham da mesma forma, e a falha é instrutiva. No F13, duas cliques de 4 vértices compartilham um vértice (uma gravata); no F16, três triângulos compartilham um vértice central. Nos dois, o método devolve uma única comunidade (AMI $0$). O índice não é o responsável: a partição de referência tem $\Omega = 0{,}161$ no F13 e $0{,}064$ no F16, contra $\Omega = 0$ da comunidade única. O responsável é o particionador. O vértice compartilhado está em todos os triângulos e é escolhido como semente pela Etapa 1, e o seu fecho triangular cobre o grafo inteiro. A Etapa 5, que decompõe cada comunidade pelo mesmo fecho, encontra de novo um único fragmento e não tem o que testar. Corrigir isso exigiria uma decomposição que não dependa do fecho de um único vértice, o que fica como trabalho futuro.
+
+% =====================================================================
+\section{Grafos pequenos com partição de referência}\label{sec:pequenos}
+% FONTE: results/esc_pequenos_r1; experiments/sota_summary.csv; Wilcoxon em 2026-11-27.
+A Tabela~\ref{tab:pequenos} mostra os resultados nos nove grafos pequenos. Em média, a configuração principal ($0{,}627$) fica acima do Leiden ($0{,}594$), do Louvain ($0{,}573$), do Walktrap ($0{,}539$), do CNM ($0{,}533$), da propagação de rótulos ($0{,}524$) e do Infomap ($0{,}518$), e praticamente empatada com a variante base ($0{,}632$). As vantagens sobre o CNM (8 vitórias e 1 derrota, $p=0{,}012$) e sobre a propagação de rótulos (7 vitórias e 1 derrota, $p=0{,}023$) são estatisticamente significativas; contra os demais, o método vence na maioria dos grafos, mas sem significância (por exemplo, 6 a 3 contra o Leiden, $p=0{,}50$, e 7 a 2 contra o Louvain, $p=0{,}30$).
+% FONTE: tab_pequenos (gerar_tabelas.py) e Wilcoxon (scipy, bicaudal), 2026-11-28, 9 grafos (sem C. elegans e sem Email-Eu-core).
+
+\input{tabelas/tab_pequenos}
+
+Os resultados por grafo são mais informativos que a média. O método recupera exatamente a partição do Karate, onde o Louvain e o Leiden ficam em $0{,}594$ e $0{,}671$, e é o melhor nos dois LFR mais difíceis (LFR3 e LFR4) e no Polblogs. No Football, obtém $0{,}855$, praticamente empatado com os melhores, um resultado próximo do teto do grafo, dada a comunidade de times independentes discutida na Seção~\ref{sec:protocolo}. Perde de forma clara no LFR2, onde encontra menos comunidades do que a referência (9 contra 17), o que sugere fusões excessivas ou uma referência mais fina do que a estrutura triangular sustenta. A variante base só difere da principal no LFR1, onde é melhor ($0{,}959$ contra $0{,}917$).
+% FONTE dos K: results/esc_pequenos_r1/summary.csv (P1A3I6S3); K de referência: tabela tab_dados.
+
+% =====================================================================
+\section{Benchmark LFR e escalabilidade em tamanho}\label{sec:lfr}
+% FONTE: results/fin_lfr_escala (variante econômica e I4 sem Etapa 6) e fin_lfr_escala_r1 (principal e I4
+% com Etapa 6), 2026-11-27, execuções uma por vez; experiments/sota_lfr_escala.csv (baselines, uma execução).
+Para observar o comportamento do método à medida que o grafo cresce, usamos sete grafos LFR com a mesma mistura ($\mu=0{,}1$) e o mesmo grau médio (10), de mil a 64 mil vértices. Como o tamanho das comunidades não muda, o número de comunidades cresce com $n$, de 22 a 1.433. É o cenário em que o limite de resolução deveria se manifestar: a escala abaixo da qual a modularidade funde comunidades cresce com $\sqrt{m}$, enquanto as comunidades permanecem do mesmo tamanho. A Tabela~\ref{tab:lfr} mostra os resultados.
+
+\input{tabelas/tab_lfr}
+
+A previsão se confirma. O Louvain, o Leiden e a variante base começam perto de $1$ e caem continuamente, até $0{,}83$, $0{,}83$ e $0{,}82$ com 64 mil vértices; nesse tamanho, encontram cerca de 280 comunidades, contra 1.433 da referência, isto é, fundem as comunidades em grupos de cinco, em média. A configuração principal se mantém entre $0{,}97$ e $0{,}99$ em toda a curva, com 1.275 comunidades no maior grafo. A diferença está, de novo, na exigência de triângulo cruzado: a variante base, que tem o mesmo índice e a mesma partição inicial, cai como a modularidade.
+
+O Infomap e a propagação de rótulos acertam praticamente toda a curva ($0{,}999$ a $1{,}000$). Com $\mu=0{,}1$, as comunidades do LFR são muito bem separadas, e os métodos baseados em fluxo e em consenso local não dependem do tamanho do grafo da mesma forma que a modularidade. Este é um cenário favorável a eles; nos anéis de cliques, ao contrário, o Infomap teve o pior resultado (Seção~\ref{sec:aneis}).
+
+Quanto ao tempo, a variante econômica, sem a Etapa 5, leva 9,4 segundos no grafo de 64 mil vértices, praticamente o mesmo que o Leiden (9,0 segundos) e com AMI de $0{,}967$ contra $0{,}829$. O seu tempo cresce cerca de 2,5 vezes a cada vez que $n$ dobra, aproximadamente como $n^{1{,}3}$, contra $n^{1{,}2}$ do Leiden nesses grafos. A Etapa 5 é o que encarece a configuração principal: 350 segundos no maior grafo, com crescimento próximo de $n^{1{,}9}$, para um ganho de $0{,}006$ de AMI. Em grafos esparsos e grandes, a variante econômica é, portanto, a escolha recomendada.
+% FONTE dos expoentes: log2(t_64k / t_1k) / 6 sobre os tempos de fin_lfr_escala (0,043 -> 9,406 s),
+% fin_lfr_escala_r1 (0,147 -> 349,5 s) e Leiden_Q em sota_lfr_escala.csv (0,069 -> 9,0 s).
+
+% =====================================================================
+\section{Grafos reais grandes}\label{sec:reais}
+% FONTE: results/esc_reais_r1; experiments/sota_reais_grandes.csv; Wilcoxon em 2026-11-27.
+Nos grafos reais (Tabela~\ref{tab:reais}), a configuração principal tem AMI médio de $0{,}496$, à frente do Louvain ($0{,}494$), do Infomap ($0{,}475$) e da propagação de rótulos ($0{,}444$), e atrás da variante base ($0{,}504$) e do Leiden ($0{,}519$). Só a vantagem sobre a propagação de rótulos é significativa (7 a 0, $p=0{,}016$). Contra o Leiden, o método vence em dois grafos (LastFMAsia e AmazonComputers) e perde em cinco ($p=0{,}16$); contra a variante base, perde em seis de sete, por pouco ($p=0{,}22$).
+
+\input{tabelas/tab_reais}
+
+O número de comunidades é a diferença mais visível. A configuração principal encontra de 18 a 109 comunidades, contra 13 a 28 da variante base e 14 a 40 do Leiden. É o preço da exigência de triângulo cruzado: em grafos esparsos em triângulos, como o Cora e o PubMed, comunidades vizinhas legitimamente ligadas por arestas que não formam triângulos deixam de ser fundidas. O AMI quase não sofre, porque as comunidades excedentes são pequenas, mas a partição é mais fragmentada do que a referência e do que a dos outros métodos. Este é o principal custo da configuração adotada, e a razão de reportarmos também a variante base.
+
+A comparação muda de sinal quando a medida é o ARI, que conta pares de vértices e pesa mais as comunidades grandes. Por ela, a configuração principal tem média de $0{,}394$ nos grafos reais, acima do Leiden ($0{,}368$), do Infomap ($0{,}383$) e do Louvain ($0{,}341$), e abaixo apenas da variante base ($0{,}401$) (Apêndice~D). As comunidades grandes encontradas pelo método concordam com as da referência pelo menos tanto quanto as do Leiden; a diferença no AMI vem, em boa parte, das comunidades pequenas excedentes.
+% FONTE: monografia/tabelas/tab_ari_reais.tex (gerar_tabelas.py, 2026-11-27).
+% TODO: conferir por grafo antes de manter a última frase (é uma interpretação, não uma medida).
+% FONTE: K por grafo em results/esc_reais_r1/summary.csv e experiments/sota_reais_grandes.csv.
+% TODO: ogbn-arxiv (169.343 vértices) — só há resultado com A3I4 sem Etapa 6 (0,362 em 6.839 s;
+% Leiden 0,396; experiments/sota_ogbnarxiv.csv). Decidir se roda a principal ou se entra só como limitação.
+
+% =====================================================================
+\section{Ablação do modelo}\label{sec:ablacoes}
+% PEDIDO DO AUTOR. FONTE: results/abl_sem_*_{pequenos,aneis,reais} e esc_*; DEC-044.
+Para medir a contribuição de cada componente, executamos a configuração principal retirando um componente por vez: a integridade (o índice passa a ser $\Omega=\tau$), a atratividade ($\Omega=\sigma$), a Etapa 5, a poda do 2-core e a insularidade (a Etapa 4 deixa de existir). A Tabela~\ref{tab:ablacao-resumo} resume as médias.
+
+\begin{table}[htb]
+\centering
+\caption{Ablação do modelo: AMI médio por conjunto.}\label{tab:ablacao-resumo}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Conjunto & Completo & Sem Etapa 5 & Sem $\sigma$ & Sem $\tau$ & Sem 2-core & Sem insul. \\
+\midrule
+Anéis (13) & 0{,}999 & 0{,}999 & 0{,}997 & 0{,}999 & 0{,}999 & 0{,}999 \\
+Pequenos (9) & 0{,}627 & 0{,}616 & \textbf{0{,}515} & 0{,}618 & 0{,}603 & 0{,}630 \\
+Reais (7) & 0{,}496 & 0{,}487 & 0{,}463 & 0{,}494 & 0{,}492 & \textbf{0{,}413} \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelo autor. Tabelas por grafo no Apêndice~D.}
+\end{table}
+% FONTE: médias impressas por monografia/gerar_tabelas.py (tab_ablacao_*), 2026-11-27.
+
+Quatro leituras emergem.
+\begin{enumerate}
+    \item \textbf{A integridade é indispensável.} Sem ela, o índice se reduz à atratividade, que é máxima quando todos os vértices estão na mesma comunidade. Nos grafos pequenos, o LFR2 colapsa em uma única comunidade (AMI $0$) e o Karate cai para $0{,}833$; a média cai para $0{,}515$.
+    \item \textbf{A insularidade é decisiva nos grafos reais.} Sem as fusões, a partição inicial por fecho triangular permanece fragmentada: o número de comunidades chega a 818 no CoauthorCS e a 1.396 no CoauthorPhysics, o AMI médio cai para $0{,}413$ e o tempo total dobra. Nos anéis, como já discutido, retirar a insularidade não muda nada; nos grafos pequenos, a média sobe ligeiramente ($0{,}630$), por causa do LFR2, cuja referência tem mais comunidades do que a configuração completa encontra (16 comunidades e $0{,}524$ sem a insularidade, contra 9 e $0{,}481$ com ela).
+    \item \textbf{A atratividade melhora a maioria dos grafos reais e das redes sociais.} Com ela, o AMI é maior em cinco dos sete grafos reais (Cora, LastFMAsia, PubMed, CoauthorPhysics e AmazonComputers, este com $0{,}567$ contra $0{,}536$) e em seis dos nove grafos pequenos, cuja média sobe de $0{,}618$ para $0{,}627$. Entre estes estão as cinco redes sociais cuja referência são grupos humanos observados: Karate ($1{,}000$ contra $0{,}833$), Dolphins, Polbooks, Football e Polblogs. É também a atratividade que resolve o LFR3 ($0{,}384$ contra $0{,}254$). Os casos em que a remoção eleva o AMI são, em sua maioria, os grafos LFR (LFR1, LFR2 e LFR4), cuja estrutura é gerada por um modelo de arestas sem qualquer noção de senso comum, além do CoauthorCS e do AmazonPhoto. Nesses casos, sem a atratividade, o método encontra mais comunidades (no LFR2, 11 contra 9), o que o aproxima de referências mais finas. A atratividade atua, portanto, como o componente que dá ao índice a perspectiva de cada vértice, e é decisiva justamente nas redes em que as comunidades têm significado social.
+    \item \textbf{A Etapa 5 e o 2-core contribuem pouco, mas no sentido certo.} A Etapa 5 soma cerca de $0{,}01$ nos pequenos e nos reais, ao custo de multiplicar o tempo por cerca de 2,5 nos reais. O 2-core importa sobretudo nos LFR esparsos (LFR3: $0{,}384 \to 0{,}291$; LFR4: $0{,}191 \to 0{,}067$ sem ele).
+\end{enumerate}
+% FONTE dos tempos: soma de "segundos" em esc_reais_r1 (1.095 s), esc_reais (427 s),
+% abl_sem_insularidade_reais (2.018 s).
+
+As variantes de cada componente, estudadas durante o desenvolvimento, estão no Apêndice~B: as três formas da integridade, as seis da insularidade, as seis da atratividade, as duas partições iniciais e as duas versões da Etapa 5. As conclusões principais já foram usadas no Capítulo~\ref{cap:modelo}: a integridade com termo nulo corrigiu o viés de fragmentação, as insularidades por contagem absoluta não fundiam o suficiente, e a fusão decidida pelo índice Twins reintroduz o limite de resolução.
+
+% =====================================================================
+\section{O índice Twins com o otimizador do Leiden}\label{sec:hibrido}
+% FONTES: results/p4_ltf_reais (2026-11-05), p4_ltf_base, fin_ltf_pequenos (2026-11-27; regressão: 16/16
+% partições idênticas a p4_ltf_base nos grafos em comum); docs/prioridades/p4_leiden_twins.md; DEC-041;
+% Wilcoxon (scipy) contra Leiden_Q de experiments/sota_reais_grandes.csv. Tempos: soma de "segundos".
+Os resultados anteriores misturam duas coisas: a qualidade da função-objetivo e a qualidade do particionador que a otimiza. Para separá-las, implementamos o \emph{Leiden-twins}: o algoritmo de Leiden \cite{traag2019louvain}, com as suas fases de movimentação local, refinamento e agregação, mas com o índice Twins no lugar da modularidade. O otimizador é o mesmo do Leiden; só a função-objetivo muda. Na versão com filtro, as fusões de nós agregados passam também pelo critério de insularidade, na forma base~(\ref{eq:i4}) ou na adotada~(\ref{eq:i6}). A Tabela~\ref{tab:lt-medias} resume os resultados, e a Tabela~\ref{tab:lt-reais} os detalha nos grafos reais.
+
+\input{tabelas/tab_lt_medias}
+
+\input{tabelas/tab_lt_reais}
+
+Nos grafos reais, o Leiden-twins com a forma base da insularidade obtém AMI médio de $0{,}525$, contra $0{,}519$ do Leiden com modularidade, e vence em seis dos sete grafos, com o mesmo otimizador. É a melhor média de todos os métodos testados nesses grafos, e a evidência mais direta de que o índice Twins é, como critério, pelo menos tão bom quanto a modularidade para recuperar as comunidades de referência. A diferença não é estatisticamente significativa ($p=0{,}30$), mas o sinal é consistente. O resultado mostra também que a distância entre o nosso particionador e o Leiden nos grafos reais (Seção~\ref{sec:reais}) é, em boa parte, de busca, e não de objetivo.
+
+Com a insularidade adotada como filtro, o Leiden-twins recupera os anéis de cliques ($0{,}999$ de média, igual à configuração principal); com a forma base, cai para $0{,}798$, como o Leiden com modularidade. A proteção contra o limite de resolução, portanto, não é uma propriedade do nosso particionador: ela acompanha a separação entre o índice, que guia os movimentos, e a insularidade, que decide as fusões, qualquer que seja o otimizador. Sem nenhum filtro, o Leiden-twins também funde as cliques (AMI de $0{,}61$ a $0{,}95$), coerentemente com a Seção~\ref{sec:twins-avaliacao}.
+% FONTE: docs/prioridades/p5_aneis_sem_triangulo.md §4, item 5 (rodada p4_lt_base).
+
+Nos grafos pequenos, o Leiden-twins ($0{,}581$ e $0{,}582$) fica abaixo tanto do Leiden ($0{,}594$) quanto do nosso particionador ($0{,}627$). Nesses grafos, maximizar mais o índice leva a partições mais distantes da referência: no Karate, por exemplo, o Leiden-twins encontra quatro comunidades e AMI $0{,}765$, enquanto o nosso particionador, que para antes, recupera as duas facções. Partindo de vértices isolados, o Leiden-twins não se move (AMI $0$): sem triângulos internos, nenhum movimento isolado aumenta o índice, o que justifica a partição inicial por fecho triangular.
+
+O preço desse resultado é alto. Cada movimento de um nó agregado exige mover, na estrutura incremental do índice, todos os vértices originais que ele representa, e a atratividade não admite o cálculo de ganho em tempo constante da modularidade. Nos sete grafos reais, o Leiden-twins com filtro levou cerca de 5 horas no total (18.524 segundos), contra 18 segundos do Leiden. Por isso o tratamos como um estudo da função-objetivo, e não como o método proposto; torná-lo viável é a principal direção de trabalho futuro (Capítulo~\ref{cap:conclusao}).
+
+Um experimento complementar usou a partição do nosso método como ponto de partida do Leiden com modularidade. Nos grafos reais, o híbrido obteve AMI médio de $0{,}528$, acima do Leiden partindo do zero, com 10 sementes e variância de 3 a 10 vezes menor. Em troca, herda o limite de resolução, porque a decisão final volta a ser da modularidade: nos anéis de cliques, o AMI cai de $0{,}995$ para $0{,}791$.
+% FONTE: docs/investigacoes.md INV-005, Conclusões (item 2); docs/proposta_hibrido.md (configuração anterior).
+
+% =====================================================================
+\section{Desempenho computacional}\label{sec:desempenho}
+% SER HONESTO: perdemos em tempo e complexidade.
+% FONTE: results/esc_reais_r1, esc_reais (segundos); experiments/sota_reais_grandes.csv (seconds);
+%   docs/desempenho.md (histórico).
+O método é mais lento que os algoritmos de modularidade, e a diferença cresce com a densidade do grafo, como previsto na Seção~\ref{sec:complexidade}. A Tabela~\ref{tab:tempos} compara os tempos nos grafos reais.
+
+\begin{table}[htb]
+\centering
+\caption{Tempo de execução nos grafos reais, em segundos.}\label{tab:tempos}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Grafo & $\bar d$ & Principal & Sem Etapa 5 & Louvain & Leiden \\
+\midrule
+Cora & 4{,}1 & 0{,}2 & 0{,}0 & 0{,}3 & 0{,}2 \\
+LastFMAsia & 7{,}3 & 3{,}1 & 0{,}8 & 1{,}4 & 0{,}5 \\
+PubMed & 4{,}5 & 8{,}0 & 1{,}5 & 5{,}3 & 1{,}4 \\
+CoauthorCS & 8{,}9 & 23{,}5 & 10{,}2 & 7{,}5 & 2{,}0 \\
+AmazonPhoto & 31{,}8 & 35{,}5 & 17{,}7 & 3{,}7 & 1{,}6 \\
+CoauthorPhysics & 14{,}4 & 259{,}1 & 88{,}6 & 32{,}4 & 6{,}1 \\
+AmazonComputers & 36{,}7 & 765{,}2 & 308{,}0 & 12{,}5 & 5{,}6 \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelo autor.}
+\end{table}
+% FONTE: valores copiados da saída do script de 2026-11-27 (rodada() e baselines() de gerar_tabelas.py).
+% TODO: gerar esta tabela também pelo gerar_tabelas.py. As execuções do nosso método rodaram duas a
+% duas em paralelo (-j 2); os baselines, isoladamente — registrar no protocolo.
+
+Nos grafos esparsos (Cora, PubMed, LastFMAsia), os tempos são da mesma ordem dos do Louvain. No AmazonComputers, o grafo mais denso, o método leva 765 segundos, contra 5,6 do Leiden: mais de cem vezes mais. A Etapa 5 responde por cerca de 60\% do tempo da configuração principal. Por isso propomos uma \emph{variante econômica}, a configuração principal sem a Etapa 5: ela é cerca de 2,5 vezes mais rápida nos grafos reais (427 contra 1.095 segundos no total) e tem AMI médio de $0{,}487$, contra $0{,}496$, sendo a opção recomendada para grafos densos. A razão de fundo é a da Seção~\ref{sec:complexidade}: o ganho de modularidade de mover um vértice é calculado em tempo constante, enquanto o do índice Twins exige atualizar os triângulos do vértice e o engajamento de todos os vértices que os enxergam.
+
+Os tempos acima já incluem uma série de otimizações de implementação, todas validadas por regressão bit a bit. A mais importante foi manter a atratividade incrementalmente em ponto fixo, que reduziu o tempo em um LFR de 4 mil vértices de 423 segundos para 1,2 segundo; a lista de triângulos por vértice deu outro fator de 1,6 a 4,6.
+% FONTE: docs/desempenho.md (DEC-032: 423 s -> 1,2 s; DEC-039/M7: 1,6–4,6x). Conferir os valores
+% exatos em desempenho.md antes da versão final.
+
+% =====================================================================
+\section{Discussão e limitações}\label{sec:discussao}
+Retomamos a hipótese do Capítulo~\ref{cap:introducao}: incorporar dimensões qualitativas à definição de comunidade melhora a detecção. Os resultados a sustentam em parte, e é preciso dizer exatamente qual.
+
+O ganho mais claro e estatisticamente significativo está nos anéis de cliques, em que o método recupera as comunidades que nenhum método de modularidade recupera. A razão é qualitativa: o método distingue uma ligação que carrega senso comum, um triângulo, de uma que não carrega, e se recusa a fundir comunidades com base apenas na segunda. Nos grafos pequenos, o método é competitivo com o Leiden em média e o supera em casos de estrutura clara, como o Karate, e nos LFR mais ruidosos.
+
+Nos grafos reais, o método fica atrás do Leiden em cinco de sete grafos e fragmenta mais do que ele. Perde também no LFR2, cuja referência tem mais comunidades do que a estrutura triangular sustenta. E é substancialmente mais lento nos grafos densos.
+
+A ablação mostra que cada dimensão tem um papel próprio. A integridade impede o colapso da partição. A insularidade impede a fragmentação nos grafos reais e, na forma com triângulo cruzado, a fusão indevida nos anéis. A atratividade, a dimensão mais original do modelo, é a que melhora o resultado nas redes sociais com grupos humanos observados (as cinco redes clássicas do conjunto pequeno) e na maioria dos grafos reais; os casos em que ela não ajuda concentram-se nos grafos sintéticos do LFR, gerados sem qualquer noção de senso comum. Esse contraste é, em si, um argumento a favor da hipótese: a dimensão qualitativa faz diferença onde a comunidade tem significado qualitativo. Caracterizar com mais precisão os tipos de grafo em que cada dimensão é decisiva fica como trabalho futuro.
+
+O método depende de triângulos por construção. Em grafos com poucos triângulos, a partição inicial é pobre, muitos vértices viram órfãos, e a exigência de triângulo cruzado impede fusões legítimas. O PubMed, com 44 mil arestas e só 12 mil triângulos, é o caso em que o método tem o pior AMI absoluto.
+
+Por fim, a forma base da insularidade equivale ao teste de fusão da modularidade (Seção~\ref{sec:insularidade}). O que distingue o método não é a rejeição do termo nulo, mas dois elementos que a modularidade não tem: a atratividade triangular e, principalmente, a exigência de senso comum para fundir comunidades, combinada à separação entre o critério de alocação e o de fusão.

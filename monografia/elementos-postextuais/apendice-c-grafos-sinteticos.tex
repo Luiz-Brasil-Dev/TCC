@@ -1,0 +1,82 @@
+\chapter{GRAFOS SINTÉTICOS}\label{ap:c}
+% FONTES: docs/prioridades/p5_aneis_sem_triangulo.md §2 (AnelST); docs/grafos_de_teste.md (F12–F21);
+% tcc.py gerar-anel / gerar-lfr (DEC-042). Parâmetros do LFR1–LFR4: Pendência 4 (não recuperados).
+
+\section{Anéis de cliques}
+Os anéis F1, F1b, F1d e F2 vêm da primeira versão do modelo. Os demais foram gerados pela ferramenta de experimentos do repositório, com semente 42. Nos anéis \emph{emparelhados}, $k$ vértices de cada clique se ligam a $k$ vértices da clique seguinte, um a um; nos \emph{aleatórios}, cada vértice ganha $e$ arestas para vértices escolhidos ao acaso nas cliques vizinhas, sem formar triângulos entre cliques. A coluna $\mu$ é a fração das arestas que ligam cliques diferentes.
+
+\begin{table}[htb]
+\centering
+\caption{Anéis de cliques.}\label{tab:aneis-param}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Grafo & Construção & $n$ & $m$ & Arestas entre cliques & $\mu$ \\
+\midrule
+F1 & $24\times K_5$, uma aresta entre vizinhas & 120 & 264 & 24 & 0{,}09 \\
+F2 & $23\times K_5 + K_{100}$, uma aresta entre vizinhas & 215 & 5.204 & 24 & $<0{,}01$ \\
+AnelST-E1 & $24\times K_5$, emparelhado, $k=1$ & 120 & 264 & 24 & 0{,}09 \\
+AnelST-E2 & $24\times K_5$, emparelhado, $k=2$ & 120 & 288 & 48 & 0{,}17 \\
+AnelST-E3 & $24\times K_5$, emparelhado, $k=3$ & 120 & 312 & 72 & 0{,}23 \\
+AnelST-E5 & $24\times K_5$, emparelhado, $k=5$ & 120 & 360 & 120 & 0{,}33 \\
+AnelST-A1 & $24\times K_5$, aleatório, $e=1$ & 120 & 360 & 120 & 0{,}33 \\
+AnelST-A2 & $24\times K_5$, aleatório, $e=2$ & 120 & 480 & 240 & 0{,}50 \\
+AnelST-A3 & $24\times K_5$, aleatório, $e=3$ & 120 & 600 & 360 & 0{,}60 \\
+AnelST-G-E6 & $100\times K_6$, emparelhado, $k=6$ & 600 & 2.100 & 600 & 0{,}29 \\
+AnelST-G-A2 & $100\times K_6$, aleatório, $e=2$ & 600 & 2.700 & 1.200 & 0{,}44 \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelo autor.}
+\end{table}
+% TODO: descrever F1b e F1d (variações do F1 no rascunho do orientador; ver Tests/F1b, Tests/F1d).
+
+Com $\mu > 0{,}5$ (AnelST-A3), cada vértice tem, em média, mais vizinhos fora da sua clique do que dentro, e as cliques deixam de ser comunidades pela definição forte por contagem de arestas \cite{radicchi2004defining}. Continuam, porém, sendo a única estrutura triangular do grafo.
+
+\section{Casos didáticos}
+Os grafos F12 a F21 foram construídos para isolar situações em que um vértice de articulação precisa ser decidido. O Quadro~\ref{qua:didaticos} os resume.
+
+\begin{quadro}[htb]
+\centering
+\caption{Casos didáticos.}\label{qua:didaticos}
+\footnotesize
+\begin{tabularx}{\textwidth}{|p{1cm}|X|X|}
+\hline
+\textbf{Grafo} & \textbf{Estrutura} & \textbf{O que testa} \\ \hline
+F12 & Duas $K_4$ ligadas por uma ponte & Simetria perfeita entre integridade e atratividade \\ \hline
+F13 & Duas $K_4$ que compartilham um vértice (gravata) & Escolha obrigatória de lado \\ \hline
+F14 & $K_3$ -- $v$ -- $K_3$, com $v$ sem triângulos & Órfão na articulação \\ \hline
+F15 & Quatro $K_3$ em cadeia & Sequência longa de gargalos \\ \hline
+F16 & Três pétalas triangulares em torno de um centro & Vértice central de grau 3 com triângulos \\ \hline
+F17 & Duas $K_4$ com dupla ponte & Controle negativo \\ \hline
+F18 & Três $K_3$ em Y & Centro sem triângulos, três ramos \\ \hline
+F19 & $K_5$ ligada a $K_3$ & Insularidade e integridade desiguais \\ \hline
+F20 & Duas $K_4$ com caminho pendente na ponte & 2-core e integridade de caminhos \\ \hline
+F21 & Roda $W_5$ & Controle negativo para o F16 \\ \hline
+\end{tabularx}
+\fonte{Elaborado pelo autor.}
+\end{quadro}
+
+\section{Grafos LFR}
+Os grafos LFR1 a LFR4 foram gerados com o \textit{benchmark} de \citeonline{lancichinetti2008benchmark}, na implementação do NetworkX 3.6.1, com os parâmetros da Tabela~\ref{tab:lfr-param}: $\tau_1$ e $\tau_2$ são os expoentes das leis de potência dos graus e dos tamanhos de comunidade, e $\mu$ é a fração das arestas de cada vértice que sai da sua comunidade. Os parâmetros foram conferidos regenerando os grafos, que coincidem aresta por aresta com os usados. O grau médio obtido fica abaixo do pedido porque o gerador descarta laços e arestas repetidas.
+
+\begin{table}[htb]
+\centering
+\caption{Parâmetros dos grafos LFR.}\label{tab:lfr-param}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Grafo & $n$ & $\tau_1$ & $\tau_2$ & $\mu$ & Grau médio pedido & Comunidade mínima & Semente \\
+\midrule
+LFR1 & 100 & 2{,}5 & 1{,}5 & 0{,}1 & 6 & 10 & 7 \\
+LFR2 & 500 & 2{,}5 & 1{,}5 & 0{,}4 & 10 & 15 & 33 \\
+LFR3 & 100 & 2{,}5 & 1{,}5 & 0{,}3 & 6 & 10 & 7 \\
+LFR4 & 100 & 2{,}5 & 1{,}5 & 0{,}5 & 6 & 10 & 7 \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelo autor.}
+\end{table}
+% FONTE: generate_lfr.py (padrões) e scripts/ensure_sota_extras.sh; LFR2: conversa do Cursor 0a4c479b;
+% conferido em 2026-11-27 regenerando com nx.LFR_benchmark_graph (DEC Pendência 4).
+
+Os grafos da curva de escala (LFR-E1k a LFR-E64k) foram gerados pela ferramenta de experimentos, também com o NetworkX, com $\mu=0{,}1$ e grau médio 10.
+% TODO: demais parâmetros da curva (Tests/LFR-E*/gerador.json).

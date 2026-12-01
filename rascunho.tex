@@ -1,0 +1,698 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{dsfont}
+\usepackage{graphicx} % Required for inserting images
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+
+\title{TCC Luiz}
+\author{Luiz Eduardo Brasil}
+\date{Março 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+Introdução aqui. Uma ideia é escrever em português e mandar a IA traduzir (não há problema ético aqui, muito pelo contrário -- evita que um revisor reclame da qualidade do texto por eventuais "erros de inglês")!
+
+Esse é um texto científico sobre detecção de comunidades em redes. 
+
+\section{Related Work}
+\subsection{Survey sobre Detecção de Comunidades}
+
+No artigo \textit{Community Detection in Graphs}, Fortunato apresenta uma das revisões mais abrangentes sobre o problema de detecção de comunidades em redes complexas. O trabalho sistematiza as principais abordagens desenvolvidas até então, incluindo métodos divisivos e aglomerativos, técnicas baseadas em otimização de modularidade, algoritmos espectrais, métodos fundamentados em dinâmica de processos e modelos estatísticos, além de discutir extensões para comunidades sobrepostas e estruturas hierárquicas. O autor enfatiza as dificuldades conceituais inerentes à própria definição de comunidade, destacando a ausência de uma formulação matemática universalmente aceita, bem como limitações estruturais de métricas amplamente utilizadas, como o problema do limite de resolução da modularidade. Ademais, o artigo examina questões de avaliação e benchmarking, discutindo métricas comparativas e redes sintéticas, contribuindo para consolidar um arcabouço teórico que fundamenta grande parte das pesquisas subsequentes na área. Devido à sua profundidade analítica e abrangência metodológica, este trabalho tornou-se referência central na literatura de detecção de comunidades.
+
+\subsection{Survey Moderno}
+
+O artigo \textit{Community Detection in Networks: A User Guide}, de Santo Fortunato e Darko Hric (2016).
+
+\subsection{Girvan-Newman Algorithm}
+
+O artigo \textit{Community Structure in Social and Biological Networks}, de Michelle Girvan e Mark Newman (2002).
+
+\subsection{Modularity Measure}
+
+O artigo \textit{Modularity and Community Structure in Networks}, de Mark Newman (2006).
+
+\subsection{Finding and Evaluating Community Structure}
+
+O artigo \textit{Finding and Evaluating Community Structure in Networks}, de Mark Newman e Michelle Girvan (2004).
+
+\subsection{Resolution limit in community detection}
+
+\begin{description}
+    \item[Autores:] Santo Fortunato, Marc Barthélemy
+    \item[Ano:] 2007 (preprint 2006)
+    \item[Problema:] O artigo investiga as limitações intrínsecas da maximização da modularidade. Os autores demonstram a existência de um \textit{resolution limit} (limite de resolução), que impede a identificação de comunidades pequenas em relação ao tamanho total da rede, forçando a fusão de estruturas bem definidas em comunidades artificialmente maiores.
+    \item[Ideia do Método:] O trabalho realiza uma análise matemática rigorosa da função de modularidade para:
+    \begin{itemize}
+        \item Demonstrar que a maximização da modularidade induz uma escala característica associada ao número total de arestas ($L$);
+        \item Provar que a função prefere fundir duas comunidades separadas se o ganho de modularidade for positivo, mesmo que elas sejam fracamente conectadas entre si;
+        \item Validar as conclusões através do modelo "anel de cliques" (\textit{ring of cliques}).
+    \end{itemize}
+    \item[Função Objetivo:] A modularidade ($Q$) é analisada sob a forma:
+    \[ Q = \sum_{s=1}^{m} \left[ \dfrac{l_s}{L} - \left( \dfrac{d_s}{2L} \right)^2 \right] \]
+    Onde $l_s$ é o número de arestas internas da comunidade $s$, $d_s$ é a soma dos graus de seus vértices e $L$ é o total de arestas da rede.
+    \item[Tipo de Abordagem:] Teórica e analítica, focada na avaliação da função objetivo e validação empírica em redes artificiais e reais.
+    \item[Datasets:] Redes de regulação transcricional (\textit{S. cerevisiae} e \textit{E. coli}), circuitos eletrônicos, redes sociais de sentimentos e a rede neural do \textit{C. elegans}.
+    \item[Resultados:] 
+    \begin{itemize}
+        \item Demonstração de que comunidades com número de arestas $l \lesssim \sqrt{L/2}$ podem não ser resolvidas;
+        \item Em redes reais, comunidades detectadas por modularidade frequentemente escondem subestruturas internas ricas;
+        \item Prova de que a modularidade não é uma medida puramente local, pois a detecção de uma comunidade depende do tamanho global da rede.
+    \end{itemize}
+    \item[Limitações:] O trabalho foca na denúncia do problema e não propõe um novo algoritmo substituto, sugerindo apenas que métodos futuros devem buscar definições locais de comunidades que independam do tamanho total do grafo.
+    \item[Como citar:] Fortunato, S.; Barthélemy, M. Resolution limit in community detection. Proceedings of the National Academy of Sciences (PNAS), v. 104, n. 1, p. 36-41, 2007.
+\end{description}
+
+\subsection{Spectral Graph Partitioning}
+
+O artigo \textit{Spectral Partitioning of Graphs}, de Miroslav Fiedler (1973).
+
+\subsection{Spectral Clustering}
+
+O artigo \textit{On Spectral Clustering: Analysis and an Algorithm}, de Andrew Ng, Michael Jordan e Yair Weiss (2002).
+
+\subsection{Fast Unfolding of Communities in Large Networks}
+
+\begin{description}
+    \item[Autores:] Vincent D. Blondel, Jean-Loup Guillaume, Renaud Lambiotte, Etienne Lefebvre
+    \item[Ano:] 2008
+    \item[Problema:] A detecção de comunidades em redes de grande escala apresenta desafios computacionais significativos. Muitos algoritmos existentes possuem alto custo computacional ou não escalam adequadamente para redes contendo milhões de nós e arestas, limitando a análise de sistemas complexos massivos.
+    \item[Ideia do Método:] Proposição do método heurístico iterativo conhecido como \textit{Louvain Algorithm}. O processo alterna entre duas fases: 
+    \begin{enumerate}
+        \item \textbf{Movimentação local:} nós são movidos entre comunidades vizinhas para maximizar o ganho de modularidade;
+        \item \textbf{Agregação:} as comunidades encontradas são colapsadas em "supernós", criando um novo grafo hierárquico onde o processo se repete.
+    \end{enumerate}
+    \item[Função Objetivo:] Maximização da modularidade ($Q$), métrica que compara a densidade de arestas interna das comunidades com a densidade esperada em um modelo nulo (grafo aleatório).
+    \item[Tipo de Abordagem:] Algoritmo heurístico e hierárquico de otimização de modularidade, baseado em gulosidade (\textit{greedy}) local e contração de grafos.
+    \item[Datasets:] Redes reais de grande escala, incluindo uma rede de telefonia móvel europeia (milhões de nós), redes sociais e redes de colaboração científica com centenas de milhões de arestas.
+    \item[Resultados:] 
+    \begin{itemize}
+        \item Demonstrou alta eficiência computacional, processando redes de milhões de nós em poucos minutos;
+        \item Alcançou valores de modularidade superiores a métodos contemporâneos;
+        \item Estabeleceu-se como o padrão para análise de redes massivas devido à sua escalabilidade.
+    \end{itemize}
+    \item[Limitações:] Sujeito ao \textit{resolution limit} (limite de resolução), onde comunidades pequenas podem ser fundidas inadvertidamente. Por ser uma heurística, não garante o ótimo global e a ordem dos nós pode influenciar levemente o resultado final.
+    \item[Como citar:] Blondel, V. D.; Guillaume, J.-L.; Lambiotte, R.; Lefebvre, E. Fast unfolding of communities in large networks. Journal of Statistical Mechanics: Theory and Experiment, v. 2008, n. 10, p. P10008, 2008.
+\end{description}
+
+\subsection{From Louvain to Leiden: guaranteeing well-connected communities}
+
+\begin{description}
+    \item[Autores:] Vincent A. Traag, Ludo Waltman, Nees Jan van Eck
+    \item[Ano:] 2019
+    \item[Problema:] O algoritmo Louvain, amplamente utilizado para detecção de comunidades em redes complexas, pode produzir comunidades mal conectadas ou até desconectadas internamente, especialmente quando executado iterativamente. Isso compromete a interpretação estrutural das comunidades e pode levar a inferências incorretas sobre a estrutura do grafo.
+    \item[Ideia do Método:] Os autores propõem o algoritmo Leiden, uma melhoria do Louvain, que introduz uma etapa adicional de refinamento da partição após os movimentos locais de nós. O algoritmo combina estratégias como \textit{fast local move}, \textit{smart local move} e \textit{random neighbour move}, garantindo que as comunidades produzidas sejam internamente conectadas e que a partição final satisfaça propriedades mais fortes de otimalidade local.
+    \item[Função Objetivo:] O algoritmo otimiza uma função de qualidade de partição, que pode ser modularidade ou \textit{Constant Potts Model} (CPM), controlada por um parâmetro de resolução $\gamma$.
+    \item[Tipo de Abordagem:] Heurística iterativa de otimização local baseada em movimentação de nós e agregação hierárquica, derivada do método Louvain, com uma etapa adicional de refinamento das comunidades para garantir conectividade interna.
+    \item[Datasets:] Avaliações experimentais foram realizadas em redes \textit{benchmark} e redes empíricas de grande escala, incluindo: Amazon, DBLP, Web UK, Web of Science, LiveJournal e IMDB.
+    \item[Resultados:] 
+    \begin{itemize}
+        \item O algoritmo Louvain pode gerar até 25\% de comunidades mal conectadas e até 16\% desconectadas em alguns casos;
+        \item O Leiden garante que todas as comunidades sejam conectadas;
+        \item O algoritmo encontra partições de maior qualidade que Louvain;
+        \item Apresenta maior eficiência computacional, sendo mais rápido na prática.
+    \end{itemize}
+    \item[Limitações:] A primeira iteração pode ser computacionalmente mais custosa em redes muito grandes. A convergência para uma partição estável pode exigir muitas iterações em redes complexas (por exemplo, centenas de iterações em algumas redes empíricas).
+    \item[Como citar:] Traag, V. A.; Waltman, L.; van Eck, N. J. From Louvain to Leiden: guaranteeing well-connected communities. Scientific Reports, v. 9, 5233, 2019. DOI: 10.1038/s41598-019-41695-z.
+\end{description}
+
+\subsection{Maps of Random Walks on Complex Networks Reveal Community Structure}
+
+\begin{description}
+    \item[Autores:] Martin Rosvall, Carl T. Bergstrom
+    \item[Ano:] 2008 (Preprint 2007)
+    \item[Problema:] Identificar a estrutura de comunidades em redes complexas (incluindo pesadas e direcionadas) capturando padrões do fluxo de informação. Métodos tradicionais focados apenas em topologia (como a modularidade) frequentemente ignoram a dinâmica induzida pela direção e peso das arestas, perdendo informações sobre como a informação se propaga na rede.
+    \item[Ideia do Método:] O método interpreta a detecção de comunidades como um problema de compressão de dados. Utiliza um \textit{random walk} para modelar o fluxo e busca uma partição que minimize o número de bits necessários para descrever o percurso do caminhante. Comunidades são definidas como grupos de nós onde o caminhante permanece por longos períodos, permitindo a reutilização de códigos de endereçamento interno (semelhante ao funcionamento de códigos de Huffman por módulos).
+    \item[Função Objetivo:] A \textbf{Map Equation}, que calcula o comprimento médio da descrição de um passo do \textit{random walk}:
+    \[ L(M) = q_{\curvearrowright} H(Q) + \sum_{i=1}^{m} p_i^{\circlearrowright} H(P^i) \]
+    Onde:
+    \begin{itemize}
+        \item $q_{\curvearrowright}$: probabilidade de transição entre módulos;
+        \item $H(Q)$: entropia da movimentação entre módulos;
+        \item $p_i^{\circlearrowright}$: frequência de uso do código do módulo $i$;
+        \item $H(P^i)$: entropia dos movimentos internos ao módulo $i$.
+    \end{itemize}
+    \item[Tipo de Abordagem:] Detecção baseada em fluxo (\textit{flow-based}), fundamentada em Teoria da Informação e compressão de dados. Utiliza otimização combinatória (busca gulosa e \textit{simulated annealing}).
+    \item[Datasets:] Rede de citações científicas com 6.128 periódicos e mais de 6,4 milhões de citações, abrangendo ciências naturais e sociais.
+    \item[Resultados:] Identificação de 88 módulos disciplinares. O método revelou uma estrutura em "U" no fluxo de conhecimento científico e capturou a assimetria inerente a redes direcionadas (ex: fluxo de áreas aplicadas para ciências básicas).
+    \item[Limitações:] A qualidade depende da premissa de que um \textit{random walk} simples modela adequadamente a dinâmica da rede; a otimização global é computacionalmente intensiva, exigindo heurísticas complexas para redes muito grandes.
+    \item[Como citar:] Rosvall, M.; Bergstrom, C. T. Maps of random walks on complex networks reveal community structure. Proceedings of the National Academy of Sciences (PNAS), v. 105, n. 4, p. 1118-1123, 2008.
+\end{description}we
+
+\subsection{Stochastic Blockmodels and Community Structure in Networks}
+
+\begin{description}
+    \item[Autores:] Brian Karrer, M. E. J. Newman
+    \item[Ano:] 2011 (Preprint 2010)
+    \item[Problema:] O \textit{Stochastic Blockmodel} (SBM) tradicional assume que nós no mesmo grupo possuem graus semelhantes. Em redes reais, a alta heterogeneidade de graus faz com que o modelo clássico identifique grupos baseados na conectividade (nós de alto grau vs. baixo grau) em vez da estrutura de comunidades real.
+    \item[Ideia do Método:] Proposição do \textbf{Degree-Corrected Stochastic Blockmodel (DCSBM)}. O método introduz parâmetros individuais para cada vértice que controlam seu grau esperado, permitindo que a probabilidade de uma aresta dependa tanto da comunidade quanto da "popularidade" individual do nó. A inferência é feita por máxima verossimilhança através de um algoritmo de busca local (estilo Kernighan–Lin).
+    \item[Função Objetivo:] A log-verossimilhança não normalizada do modelo corrigido:
+    \[ \mathcal{L}(G|g) = \sum_{rs} m_{rs} \log \dfrac{m_{rs}}{\kappa_r \kappa_s} \]
+    Onde:
+    \begin{itemize}
+        \item $m_{rs}$: número de arestas entre as comunidades $r$ e $s$;
+        \item $\kappa_r$: soma dos graus dos vértices na comunidade $r$.
+    \end{itemize}
+    \item[Tipo de Abordagem:] Modelo generativo probabilístico com inferência por máxima verossimilhança e otimização heurística.
+    \item[Datasets:] 
+    \begin{itemize}
+        \item \textbf{Reais:} Rede do \textit{Karate Club} de Zachary e rede de blogs políticos dos EUA;
+        \item \textbf{Sintéticos:} Redes geradas via DCSBM para controle do parâmetro de estrutura $\lambda$.
+    \end{itemize}
+    \item[Resultados:] 
+    \begin{itemize}
+        \item O SBM tradicional falha ao agrupar nós por grau em redes heterogêneas;
+        \item O DCSBM recuperou com precisão as comunidades conhecidas no \textit{Karate Club} e blogs políticos;
+        \item Superioridade consistente em termos de \textit{Normalized Mutual Information} (NMI) em benchmarks sintéticos.
+    \end{itemize}
+    \item[Limitações:] Necessidade de definir o número de comunidades ($K$) a priori; aumento do número de parâmetros proporcional ao tamanho da rede; não modela propriedades de ordem superior como triângulos ou \textit{motifs}.
+    \item[Como citar:] Karrer, B.; Newman, M. E. J. Stochastic blockmodels and community structure in networks. Physical Review E, v. 83, n. 1, 016107, 2011.
+\end{description}
+
+\subsection{Benchmark LFR}
+
+O artigo \textit{Benchmark Graphs for Testing Community Detection Algorithms}, de Andrea Lancichinetti, Santo Fortunato e Filippo Radicchi (2008).
+
+\subsection{Normalized Mutual Information}
+
+O artigo \textit{Comparing Community Structure Identification}, de Andrea Lancichinetti, Santo Fortunato e János Kertész (2009).
+
+\subsection{Graph Clustering with Graph Neural Networks}
+
+\begin{description}
+    \item[Autores:] Anton Tsitsulin, John Palowitch, Bryan Perozzi, Emmanuel Müller
+    \item[Ano:] 2020
+    \item[Problema:] Apesar do sucesso das \textit{Graph Neural Networks} (GNNs) em tarefas supervisionadas, problemas não supervisionados de \textit{clustering} em grafos ainda apresentam dificuldades. Métodos de \textit{pooling} existentes frequentemente falham em recuperar a estrutura de \textit{clusters}, mesmo quando métodos simples como k-means aplicado a \textit{embeddings} funcionam bem.
+    \item[Ideia do Método:] Proposição das \textit{Deep Modularity Networks} (DMoN), um método de \textit{pooling} não supervisionado que aprende atribuições de \textit{clusters} diretamente durante o treinamento. O trabalho investiga por que arquiteturas de \textit{pooling} anteriores não eram adequadas para esta tarefa específica.
+    \item[Função Objetivo:] Baseada na maximização da modularidade, adaptada para ser uma função diferenciável otimizável \textit{end-to-end} dentro da arquitetura da GNN.
+    \item[Tipo de Abordagem:] Aprendizado profundo não supervisionado, integrando GNNs com uma camada de \textit{pooling} treinada para produzir atribuições de \textit{clusters} de forma direta.
+    \item[Datasets:] Experimentos realizados com dados sintéticos (para análise de regimes de sinal-ruído) e grafos reais com rótulos de referência (\textit{ground truth}) para validação de qualidade.
+    \item[Resultados:] 
+    \begin{itemize}
+        \item O DMoN demonstrou capacidade superior na recuperação de estruturas complexas comparado a métodos de \textit{pooling} anteriores;
+        \item Resultados de estado da arte com forte correlação entre os agrupamentos encontrados e os rótulos reais.
+    \end{itemize}
+    \item[Limitações:] O estudo evidencia que arquiteturas de GNN genéricas precisam de componentes de \textit{pooling} especificamente projetados para \textit{clustering} para serem eficazes, já que métodos pré-existentes possuem limitações estruturais para essa tarefa.
+    \item[Como citar:] Tsitsulin, A.; Palowitch, J.; Perozzi, B.; Müller, E. Graph Clustering with Graph Neural Networks. arXiv:2006.16904, 2020.
+\end{description}
+
+\subsection{GraphSAGE}
+
+O artigo \textit{Inductive Representation Learning on Large Graphs}, de William Hamilton, Rex Ying e Jure Leskovec (2017).
+
+\subsection{Community Detection via Structural Entropy Game}
+
+O artigo \textit{Community Detection via Structural Entropy Game}, de Xian et al. (2025).
+
+\subsection{Advancing Community Detection with Graph Convolutional Neural Networks: Bridging Topological and Attributive Cohesion}
+
+\begin{description}
+    \item[Autores:] Anjali de Silva, Gang Chen, Hui Ma, Seyed Mohammad Nekooei, Xingquan Zuo
+    \item[Ano:] 2025
+    \item[Problema:] Métodos baseados em \textit{Graph Convolutional Networks} (GCNs) enfrentam duas limitações: (i) a otimização direta da modularidade no treinamento frequentemente converge para ótimos locais subótimos; (ii) o uso de rótulos humanos (\textit{ground truth}) pode ignorar a conectividade estrutural, focando apenas nos atributos dos nós e gerando comunidades com baixa coesão topológica.
+    \item[Ideia do Método:] Proposição do \textbf{TAS-Com} (\textit{Topological and Attributive Similarity-based Community Detection}). O método utiliza o algoritmo Leiden para gerar estruturas de alta modularidade e refinar rótulos humanos, garantindo conectividade interna. O modelo treina uma GCN para aprender \textit{embeddings} que são posteriormente agrupados via algoritmo \textit{BIRCH}.
+    \item[Função Objetivo:] A função de perda ($L$) integra a similaridade topológica e atributiva:
+    \[ L = L_M + \mu L_R \]
+    Onde:
+    \begin{itemize}
+        \item $L_M$: minimiza a diferença entre a similaridade dos \textit{embeddings} e a estrutura identificada pelo Leiden;
+        \item $L_R$: minimiza a diferença entre os \textit{embeddings} e os rótulos humanos refinados;
+        \item $\mu$: hiperparâmetro de controle de influência.
+    \end{itemize}
+    \item[Tipo de Abordagem:] Método \textit{learning-based} (GCN) para grafos com atributos, combinando aprendizado supervisionado/semi-supervisionado com otimização baseada em similaridade estrutural e atributiva.
+    \item[Datasets:] Cora, Citeseer, Amazon Photo, Amazon PC, Coauthor CS e Coauthor Physics.
+    \item[Resultados:] O TAS-Com superou diversos métodos de estado da arte, alcançando melhores valores de modularidade e NMI (\textit{Normalized Mutual Information}), demonstrando maior equilíbrio entre coesão topológica e alinhamento com rótulos.
+    \item[Limitações:] Dependência da execução múltipla do algoritmo Leiden para seleção da melhor estrutura; sensibilidade aos hiperparâmetros (como $\mu$); e a necessidade prévia de atributos ou rótulos para atingir o desempenho máximo.
+    \item[Como citar:] de Silva, A. et al. Advancing Community Detection with Graph Convolutional Neural Networks: Bridging Topological and Attributive Cohesion. arXiv:2505.10197, 2025.
+\end{description}
+
+\subsection{Community-CL: An Enhanced Community Detection Algorithm Based on Contrastive Learning}
+
+\begin{description}
+    \item[Autores:] Zhaoci Huang, Wenzhe Xu, Xinjian Zhuo
+    \item[Ano:] 2023
+    \item[Problema:] Métodos de \textit{Graph Contrastive Learning} (GCL) exploram de forma limitada a estrutura de comunidades. Além disso, a abordagem tradicional em duas etapas (aprendizado de \textit{embeddings} seguido de \textit{clustering}) pode introduzir erros acumulados, prejudicando a precisão da detecção de comunidades.
+    \item[Ideia do Método:] Proposição do \textbf{Community-CL}, um \textit{framework} auto-supervisionado que realiza o aprendizado de representações e a detecção de comunidades de forma conjunta (\textit{end-to-end}). O método utiliza:
+    \begin{enumerate}
+        \item \textbf{Aumentação via GAE:} Um \textit{Graph Autoencoder} reconstrói o grafo e filtra arestas ruidosas;
+        \item \textbf{Encoder GCN compartilhado:} Gera representações para o grafo original e suas visões aumentadas;
+        \item \textbf{Contraste em dois níveis:} Atua tanto no nível de nó (consistência local) quanto no nível de comunidade (consistência global), aproximando nós que pertencem ao mesmo grupo.
+    \end{enumerate}
+    \item[Função Objetivo:] A perda total ($L$) equilibra o contraste entre nós e comunidades:
+    \[ L = \alpha L_n + (1 - \alpha) L_c \]
+    Onde $L_n$ é a perda em nível de nó, $L_c$ é a perda em nível de comunidade e $\alpha$ é o peso de balanceamento (tipicamente $0,5$).
+    \item[Tipo de Abordagem:] Aprendizado auto-supervisionado baseado em GCN e \textit{Contrastive Learning}, com foco em detecção de comunidades \textit{end-to-end}.
+    \item[Datasets:] Cora, WikiCS, Amazon-Photo, Amazon-Computers, Coauthor-CS e Coauthor-Physics.
+    \item[Resultados:] O método superou os \textit{baselines} em métricas de NMI e ARI, atingindo, por exemplo, NMI de $0,714$ no \textit{Amazon-Photo}, o que representa ganhos de até 16\% sobre métodos anteriores.
+    \item[Limitações:] Alta dependência da estratégia de \textit{data augmentation} gerada pelo GAE e necessidade de validação em grafos de escala ainda maior para testar a robustez do contraste de comunidades.
+    \item[Como citar:] Huang, Z.; Xu, W.; Zhuo, X. Community-CL: An Enhanced Community Detection Algorithm Based on Contrastive Learning. Entropy, v. 25, n. 6, 864, 2023. DOI: 10.3390/e25060864.
+\end{description}
+
+
+\section{Complex Networks}
+Conceptually, a network is essentially a graph i.e., an abstraction of the relashionship between pairs of entities.
+
+\subsection{Main networks }
+In this section we describe the main networks bla bla bla...
+\subsubsection{Regular Networks}
+Clique (complete graph), etc.
+In a $k$-regular network, all nodes have the same degree. For instance, in a $3$-regular network all nodes have degree 3.
+In a complete graph, $E$ contains all possible edges. Therefore, if $G=(V,E)$ is a complete network with $n = |V|$ nodes, then every node has degree $n-1$.
+\subsubsection{Star Networks}
+A star network (a.k.a. star graph) is a special case of a tree: a root node directly linked to leaf nodes.
+
+\subsubsection{$G(n,p)$ network}
+    Erd\H{o}s-Rényi network.
+\subsubsection{Barabási-Albert (BA) network}
+This is the most famous kind of \textit{power-law} network.
+Contrarywise to a G(n,p) graph, in a BA network the probability that a node degree is orders of magnitude above the average is non negligible. 
+
+\section{Community Detection in Networks}
+\subsection{But what is a community?}
+The very definition of community is surprisingly loose (or weak) from a mathematical standpoint.
+
+True, to assign it a precise definition is a rather challenging task. For instance, if we say a community is "a group of individuals that interact with one another", then we are strictly looking for maximal---maybe overlapping---cliques, ignoring to a great deal the irregular connective patterns of real-world communities.
+Conversely, if we relax the definition as simply "a community is a group of nodes with notably more internal than external connections", then a star graph can be taken for a community, when in fact it presents a purely hierarchical (tree) structure, where no leaf node knows any node other node apart from the central one.
+
+Later, in section~\ref{s:def}, we propose not only a semantically strenghthened lexical definition for such a term, but also its consequent mathematical counterpart.
+
+
+\subsection{General approach}
+The traditional framework to tackle community detection problems is a sequence of two steps: (i) the network is divided into \textit{partitions}, and (ii) an \textit{objective function} evaluates how close the proposed partitioning is to the ideal. 
+
+At this point it is clear that the community detection problem can be broken down into two separated problems: (i) how to partition the network? (ii) how to evaluate how "good" a proposed partitioning is?
+
+In what follows, we... 
+\subsubsection{Partitioning the network}
+\subsubsection{Partition evaluation --- objective function}
+
+\subsection{Basic Terminology}
+\subsubsection{Normalized Mutual Information (NMI)}
+A Informação Mútua Normalizada (\textit{Normalized Mutual Information} — NMI) é uma forma de quantificar a similaridade entre duas partições de um mesmo conjunto de vértices. A Informação Mútua (MI) mede a redução da incerteza de uma partição ao se conhecer a outra, podendo ser expressa como $MI(X,Y) = H(X) - H(X|Y)$. Entretanto, seu valor máximo depende das entropias das partições envolvidas, o que inviabiliza comparações diretas entre diferentes experimentos. A normalização visa relativizar a informação compartilhada em relação à incerteza estrutural das partições.
+
+As diferentes formas de normalização refletem distintas interpretações do conceito de similaridade. A normalização pela média aritmética das entropias,
+\[
+NMI_{avg}(X,Y) = \dfrac{2\,MI(X,Y)}{H(X)+H(Y)},
+\]
+interpreta a similaridade como a fração da incerteza média compartilhada entre as partições, sendo a forma mais utilizada na literatura de redes complexas devido à sua estabilidade e simetria.
+
+A normalização pelo máximo das entropias,
+\[
+NMI_{max}(X,Y) = \dfrac{MI(X,Y)}{\max\{H(X),H(Y)\}},
+\]
+adota uma perspectiva mais conservadora, mensurando quanto da partição mais complexa é explicado pela outra, penalizando discrepâncias de granularidade entre as segmentações.
+
+Por fim, a normalização pela média geométrica,
+\[
+NMI_{sqrt}(X,Y) = \dfrac{MI(X,Y)}{\sqrt{H(X)H(Y)}},
+\]
+enfatiza a dependência informacional relativa entre as partições, apresentando interpretação análoga a um coeficiente de correlação estatística.
+
+Embora todas as variantes estejam limitadas ao intervalo $[0,1]$ e preservem simetria, a escolha da normalização implica uma decisão metodológica quanto à forma de relativizar a informação compartilhada, influenciando diretamente a interpretação dos resultados experimentais.
+
+\subsection{Definição de Momento}
+
+Seja $X$ uma variável aleatória com função de probabilidade $P(x)$ (no caso discreto) ou densidade $f(x)$ (no caso contínuo). O \textit{momento de ordem $k$} de $X$ é definido como o valor esperado da potência $k$-ésima da variável:
+
+\begin{equation}
+m_k = \mathbb{E}[X^k].
+\end{equation}
+
+De maneira geral, momentos constituem descritores quantitativos da forma de uma distribuição de probabilidade. Cada ordem $k$ captura uma característica estrutural distinta da distribuição, como localização, dispersão, assimetria e peso de cauda.
+
+\subsubsection{Momentos Crus}
+
+Os momentos definidos diretamente como $\mathbb{E}[X^k]$ são denominados \textit{momentos crus}, pois são calculados em relação à origem do sistema de coordenadas (isto é, o ponto $0$). O primeiro momento cru,
+
+\begin{equation}
+m_1 = \mathbb{E}[X],
+\end{equation}
+
+corresponde à média da distribuição. O segundo momento cru,
+
+\begin{equation}
+m_2 = \mathbb{E}[X^2],
+\end{equation}
+
+representa a média dos quadrados e contém informação tanto sobre a dispersão quanto sobre a posição da distribuição.
+
+Momentos crus, portanto, descrevem propriedades globais absolutas da variável aleatória, mas não isolam a variabilidade em torno do centro da distribuição.
+
+\subsubsection{Momentos Centrais}
+
+Para analisar a dispersão e a forma da distribuição em torno de sua média, definem-se os \textit{momentos centrais}. O momento central de ordem $k$ é dado por:
+
+\begin{equation}
+\mu_k = \mathbb{E}[(X - \mu)^k],
+\end{equation}
+
+onde $\mu = \mathbb{E}[X]$ é a média da distribuição.
+
+O primeiro momento central é sempre nulo:
+
+\begin{equation}
+\mu_1 = \mathbb{E}[X - \mu] = 0.
+\end{equation}
+
+O segundo momento central corresponde à variância:
+
+\begin{equation}
+\mu_2 = \mathbb{E}[(X - \mu)^2] = \mathrm{Var}(X),
+\end{equation}
+
+que mede a dispersão da distribuição. O terceiro momento central está associado à assimetria (skewness), enquanto o quarto momento central relaciona-se à curtose, isto é, ao peso das caudas da distribuição.
+
+Diferentemente dos momentos crus, os momentos centrais isolam propriedades estruturais independentes da localização da distribuição.
+
+\subsection{Strenghthening the definition for "Community"}\label{s:def}
+
+\section{Modelo}
+Descreveremos agora os blocos de construção de nosso modelo e a função-objetivo que guiará o nosso algoritmo particionador (a ser apresentado no capítulo~\ref{sec:part}). Em seguida, ao final deste capítulo, estabelecemos formalmente o problema em mãos.
+
+\subsection{Definições Preliminares}
+\subsubsection{Grafo}\label{sec:grafo}
+Considera-se um grafo conexo e não direcionado $G=(V,E)$. Além disso, assume-se que $G$ não possui auto-arestas, ou seja $\nexists \; v \in V \; | \; (v,v) \in E$.
+\subsubsection{Vizinhança aberta, Grau \& Vizinhança Fechada}
+Estes três conceitos são considerados em sua forma clássica, como segue. 
+A vizinhança aberta do nó $v \in V$ é definida como 
+\begin{equation} \label{eq:viz-aberta}
+    N(v) = \{u \in V \; | \; (v,u) \in E\}.
+\end{equation}
+
+O grau de $v$ segue imediatamente de (\ref{eq:viz-aberta}), e denota o total de vizinhos que~$v$ possui, dado pela cardinalidade de $N(v)$:
+\begin{equation} \label{eq:grau}
+    d(v) = |N(v)|.
+\end{equation}
+
+A vizinhança fechada de $v$ é simplesmente o conjunto formado pela união dos vizinhos de $v$ com o próprio $v$. 
+Seguimos a convenção mais amplamente adotada e reconhecida na literatura de Teoria dos Grafos para representar uma vizinhança fechada, que é a substituição dos parênteses por colchetes:
+\begin{equation} \label{eq:viz-fechada}
+    N[v] = N(v) \cup \{v\}.
+\end{equation}
+
+Conforme estabelecido na Seção~\ref{sec:grafo}, não existem auto-arestas no grafo e, portanto, é sempre o caso que $|N[v]| = |N(v)| + 1$ (pois $v \notin N(v), \; \forall v \in V$).
+
+
+\subsubsection{Partição}
+Uma \textit{partição} $C_k = (V_k, E_k) \subseteq G$ é o subgrafo induzido pelos vértices pertencentes a $V_k$. Neste trabalho consideramos que partições tipicamente determinam comunidades, ou seja, a partição $C_k$ é, no caso geral, uma comunidade. Os termos "partição" e "comunidade" poderão, no caso geral, ser considerados como semanticamente equivalentes ao longo do texto. Uma sutil diferença, porém, há entre tais conceitos, a qual será discutida em breve na Seção~\ref{sec:senso-comum}.
+
+\subsection{Dimensões Qualitativas e Função-Objetivo}
+Nesta seção introduziremos as dimensões qualitativas que, combinadas, formarão a nossa função-objetivo. 
+Uma pergunta se faz central para capturarmos matematicamente aspectos qualitativos desejáveis em uma comunidade: o que é uma comunidade? Propomos a seguinte definição léxica para o termo: 
+
+\textit{``Uma comunidade é um grupo de indivíduos integrados e engajados em torno de um distinto senso comum''}. 
+
+Diversas noções qualitativas emergem da definição acima: 'integrados', 'engajados', 'distinto', 'senso comum'. 
+No que se segue, propomos um modo de capturar-se matematicamente tais definições (e outras mais), culminando em uma função-objetivo e um particionador qualitativamente alertas.
+
+\subsubsection{Senso Comum}\label{sec:senso-comum}
+
+Partimos da premissa que uma comunidade, para existir, requer igualmente a existência de um \textit{senso comum}, sendo o \textit{triângulo} a unidade estrutural mínima a expressá-lo. 
+Em outras palavras, \textit{a atomicidade do termo ``comunidade'' (i.e. sua estrutura trivial) corresponde a um triângulo}. 
+
+[discutir mais....] quanto mais triângulos, mais coesa é a comunidade. Veremos, porém, que um subgrafo completo não necessariamente expressa a comunidade mais coesa possível, como discutiremos adiante. (atratividade...).
+
+
+Formalmente, para um grafo $G=(V,E)$, um triângulo é um conjunto $\{u,v,w\} \in V, v \neq u, v \neq w, u \neq w$ tal que 
+$\{(u,v), (u,w), (v,w)\} \subseteq E.$
+
+Seja $\mathcal{T}(G)$ o conjunto de todos os triângulos do grafo não direcionado $G=(V,E)$, representados pelos seus vértices componentes, ou seja, 
+\begin{equation}\label{eq:tri}
+\mathcal{T}(G) = \left\{ \{u,v,w\} \in \binom{V}{3} \;\middle|\; \{(u,v), (v,w), (w,u)\} \subseteq E \right\}.
+\end{equation}
+
+Note que, por~(\ref{eq:tri}), $\mathcal{T}(C_k)$ é o conjunto de todos os triângulos totalmente contidos na comunidade $C_k$ (subgrafo induzido por $V_k$).
+
+Como os elementos de $\mathcal{T}(\cdot)$ são subconjuntos $\{u, v, w\}$ (e não tuplas ordenadas), a ordem dos vértices não importa. Assim, o triângulo $\{u, v, w\}$ é idêntico a $\{v, u, w\}$, sendo ambos correspondentes a um mesmo único elemento em $\mathcal{T}(\cdot)$. Portanto, a cardinalidade de $\mathcal{T}(\cdot)$ é tal que 
+$$0 \leq |\mathcal{T}(\cdot)| \leq \binom{V}{3},$$ 
+onde o valor máximo emerge de grafos completos (cliques).
+
+A esse ponto é evidente que o triângulo (i.e. o senso comum) faz-se a entidade central em torno da qual as próximas definições serão estabelecidas.
+Primariamente, \textit{consideramos que uma comunidade possui ao menos um triângulo}.
+Aqui se situa a diferença estrutural fundamental entre ``partição'' e ``comunidade'' neste trabalho: particionamentos podem não possuir triângulos; comunidades, não. Isto impõe uma assimetria entre os termos. De fato, uma comunidade sempre determinará uma partição; uma partição nem sempre determinará uma comunidade. 
+Note que essa sutil diferença implica que a quantidade de partições de um grafo pode ser maior que a quantidade de comunidades sob a nossa ótica. 
+
+Apesar dessa diferença, visando a simplicidade de notação, \textit{consideraremos ao longo do texto que os termos ``partição'' e ``comunidade'' são sinônimos, a menos onde explicitamente os distinguirmos.}
+
+%=========================================================
+%=========================================================
+%=========================================================
+
+\subsubsection{Ativismo Comunitário}
+%Definimos $t_{v,k}$ como a intensidade com que o vértice $v$ se relaciona com as estruturas triangulares associadas à comunidade $C_k$. São considerados tanto os triângulos totalmente contidos em $C_k$ quanto aqueles que, embora contenham $v$, seriam totalmente contidos em $C_k$ caso $v$ pertencesse à comunidade.
+Definimos $t_{v,k}$ como o \textit{ativismo} do vértice $v$ na comunidade $C_k$, como segue. 
+
+\begin{equation}
+t_{v,k}
+=
+\sum_{\substack{
+T\in\mathcal{T}(G)\\
+T\subseteq C_k
+\;\lor\;
+\left(v\in T\land T\setminus\{v\}\subseteq C_k\right)
+}}
+\left|
+T\cap N[v]
+\right|.
+\end{equation}
+
+Observe que cada triângulo considerado contribui individualmente com um valor entre $0$ e $3$ para o ativismo de $v$. São considerados tanto os triângulos já totalmente contidos na comunidade $C_k$ quanto os triângulos que contêm $v$ e cujos demais vértices pertencem a $C_k$, representando, neste último caso, uma estrutura de senso comum que seria completamente contida em $C_k$ caso $v$ integrasse a comunidade.
+
+A contribuição de cada triângulo é determinada pela quantidade de seus vértices pertencentes à vizinhança fechada $N[v]$ de $v$. Assim, um triângulo totalmente contido em $C_k$ contribui com $1$, $2$ ou $3$ quando $v$ se conecta, respectivamente, a um, dois ou três de seus vértices. Já quando o próprio $v$ pertence ao triângulo e os outros dois vértices pertencem a $C_k$, sua contribuição é igual a $2$ se $v\notin C_k$, e igual a $3$ caso $v\in C_k$.
+
+Como a quantidade de triângulos relevantes pode ser elevada, $t_{v,k}$ pode assumir valores elevados. Em particular, se $v\in C_k$ e $C_k$ é uma clique, então
+\begin{equation}
+t_{v,k}
+=
+3\binom{V_k-1}{2},
+\end{equation}
+correspondendo à contribuição máxima dos triângulos que contêm $v$ na comunidade.
+
+[...conferir no simulador o primitivo da representação --- risco de overflow...]
+
+%\begin{itemize}
+%    \item $0$, caso $v$ não esteja conectado a nenhum vértice do triângulo;
+%    \item $1$, caso esteja conectado a um único vértice;
+%    \item $2$, caso esteja conectado a dois vértices;
+%    \item $3$, caso esteja conectado aos três vértices.
+%\end{itemize}
+
+%Em particular, quando $v$ é um dos vértices componentes do triângulo, sua contribuição é igual a $3$, refletindo participação direta na unidade mínima de consenso da comunidade.
+
+\subsubsection{Integridade}
+\label{sec:integrity}
+
+Esta métrica captura o grau em que os membros de uma comunidade podem alcançar uns aos outros de forma eficiente por meio da topologia da rede.
+
+Embora uma definição baseada na densidade das comunidades seja uma escolha natural, uma vez que comunidades densas tendem a apresentar maior coesão estrutural, essa medida considera apenas a proporção de arestas internas em relação ao número máximo possível de conexões, desconsiderando a distribuição dessas conexões na topologia da comunidade. Como consequência, duas comunidades com densidades semelhantes podem apresentar capacidades bastante distintas de comunicação entre seus vértices.
+
+Idealmente, espera-se que os membros de uma comunidade estejam relativamente próximos entre si, de modo que qualquer vértice possa alcançar os demais por meio de caminhos curtos. Uma alternativa seria utilizar diretamente a excentricidade dos vértices, definida como a maior distância geodésica entre um vértice e qualquer outro pertencente à mesma comunidade. Entretanto, a excentricidade não possui normalização natural, seus valores dependem do tamanho da comunidade e sua utilização exigiria uma etapa adicional de normalização para permitir comparações entre comunidades de diferentes dimensões.
+
+Por esse motivo, adotou-se a eficiência global, proposta por Latora e Marchiori \cite{latora2001efficient}, restrita ao subgrafo induzido por cada comunidade. 
+Originalmente, essa métrica foi introduzida para caracterizar a eficiência da comunicação em redes complexas como um todo. Posteriormente, conceitos baseados em eficiência passaram a ser empregados em diferentes problemas relacionados à estrutura de comunidades, tanto na avaliação da qualidade de particionamentos quanto na definição de funções objetivo para algoritmos de detecção de comunidades. Em particular, medidas fundamentadas na eficiência dos caminhos mínimos têm sido utilizadas para capturar aspectos da coesão estrutural que não são contemplados por métricas baseadas exclusivamente na densidade de arestas \cite{fortunato2010community, fortunato2016userguide, bales2017efficiency}. :contentReference[oaicite:0]{index=0}
+
+Diferentemente de medidas baseadas apenas na quantidade de conexões internas, a integridade considera a eficiência da comunicação entre todos os pares de vértices, levando em conta os caminhos mínimos existentes na comunidade. Dessa forma, comunidades cujos vértices estão mais próximos entre si apresentam maior integridade, enquanto estruturas alongadas ou desconectadas são naturalmente penalizadas.
+
+Vale observar que a literatura também apresenta aplicações diretas do conceito de eficiência em algoritmos de detecção de comunidades. Fortunato, Latora e Marchiori \cite{fortunato2004information} propuseram um método hierárquico baseado na remoção iterativa das arestas de maior centralidade de informação, cuja definição deriva diretamente da eficiência global da rede. Mais recentemente, Bales e Harkin \cite{bales2017efficiency} introduziram a eficiência-modularidade (*efficiency-modularity*), uma generalização da modularidade clássica baseada na eficiência entre os vértices, demonstrando que a eficiência pode ser empregada não apenas como métrica de avaliação, mas também como critério de otimização para identificação de comunidades. :contentReference[oaicite:1]{index=1}
+
+Seja $l(u,v)$ o comprimento do menor caminho entre os vértices $u$ e $v$ pertencentes à comunidade $C_k$. Define-se a eficiência global da comunidade $C_k$ como
+
+\begin{equation}
+E_k =
+\begin{cases}
+0, & \mbox{se } n_k = 1, \\[6pt]
+\displaystyle
+\frac{1}{n_k(n_k-1)}
+\sum_{\substack{u,v \in C_k \\ u \neq v}}
+\frac{1}{l(u,v)},
+& \mbox{caso contrário}.
+\end{cases}
+\end{equation}
+
+onde assume-se que $\frac{1}{d(u,v)} = 0$ sempre que não existir caminho entre $u$ e $v$. Por construção, $0 \leq E_k \leq 1$, sendo que $E_k = 1$ se, e somente se, todos os pares de vértices distintos da comunidade estiverem diretamente conectados.
+
+Por fim, a integridade $\sigma$ do particionamento é definida como a média ponderada da eficiência global das comunidades pelo respectivo número de vértices:
+
+\begin{equation}
+\label{eq:integrity}
+\sigma =
+\frac{1}{n}
+\sum_{k=1}^{c}
+n_k E_k.
+\end{equation}
+
+Observe que $\sigma$ recompensa comunidades cujos vértices podem alcançar uns aos outros por meio de caminhos curtos, favorecendo estruturas compactas e bem conectadas. Por outro lado, comunidades desconectadas ou com grandes distâncias internas apresentam menor eficiência global e, consequentemente, menor integridade. Comunidades compostas por um único vértice recebem valor zero, evitando que particionamentos triviais aumentem artificialmente a integridade global.
+
+\subsubsection{Atratividade}
+\label{sec:attractiveness}
+
+Em contraste com a Integridade --- na qual os valores numéricos surgem da avaliação da comunidade como um todo --- esta métrica parte de uma perspectiva centrada nos vértices. Seu objetivo é capturar o quão fortemente um vértice $v$ é atraído pela estrutura de \emph{senso comum} compartilhada de uma comunidade quando comparada às demais partições. %Diferentemente da formulação anterior, baseada em arestas, a atratividade passa agora a fundamentar-se em triângulos, tomados como a unidade estrutural mínima de consenso comunitário.
+
+%Seja a função $\Delta(\cdot, \cdot, \cdot): V \rightarrow \{0, 1, 2, 3\}$. Para os vértices $v, u$ e $w \in V$ ela será
+%\begin{equation}
+%\Delta(v, u, w) = \mathds{I}((u,v)\in E) + \mathds{I}((u,w)\in E) + \mathds{I}((v,w)\in E),
+%\end{equation}
+%onde $\mathds{I}$ é a função indicadora.
+%Note que 
+%$$\Delta(v, u, w) = 3 \iff \{(u,v), (u,w), (v,w)\}\in E.$$
+
+
+
+%\begin{equation}
+%\mathcal{T}_k = \mathcal{T} \cap C_k.
+%\end{equation}
+
+
+Definimos o \emph{engajamento} $\gamma_{v,k}$ do vértice $v \in V_k$ em sua comunidade $C_k$ com base no ativismo de $v$ em cada comunidade da rede. Mais especificamente, seja $t_{v}^{max} = \max(t_{v,i}), i \in \{1, 2, ..., c\}, v \in C_k, i \neq k$ o maior nível de ativismo de $v$ observado para uma comunidade diferente de $C_k$. 
+Assim, o engajamento $\gamma_{v,k}$ de $v$ em $C_k$ é 
+\begin{enumerate}
+    \item 1, caso o ativismo de $v$ em $C_k$ seja estritamente maior que o seu ativismo dentro de qualquer outra comunidade, i.e., caso $t_{v,k} > t_{v}^{max}$;
+    \item 0, caso o ativismo de $v$ em $C_k$ seja zero, i.e., caso $t_{v,k} = 0$; 
+    \item $t_{v,k} / (t_{v,k} + )$, caso o ativismo de $v$ em $C_k$ seja zero; seja estritamente maior que o seu ativismo dentro de qualquer outra comunidade;
+\end{enumerate}
+
+%em relação à soma da intensidade triangular de $v$ para $C_k$ e a máxima intensidade triangular $t_{v,i}$ observada dentre as demais comunidades:
+
+\begin{equation}
+\eta_{v,k}
+=
+\begin{cases}
+%\displaystyle
+1,
+&
+\text{se }
+t_{v,k}>t_{v,i},\; \forall i \in \{1, 2, ..., c\}, i \neq k;
+\\[12pt]
+\dfrac{t_{v,k}}
+{\max (t_{v,i}) + t_{v,k}},
+%{\sum\limits_{i=1}^{c} t_{v,i}},
+&
+\text{se }
+\max(t_{v,i}) + t_{v,k}>0, \; i \in \{1, 2, ..., c\}, i \neq k; 
+%\sum\limits_{i=1}^{c} t_{v,i}>0,
+\\[12pt]
+0,
+&
+\text{caso contrário.}
+\end{cases}
+\end{equation}
+
+Por construção,
+
+\[
+0\leq\eta_{v,k}\leq1
+\]
+
+e
+
+\[
+\sum_{k=1}^{c}\eta_{v,k}=1,
+\]
+
+sempre que existir ao menos uma incidência triangular envolvendo a vizinhança fechada de $v$.
+
+A \emph{atratividade} $\tau_k$, com $0\leq\tau_k\leq1$, da comunidade $C_k$ é definida como a média aritmética do engajamento estrutural de todos os seus vértices:
+
+\begin{equation}
+\tau_k
+=
+\frac{1}{n_k}
+\sum_{v\in C_k}
+\eta_{v,k}.
+\end{equation}
+
+Quando a vizinhança fechada de um vértice não intercepta qualquer triângulo pertencente a nenhuma comunidade, tem-se $\sum_{i=1}^{c}t_{v,i}=0$ e, por definição, $\eta_{v,k}=0$ para todo $k$. Dessa forma, vértices sem qualquer evidência de atração estrutural permanecem contabilizados na média, reduzindo naturalmente a atratividade da comunidade.
+
+Como $0\leq\eta_{v,k}\leq1$, segue que
+
+\[
+0\leq\tau_k\leq1.
+\]
+
+Por fim, o índice global de \emph{atratividade} $\tau$ é definido como a média ponderada dos valores $\tau_k$ pelos respectivos tamanhos das comunidades:
+
+\begin{equation}
+\tau
+=
+\frac{1}{n}
+\sum_{k=1}^{c}
+n_k\tau_k.
+\end{equation}
+
+\subsection{Insularidade}
+\label{sec:def-contrast}
+
+Até este ponto, Integridade e Atratividade permitem avaliar a qualidade de uma partição assumindo que as comunidades já estão definidas. Entretanto, um problema adicional permanece: determinar quando duas comunidades vizinhas devem ser consideradas entidades independentes ou quando uma delas representa apenas uma extensão estrutural da outra.
+
+Para lidar com essa questão introduzimos o conceito de \emph{Insularidade}. Diferentemente das métricas anteriores, que operam sobre vértices ou comunidades isoladamente, a Insularidade atua sobre pares de comunidades adjacentes e busca identificar situações em que uma comunidade menor não apresenta distinção estrutural suficiente para justificar sua existência como comunidade independente.
+
+Considere duas comunidades vizinhas $C_k$ e $C_j$, com $|C_k| \le |C_j|$. Definimos a \emph{distinção estrutural} de $C_k$, denotada por $\Delta_k$, como o número de triângulos inteiramente contidos em $C_k$. Tal quantidade representa a evidência estrutural que sustenta $C_k$ como uma comunidade própria. Formalmente,
+
+\begin{equation}
+\Delta_k =
+\left| 
+\left\{
+T \in \mathcal{T}
+;\middle|;
+T \subseteq C_k
+\right\}
+\right|,
+\end{equation}
+
+onde $\mathcal{T}$ denota o conjunto de todos os triângulos do grafo.
+
+Definimos ainda a \emph{força de extensão} de $C_k$ em relação a $C_j$, denotada por $\Lambda_{k,j}$, como o número de triângulos formados exclusivamente por vértices de $C_k \cup C_j$ e que possuem vértices em ambas as comunidades. Tais triângulos representam estruturas de consenso compartilhadas entre $C_k$ e $C_j$, constituindo evidência de que a separação entre ambas pode ser artificial. Formalmente,
+
+\begin{equation}
+\Lambda_{k,j}
+=============
+
+\left|
+\left{
+T \in \mathcal{T}
+;\middle|;
+T \subseteq (C_k \cup C_j),
+;
+T \cap C_k \neq \emptyset,
+;
+T \cap C_j \neq \emptyset
+\right}
+\right|.
+\end{equation}
+
+
+Observe que, como cada vértice pertence a uma única comunidade, todo triângulo contabilizado em $\Lambda_{k,j}$ possui necessariamente dois vértices em uma das comunidades e o terceiro vértice na outra.
+
+Dizemos que $C_k$ não possui insularidade suficiente em relação a $C_j$ quando
+
+\begin{equation}
+\Delta_k \leq \Lambda_{k,j}.
+\end{equation}
+
+Nessa situação, a evidência estrutural compartilhada entre as comunidades é igual ou superior à evidência estrutural que sustenta $C_k$ como entidade independente. Interpretamos então $C_k$ como uma extensão de $C_j$, tornando o par candidato à fusão.
+
+Quando múltiplos pares satisfazem essa condição, seleciona-se aquele que maximiza
+
+\begin{equation}
+\Lambda_{k,j} - \Delta_k,
+\end{equation}
+
+correspondendo ao caso em que a evidência em favor da fusão é mais pronunciada. Após cada fusão, as estatísticas da partição são recalculadas e o processo é repetido até que não existam mais pares candidatos.
+
+Sob essa perspectiva, a Insularidade não constitui uma função-objetivo a ser maximizada. Em vez disso, ela atua como um mecanismo de validação estrutural em nível de comunidades, removendo fragmentações artificiais e favorecendo agrupamentos cuja distinção estrutural seja suficientemente forte para sustentar uma identidade própria. Comunidades pequenas tendem a ser absorvidas apenas quando a quantidade de estruturas triangulares compartilhadas com uma comunidade vizinha é igual ou superior à quantidade de estruturas triangulares que as caracterizam internamente.
+
+\subsection{Problem Statement}
+Consideramos o problema de particionar um grafo não direcionado $G=(V,E)$ em comunidades disjuntas, utilizando o algoritmo descrito na seção [??], o qual descreve a maneira como o nosso algoritmo particionador alterna entre a maximização da função-objetivo Twins e a crítica de insularidade para particionar redes em comunidades disjuntas.
+
+\section{Particionamento da Rede} \label{sec:part}
+
+\section{Resultados}
+
+\section{Conclusão}
+
+
+\end{document}

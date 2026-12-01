@@ -1,0 +1,84 @@
+% Fluxo do particionador (Figura fig:fluxograma). Cores = critério que decide cada etapa:
+% cinza = estrutura (triângulos, 2-core); azul = índice Twins (alocação e divisão); laranja = insularidade (fusões).
+\begin{tikzpicture}[
+    font=\small,
+    node distance=5mm and 6mm,
+    >={Stealth[length=2.2mm]},
+    etapa/.style={rectangle, rounded corners=2.5pt, draw=#1!70!black, fill=#1!12, line width=0.6pt,
+                  text width=7.6cm, inner sep=5pt, align=left},
+    etapa/.default=gray,
+    estr/.style={etapa=gray},
+    tw/.style={etapa=azul},
+    ins/.style={etapa=laranja},
+    meio/.style={etapa=azul, text width=4.1cm},
+    meioins/.style={etapa=laranja, text width=4.1cm},
+    term/.style={rectangle, rounded corners=8pt, draw=black!60, fill=black!4, line width=0.6pt,
+                 minimum width=3.4cm, minimum height=7mm, align=center, font=\small\bfseries},
+    seta/.style={->, line width=0.7pt, draw=black!70},
+    nota/.style={font=\scriptsize\itshape, text=black!65, align=center},
+]
+\definecolor{azul}{RGB}{38,104,178}
+\definecolor{laranja}{RGB}{214,120,30}
+
+% ---------------- nós ----------------
+\node[term] (in) {Grafo $G=(V,E)$};
+
+\node[estr, below=of in] (e0)
+  {\textbf{Etapa 0}\enspace\textbf{Pré-processamento}\\[1pt]
+   lista os triângulos de cada vértice e separa o 2-core da periferia};
+
+\node[estr, below=of e0] (e1)
+  {\textbf{Etapa 1}\enspace\textbf{Fecho triangular}\\[1pt]
+   a semente com mais triângulos e todos os seus triângulos formam uma comunidade; repete com o que resta};
+
+\node[tw, below=of e1] (e2)
+  {\textbf{Etapa 2}\enspace\textbf{Órfãos}\\[1pt]
+   cada vértice do 2-core sem triângulo entra na comunidade vizinha que maximiza $\Omega$};
+
+% ciclo 3 <-> 4
+\coordinate[below=16mm of e2.south] (c34);
+\node[meio, anchor=north east, xshift=-7mm] (e3) at (c34)
+  {\textbf{Etapa 3}\enspace\textbf{Refino de borda}\\[1pt]
+   vértices de borda migram se $\Omega$ aumenta};
+\node[meioins, anchor=north west, xshift=7mm] (e4) at (c34)
+  {\textbf{Etapa 4}\enspace\textbf{Fusões}\\[1pt]
+   comunidades vizinhas com triângulo cruzado se fundem};
+
+\draw[seta, bend left=22] (e3.north east) to node[above, nota]{migrações} (e4.north west);
+\draw[seta, bend left=22] (e4.south west) to node[below, nota]{fusões} (e3.south east);
+
+\begin{scope}[on background layer]
+  \node[draw=black!45, dashed, rounded corners=6pt, fit=(e3)(e4), inner xsep=8pt, inner ysep=13pt,
+        label={[nota, anchor=north]south:repete até uma volta sem migração nem fusão}] (ciclo) {};
+\end{scope}
+
+\node[tw, below=12mm of ciclo.south -| e2] (e6)
+  {\textbf{Etapa 5}\enspace\textbf{Refino por Twins}\\[1pt]
+   divide comunidades e move blocos inteiros se $\Omega$ aumenta; nunca funde};
+
+\node[tw, below=of e6] (e5)
+  {\textbf{Etapa 6}\enspace\textbf{Periferia}\\[1pt]
+   vértices fora do 2-core entram, pela fronteira, na comunidade que maximiza $\Omega$};
+
+\node[term, below=of e5] (out) {Partição $\mathcal{C}$};
+
+% ---------------- fluxo principal ----------------
+\draw[seta] (in) -- (e0);
+\draw[seta] (e0) -- (e1);
+\draw[seta] (e1) -- (e2);
+\draw[seta] (e2.south) -- (e2.south |- ciclo.north);
+\draw[seta] (ciclo.south -| e6) ++(0,-4mm) -- (e6.north);
+\draw[seta] (e6) -- (e5);
+\draw[seta] (e5) -- (out);
+
+% desvio da periferia (fora do 2-core)
+\draw[seta, dashed, draw=black!45, rounded corners=6pt]
+  (e0.east) -- ($(ciclo.east |- e0.east)+(6mm,0)$) |- (e5.east);
+\node[nota, rotate=-90, anchor=south] at ($(ciclo.east |- e2.center)+(6mm,0)$) {periferia (fora do 2-core) aguarda};
+
+% ---------------- legenda ----------------
+\node[below=6mm of out, font=\scriptsize, align=center] (leg) {%
+  \tikz\node[draw=gray!70!black, fill=gray!12, rounded corners=1.5pt, minimum size=3mm]{};~estrutura (triângulos)\quad
+  \tikz\node[draw=azul!70!black, fill=azul!12, rounded corners=1.5pt, minimum size=3mm]{};~decide o índice Twins $\Omega$\quad
+  \tikz\node[draw=laranja!70!black, fill=laranja!12, rounded corners=1.5pt, minimum size=3mm]{};~decide a insularidade};
+\end{tikzpicture}

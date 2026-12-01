@@ -1,0 +1,98 @@
+\chapter{TRABALHOS RELACIONADOS}\label{cap:relacionados}
+% Visão panorâmica. Os métodos que aparecem nas tabelas de resultados são
+% detalhados no Capítulo~\ref{cap:metodos}; aqui basta situá-los.
+% FONTE geral: resumos em rascunho.tex, seção "Related Work". Nas obras de que o rascunho só tinha o
+% título, o texto se limita ao conteúdo amplamente estabelecido (sem números). Conferir antes da versão final.
+
+A literatura sobre detecção de comunidades é vasta, e este capítulo não pretende cobri-la. O objetivo é situar o trabalho: apresentamos as revisões da área, as principais funções-objetivo, os particionadores, os métodos que não seguem a separação entre particionador e função-objetivo, os métodos baseados em aprendizado de máquina e as áreas correlatas, com ênfase nos trabalhos que, como este, usam triângulos. Os métodos com que comparamos o modelo proposto são detalhados no Capítulo~\ref{cap:metodos}.
+
+% =====================================================================
+\section{Revisões da área}\label{sec:surveys}
+% FONTE: rascunho.tex "Survey sobre Detecção de Comunidades" (texto pronto) e "Survey Moderno".
+No artigo \textit{Community Detection in Graphs}, \citeonline{fortunato2010community} apresenta uma das revisões mais abrangentes sobre o problema de detecção de comunidades em redes complexas. O trabalho sistematiza as principais abordagens desenvolvidas até então, incluindo métodos divisivos e aglomerativos, técnicas baseadas em otimização de modularidade, algoritmos espectrais, métodos fundamentados em dinâmica de processos e modelos estatísticos, além de discutir extensões para comunidades sobrepostas e estruturas hierárquicas. O autor enfatiza as dificuldades conceituais inerentes à própria definição de comunidade, destacando a ausência de uma formulação matemática universalmente aceita, bem como limitações estruturais de métricas amplamente utilizadas, como o problema do limite de resolução da modularidade. O artigo também examina questões de avaliação e \textit{benchmarking}, discutindo métricas comparativas e redes sintéticas.
+
+Seis anos depois, \citeonline{fortunato2016userguide} publicaram um guia voltado a quem aplica os métodos. O texto revisita as definições de comunidade, os modelos nulos e os métodos mais usados, e dá atenção especial à validação: discute os \textit{benchmarks} sintéticos, as medidas de comparação de partições e os cuidados ao usar metadados dos vértices como referência. Esse último ponto é relevante aqui, porque os grafos reais usados no Capítulo~\ref{cap:resultados} têm como referência rótulos de metadado, que não precisam coincidir com a estrutura topológica.
+% TODO: conferir no artigo a discussão de metadados como ground truth (seção sobre validação) antes de
+% manter a última frase como atribuída a Fortunato e Hric.
+
+% =====================================================================
+\section{Funções-objetivo}\label{sec:rel-objetivo}
+A modularidade \cite{newman2004finding, newman2006modularity} é a função-objetivo mais difundida. Ela compara as arestas internas das comunidades com as esperadas em um grafo aleatório com a mesma sequência de graus e tornou-se, ao mesmo tempo, critério de otimização e medida de qualidade de partições. Sua popularidade trouxe também a identificação dos seus limites. O principal é o limite de resolução \cite{fortunato2007resolution}: a maximização da modularidade pode fundir comunidades pequenas e bem definidas quando o grafo é grande, porque o termo esperado depende do tamanho do grafo inteiro (Seção~\ref{sec:limite-resolucao}).
+
+As respostas ao limite de resolução seguem, em geral, uma de duas direções. A primeira introduz um parâmetro de resolução. O \emph{Constant Potts Model} \cite{traag2011cpm} troca o modelo de configuração por uma densidade de referência fixa $\gamma$, que define a escala das comunidades independentemente do tamanho do grafo, ao custo de exigir a escolha de $\gamma$. A segunda troca o critério. A equação do mapa \cite{rosvall2008maps} mede a qualidade de uma partição pelo comprimento da descrição de um passeio aleatório, e a eficiência-modularidade de \citeonline{bales2017efficiency} substitui a contagem de arestas da modularidade pela eficiência dos caminhos mínimos \cite{latora2001efficient}, a mesma medida que este trabalho usou em sua primeira versão da integridade (Seção~\ref{sec:integridade}).
+
+Este trabalho segue a segunda direção, mas com uma diferença: em vez de propor uma nova função única, separa o critério de alocação dos vértices, o índice Twins, do critério de fusão das comunidades, a insularidade (Seção~\ref{sec:proposta}).
+
+% =====================================================================
+\section{Particionadores}\label{sec:rel-particionadores}
+Os particionadores podem ser agrupados pela forma como constroem a partição.
+
+\textbf{Divisivos.} O algoritmo de \citeonline{girvan2002community} remove, repetidamente, a aresta de maior intermediação (\textit{edge betweenness}), isto é, a aresta por onde passa o maior número de caminhos mínimos, sob a ideia de que as arestas entre comunidades concentram esses caminhos. As componentes conexas que surgem formam uma hierarquia de partições. O custo de recalcular a intermediação após cada remoção limita o método a grafos pequenos. \citeonline{fortunato2004information} propuseram uma variante que remove as arestas de maior centralidade de informação, definida a partir da eficiência global.
+
+\textbf{Aglomerativos.} Partem de vértices isolados e fundem comunidades. O algoritmo guloso CNM \cite{clauset2004finding} funde, a cada passo, o par que mais aumenta a modularidade (Seção~\ref{sec:cnm}).
+
+\textbf{Multinível.} O Louvain \cite{blondel2008fast} alterna movimentos locais de vértices com a agregação das comunidades em supervértices, e o Leiden \cite{traag2019louvain} acrescenta uma fase de refinamento que garante comunidades conexas (Seções~\ref{sec:louvain} e~\ref{sec:leiden}). São os algoritmos de referência para grafos grandes.
+
+\textbf{Espectrais.} Usam os autovetores de matrizes associadas ao grafo. \citeonline{fiedler1973algebraic} mostrou que o segundo menor autovalor do laplaciano, a conectividade algébrica, mede quão bem conectado é o grafo, e \citeonline{fiedler1975property} mostrou que o autovetor correspondente induz uma bipartição em que cada lado é conexo, base da bisseção espectral. \citeonline{ng2002spectral} generalizaram a ideia para $k$ grupos: os vértices são representados pelos $k$ primeiros autovetores de um laplaciano normalizado, e um algoritmo de agrupamento, como o $k$-médias, é aplicado a essa representação. Os métodos espectrais exigem conhecer ou estimar o número de comunidades.
+
+% =====================================================================
+\section{Métodos sem separação entre particionador e objetivo}\label{sec:rel-outros}
+Uma parte importante da literatura não organiza o problema como a otimização de uma função por um particionador. Nesses métodos, a partição emerge de um processo.
+
+\textbf{Fluxo e passeios aleatórios.} O Infomap \cite{rosvall2008maps} busca a partição que melhor comprime a trajetória de um passeio aleatório, e o Walktrap \cite{pons2005walktrap} agrupa vértices que passeios curtos não distinguem (Seção~\ref{sec:metodos-passeio}). A ideia comum é que um passeio aleatório tende a ficar preso dentro das comunidades.
+
+\textbf{Propagação de rótulos.} No LPA \cite{raghavan2007lpa}, cada vértice adota o rótulo mais frequente entre os vizinhos até que os rótulos se estabilizem (Seção~\ref{sec:lpa}). É um dos métodos mais rápidos, mas também um dos mais instáveis.
+
+\textbf{Inferência estatística.} Os modelos de blocos estocásticos (SBM) supõem que o grafo foi gerado por um modelo em que a probabilidade de uma aresta depende apenas das comunidades dos seus extremos, e inferem as comunidades que melhor explicam o grafo observado. \citeonline{karrer2011stochastic} mostraram que o SBM clássico, em grafos com graus heterogêneos, tende a separar os vértices pelo grau e não pela comunidade, e propuseram a versão com correção de grau (DCSBM), em que cada vértice tem um parâmetro próprio que controla o seu grau esperado. A inferência é feita por máxima verossimilhança. Essa linha tem a vantagem de oferecer critérios estatísticos para escolher o número de comunidades, e não é comparada neste trabalho; fica como trabalho futuro (Capítulo~\ref{cap:conclusao}).
+
+\textbf{Entropia estrutural.} Mais recentemente, \citeonline{xian2025community} formularam a detecção de comunidades em grafos grandes como um jogo em que os vértices escolhem comunidades de modo a reduzir a entropia estrutural da partição, o que permite um algoritmo escalável e que admite também comunidades sobrepostas.
+% TODO: conferir a descrição do CoDeSEG no artigo (WWW 2025) antes da versão final.
+
+% =====================================================================
+\section{Métodos baseados em aprendizado de máquina}\label{sec:rel-ia}
+% FONTE: rascunho.tex (resumos de DMoN, TAS-Com e Community-CL); GraphSAGE só tinha o título.
+As redes neurais para grafos (GNNs) aprendem representações vetoriais dos vértices combinando os atributos de cada vértice com os dos seus vizinhos. O GraphSAGE \cite{hamilton2017inductive} é um exemplo influente: aprende funções de agregação da vizinhança, em vez de uma representação fixa por vértice, o que permite gerar representações para vértices não vistos no treinamento. A partir dessas representações, um algoritmo de agrupamento pode produzir comunidades.
+
+\citeonline{tsitsulin2020graph} observaram que as camadas de \textit{pooling} usadas em GNNs falhavam em recuperar a estrutura de agrupamentos mesmo quando métodos simples, como o $k$-médias aplicado às representações, funcionavam bem. Propuseram as \textit{Deep Modularity Networks} (DMoN), em que a atribuição de comunidades é aprendida diretamente, de ponta a ponta, por uma versão diferenciável da modularidade usada como função de perda.
+
+Dois trabalhos recentes ilustram a direção atual da área, que combina topologia e atributos. O Community-CL \cite{huang2023communitycl} usa aprendizado contrastivo em dois níveis, de vértice e de comunidade, para aprender representações e comunidades conjuntamente. O TAS-Com \cite{desilva2025tascom} usa o Leiden para gerar estruturas de alta modularidade e refinar rótulos humanos, e treina uma rede convolucional para grafos cuja perda combina a similaridade com essas estruturas e com os rótulos refinados. Ambos usam vários dos grafos reais deste trabalho (Cora, Amazon, Coauthor).
+
+Esses métodos não são comparados aqui por dois motivos. Primeiro, dependem de atributos dos vértices, fora do escopo deste trabalho (Seção~\ref{sec:escopo}). Segundo, os que usam rótulos no treinamento resolvem um problema diferente: aprendem a reproduzir uma partição de referência, enquanto este trabalho busca a partição a partir apenas da topologia.
+
+% =====================================================================
+\section{Áreas correlatas}\label{sec:rel-correlatas}
+\textbf{Triângulos e estruturas de ordem superior.} Os trabalhos mais próximos deste são os que usam triângulos ou outros motivos na definição de comunidade. \citeonline{radicchi2004defining} propuseram definições locais de comunidade no sentido forte, em que cada vértice tem mais ligações dentro do que fora, e no sentido fraco, em que a comunidade como um todo tem mais ligações internas do que externas, e um algoritmo divisivo que remove as arestas de menor coeficiente de agrupamento, isto é, que participam de poucos triângulos em relação ao possível. \citeonline{pratperez2014high} definiram a coesão de uma comunidade pelos triângulos, com o coeficiente de agrupamento ponderado (WCC), que recompensa vértices que fecham mais triângulos dentro do que fora da sua comunidade, e propuseram um algoritmo escalável para maximizá-lo. \citeonline{benson2016higher} generalizaram o agrupamento espectral para motivos arbitrários, definindo uma condutância baseada em motivos, da qual o triângulo é o caso mais simples. Este trabalho compartilha com eles a premissa de que o triângulo carrega mais informação sobre comunidade do que a aresta, e se diferencia pela forma de usá-lo: como base de uma medida de engajamento comparativo, a atratividade, e como evidência exigida para fundir comunidades, na insularidade.
+
+\textbf{Benchmarks sintéticos.} O \textit{benchmark} LFR \cite{lancichinetti2008benchmark} gera grafos com distribuições de grau e de tamanho de comunidades em lei de potência, e com uma fração $\mu$ de arestas de cada vértice ligada a outras comunidades. É o padrão da área para testar métodos em condições controladas, e é usado no Capítulo~\ref{cap:resultados}.
+
+\textbf{Comparação de partições.} Medir a semelhança entre a partição encontrada e uma de referência é, em si, um problema. \citeonline{danon2005comparing} compararam métodos de detecção de comunidades e popularizaram a informação mútua normalizada como medida. \citeonline{vinh2010information} mostraram que ela não é corrigida para o acaso e propuseram a informação mútua ajustada, e o índice de Rand ajustado \cite{hubert1985comparing} é a alternativa baseada em contagem de pares. A escolha entre elas é discutida na Seção~\ref{sec:metricas}.
+
+% =====================================================================
+\section{Comunidades sobrepostas e grafos com atributos}\label{sec:rel-fora-escopo}
+Duas extensões do problema ficam fora do escopo deste trabalho e são apenas mencionadas. Em comunidades sobrepostas, um vértice pode pertencer a mais de uma comunidade. Entre os métodos conhecidos estão a percolação de cliques \cite{palla2005uncovering}, que define comunidades como uniões de cliques de tamanho $k$ adjacentes; as comunidades de arestas \cite{ahn2010link}, que particionam as arestas em vez dos vértices; e o BigCLAM \cite{yang2013overlapping}, um modelo generativo de afiliação a comunidades ajustado por fatoração de matrizes. Nos grafos com atributos, a partição usa também as características dos vértices, como nos métodos de aprendizado da Seção~\ref{sec:rel-ia}.
+
+% =====================================================================
+\section{Posicionamento deste trabalho}\label{sec:posicionamento}
+O Quadro~\ref{qua:posicionamento} resume as famílias de métodos discutidas e posiciona o modelo proposto.
+
+\begin{quadro}[htb]
+\centering
+\caption{Posicionamento do trabalho em relação às famílias de métodos.}\label{qua:posicionamento}
+\footnotesize
+\begin{tabularx}{\textwidth}{|p{3cm}|X|p{1.7cm}|p{2cm}|p{2.2cm}|}
+\hline
+\textbf{Família} & \textbf{Critério} & \textbf{Exige parâmetro} & \textbf{Limite de resolução} & \textbf{Usa ordem superior} \\ \hline
+Modularidade (CNM, Louvain, Leiden-Q) & Arestas internas contra modelo nulo & Não & Sim & Não \\ \hline
+Resolução fixa (CPM) & Arestas internas contra densidade $\gamma$ & Sim & Não & Não \\ \hline
+Passeios aleatórios (Infomap, Walktrap) & Fluxo de um passeio aleatório & Não & Em menor grau & Não \\ \hline
+Propagação de rótulos & Rótulo majoritário & Não & Não se aplica & Não \\ \hline
+Inferência (SBM, DCSBM) & Verossimilhança de um modelo gerador & Número de grupos ou critério de seleção & Depende do modelo & Não \\ \hline
+Espectrais & Autovetores do laplaciano & Número de grupos & Depende do critério & Motivos \cite{benson2016higher} \\ \hline
+Triângulos (WCC) & Triângulos fechados dentro e fora & Não & --- & Sim \\ \hline
+Aprendizado (GNN) & Perda diferenciável sobre representações & Vários & Herda da perda & Não, em geral \\ \hline
+\textbf{Este trabalho} & \textbf{Índice Twins e insularidade} & \textbf{Não} & \textbf{Não, sem triângulo entre comunidades} & \textbf{Sim} \\ \hline
+\end{tabularx}
+\fonte{Elaborado pelo autor.}
+\end{quadro}
+% TODO: conferir as células "Depende..." e "---" (WCC) antes da versão final; o quadro é um resumo
+% qualitativo e não deve afirmar nada que não esteja no texto acima.
