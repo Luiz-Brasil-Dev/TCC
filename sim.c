@@ -42,6 +42,9 @@ int main(int argc, char *argv[]) {
 
     Partition p = load_partition(argv[2]);
 
+    /* σ, τ, Q e métricas por comunidade não leem as matrizes K×K (A5 usa inter_edges para vol(R_k)). */
+    if (v.attractivity != ATTRACTIVITY_A5)
+        graph_stats_set_pair_matrices(0);
     GraphStats stats = compute_graph_stats(argv[1], &p, v.attractivity, v.integrity);
 
     double sigma, tau;

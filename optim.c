@@ -62,7 +62,7 @@ static void try_eval_nmi(const char *ground_truth, const char *partition_file) {
 
 static void usage(const char *prog) {
     fprintf(stderr,
-            "Uso: %s edges.txt [diretorio_saida/] [--debug|-d] [--P1|--P2] [--A1|--A2|--A3|--A4|--A5|--A6] [--I1|--I2|--I3|--I4|--I5|--I6] [--S1|--S2|--S3] [--cand-todas]\n"
+            "Uso: %s edges.txt [diretorio_saida/] [--debug|-d] [--P1|--P2] [--A1|--A2|--A3|--A4|--A5|--A6] [--I1|--I2|--I3|--I4|--I5|--I6] [--S1|--S2|--S3] [--cand-todas] [--refino|--refino-fusao] [--leiden-twins|--leiden-twins-filtro] [--semente=N] [--sem-integridade] [--sem-atratividade] [--sem-2core] [--sem-insularidade]\n"
             "  Sem --debug: corre em silêncio; grava partitions.txt se diretório indicado.\n"
             "  Com --debug: diagnóstico no terminal, Fase1/2, loops, PNGs, *_debug.txt e NMI.\n"
             "  Partição inicial (default P1): --P1 | --P2\n"
@@ -70,6 +70,13 @@ static void usage(const char *prog) {
             "  Insularidade (default I1): --I1 | --I2 | --I3 | --I4 | --I5 | --I6\n"
             "  Integridade (default S1): --S1 | --S2 | --S3\n"
             "  Etapas 2 e 5: --cand-vizinhos (default, M6, DEC-036) | --cand-todas (todas as K, até DEC-035)\n"
+            "  Etapa 6 (R1, DEC-040): --refino (divisão e movimento de blocos por twins; default desligado)\n"
+            "  Etapa 6 (R2): --refino-fusao (R1 + comunidade inteira para vizinha, se twins melhorar)\n"
+            "  Estudo à parte (DEC-041): --leiden-twins (Leiden com twins no lugar das Etapas 2–6, partindo da\n"
+            "    Etapa 1: P1 fecho triangular, P2 singletons); --leiden-twins-filtro (idem, com o filtro de\n"
+            "    insularidade I4/I6 nos nós agregados); --semente=N (ordem aleatória do Leiden)\n"
+            "  Ablações (DEC-044): --sem-integridade (σ ≡ 1, Ω = τ) | --sem-atratividade (τ ≡ 1, Ω = σ) |\n"
+            "    --sem-2core (sem poda do 2-core) | --sem-insularidade (sem Etapa 4)\n"
             "  Variantes documentadas em docs/variantes.md.\n",
             prog);
 }
@@ -85,6 +92,10 @@ int main(int argc, char *argv[]) {
     const char *output_dir = NULL;
     int debug = 0;
     int neighbor_candidates = 1; /* M6 default (DEC-036) */
+    int refine = 0;              /* R1 (DEC-040) */
+    int leiden = 0;              /* estudo Leiden-twins (DEC-041) */
+    unsigned long long seed = 0;
+    int no_integrity = 0, no_attractivity = 0, no_2core = 0, no_insularity = 0; /* DEC-044 */
     VariantSet v = VARIANT_SET_DEFAULT;
     unsigned seen = 0;
 
@@ -101,6 +112,24 @@ int main(int argc, char *argv[]) {
             neighbor_candidates = 1;
         } else if (strcmp(argv[i], "--cand-todas") == 0) {
             neighbor_candidates = 0;
+        } else if (strcmp(argv[i], "--refino") == 0) {
+            refine = 1;
+        } else if (strcmp(argv[i], "--refino-fusao") == 0) {
+            refine = 2;
+        } else if (strcmp(argv[i], "--leiden-twins") == 0) {
+            leiden = 1;
+        } else if (strcmp(argv[i], "--leiden-twins-filtro") == 0) {
+            leiden = 2;
+        } else if (strcmp(argv[i], "--sem-integridade") == 0) {
+            no_integrity = 1;
+        } else if (strcmp(argv[i], "--sem-atratividade") == 0) {
+            no_attractivity = 1;
+        } else if (strcmp(argv[i], "--sem-2core") == 0) {
+            no_2core = 1;
+        } else if (strcmp(argv[i], "--sem-insularidade") == 0) {
+            no_insularity = 1;
+        } else if (strncmp(argv[i], "--semente=", 10) == 0) {
+            seed = strtoull(argv[i] + 10, NULL, 10);
         } else if (output_dir == NULL && argv[i][0] != '-') {
             output_dir = argv[i];
         } else {
@@ -108,6 +137,15 @@ int main(int argc, char *argv[]) {
             usage(argv[0]);
             return 1;
         }
+    }
+
+    if (leiden && (no_integrity || no_attractivity || no_2core || no_insularity)) {
+        fprintf(stderr, "As ablações (--sem-*) não se aplicam ao --leiden-twins.\n");
+        return 1;
+    }
+    if (no_integrity && no_attractivity) {
+        fprintf(stderr, "--sem-integridade e --sem-atratividade juntas deixam Ω constante.\n");
+        return 1;
     }
 
     PartitionerOptions opts = PARTITIONER_OPTIONS_DEFAULT;
@@ -118,6 +156,13 @@ int main(int argc, char *argv[]) {
     opts.integrity = v.integrity;
     opts.initial = v.initial;
     opts.neighbor_candidates = neighbor_candidates;
+    opts.refine = refine;
+    opts.leiden = leiden;
+    opts.leiden_seed = seed;
+    opts.no_integrity = no_integrity;
+    opts.no_attractivity = no_attractivity;
+    opts.no_2core = no_2core;
+    opts.no_insularity = no_insularity;
 
     if (debug)
         fprintf(stdout, "Variantes: %s × %s × %s × %s\n", initial_name(v.initial),
@@ -125,6 +170,9 @@ int main(int argc, char *argv[]) {
 
     Partition p = partition_by_triangles(edges_file, &opts);
 
+    /* Só Q e twins: as matrizes K×K não são lidas (e com o Leiden-twins K pode ser n). */
+    if (v.attractivity != ATTRACTIVITY_A5)
+        graph_stats_set_pair_matrices(0);
     GraphStats s = compute_graph_stats(edges_file, &p, v.attractivity, v.integrity);
     printf("Modularity:%.4f\n", modularity(&s, &p));
     printf("Twins: %.4f\n", twins(&s, &p));

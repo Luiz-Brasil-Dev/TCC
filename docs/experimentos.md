@@ -40,6 +40,15 @@ Casos pequenos construídos para exercitar situações específicas (articulaç�
 | F10, F10S, F11, F11S | 14 | não | Caminho + subgrafos densos (± corda) |
 | F12–F21 | 6–12 | sim | Articulações, controles negativos — ver [grafos_de_teste.md](grafos_de_teste.md) |
 | F22–F24 | 10–15 | não | Casos adicionais (sem descrição registrada) |
+| AnelST-* (grupo `aneis_st`) | 120–600 | sim (24 ou 100) | Anéis de cliques com ligações entre cliques que não formam triângulo; gerados com `tcc.py gerar-anel` (DEC-042, [prioridades/p5_aneis_sem_triangulo.md](prioridades/p5_aneis_sem_triangulo.md)) |
+| LFR-E1k … LFR-E64k (grupo `lfr_escala`) | 1.000–64.000 | sim | Curva de escala, μ = 0,1; gerados com `tcc.py gerar-lfr` (DEC-042, [prioridades/p2_escala_ground_truth.md](prioridades/p2_escala_ground_truth.md)) |
+
+Os geradores gravam os parâmetros em `Tests/<grafo>/gerador.json`:
+
+```bash
+.venv/bin/python scripts/tcc.py gerar-anel --nome AnelST-E5 --cliques 24 --tamanho 5 --emparelhado 5   # ou --aleatorio e
+.venv/bin/python scripts/tcc.py gerar-lfr  --nome LFR-E8k --n 8000    # τ₁=3, τ₂=1,5, μ=0,1, grau 10 (máx. 50), comunidades 20–100, semente 42
+```
 
 ## Executar experimentos: `scripts/tcc.py`
 

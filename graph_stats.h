@@ -82,6 +82,16 @@ typedef struct {
     int *bfs_queue;
     int n_cap;
     unsigned long bfs_calls;
+    /*
+     * M7 (DEC-039): triângulos de cada vértice, pré-computados uma vez (o grafo é fixo). Os de v são os
+     * pares de posições (i, j), i < j, em adj[v], guardados em tri_ij[2k], tri_ij[2k+1] para
+     * k ∈ [tri_off[v], tri_off[v+1]), na ordem lexicográfica do laço de pares. NULL = laço de pares antigo.
+     */
+    long *tri_off;
+    int *tri_ij;
+    /* Gargalo 2 (DEC-039): delta de tvk agregado por vértice antes de tocar a linha esparsa. */
+    double *tvk_coef;
+    int *tvk_touch;
 } GraphStatsWorkspace;
 
 GraphStats compute_graph_stats(const char *edges_file, Partition *p, AttractivityVariant attractivity,
@@ -95,6 +105,13 @@ GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, in
 void free_graph_stats(GraphStats *s);
 
 /*
+ * on = 0: as próximas construções não alocam inter_edges, cross_triangles nem cross_triangle_cut_edges
+ * (ficam NULL; memória O(n + K) em vez de O(K²)). Só para o estudo Leiden-twins (DEC-041): incompatível
+ * com A5, com a Etapa 4 (insularidade) e com graph_stats_merge_communities. Default: on = 1.
+ */
+void graph_stats_set_pair_matrices(int on);
+
+/*
  * Actualiza s e p->community[v] de old para new_c (new_c == old: no-op).
  * old/new_c podem ser -1. Mantém coerência para σ/τ (tvk, E_k, tamanhos, arestas).
  * cross_triangle_cut_edges não é actualizado em move_vertex; usar graph_stats_refresh_cross_triangle_cut_edges.
@@ -104,6 +121,8 @@ void graph_stats_move_vertex(GraphStats *s, GraphStatsWorkspace *w, int **adj, c
 
 void graph_stats_workspace_init(GraphStatsWorkspace *w, int n, int max_deg);
 void graph_stats_workspace_free(GraphStatsWorkspace *w);
+/* M7: pré-computa os triângulos de cada vértice na workspace (O(Σ d_v² log Δ) uma vez; 3T pares). */
+void graph_stats_workspace_build_triangles(GraphStatsWorkspace *w, int n, int **adj, const int *deg);
 void graph_stats_workspace_reset_diag(GraphStatsWorkspace *w);
 
 /* Partição, arestas, triângulos e tvk; não recalcula community_efficiency. */

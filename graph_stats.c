@@ -26,20 +26,15 @@
 #include "objective.h"
 #include "util.h"
 
-/* |{ta,tb,tc} ∩ N[v]| — vértices do triângulo na vizinhança fechada de v. */
-static int tri_vertices_in_closed_neighborhood(int v, int ta, int tb, int tc, int **adj, const int *deg) {
-    const int *av = adj[v];
-    int dv = deg[v];
-    int n = 0;
-    if (ta == v || sorted_contains(av, dv, ta))
-        n++;
-    if (tb == v || sorted_contains(av, dv, tb))
-        n++;
-    if (tc == v || sorted_contains(av, dv, tc))
-        n++;
-    return n;
-}
+/*
+ * Matrizes K×K (inter_edges, cross_triangles, cross_triangle_cut_edges). Desligadas só pelo estudo
+ * Leiden-twins (DEC-041), que parte de K = n e não usa insularidade nem A5. Default: ligadas.
+ */
+static int g_pair_matrices = 1;
 
+void graph_stats_set_pair_matrices(int on) { g_pair_matrices = on ? 1 : 0; }
+
+/* |{ta,tb,tc} ∩ N[v]| — vértices do triângulo na vizinhança fechada de v. */
 /*
  * tvk[x][ck] += sign·|T ∩ N[x]| para todo x, com T = {tu,tv,tw}.
  * Como |T ∩ N[x]| = Σ_{a∈T} [x = a ou x ∈ N(a)], basta somar sign em a e em cada vizinho de a:
@@ -183,7 +178,8 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
 
     for (int c = 0; c < C; c++) {
         internal_tri[c] = 0;
-        memset(cross_tri[c], 0, (size_t)C * sizeof(long));
+        if (cross_tri)
+            memset(cross_tri[c], 0, (size_t)C * sizeof(long));
     }
     const int own_tvk = own_triangle_tvk(attractivity);
 
@@ -240,16 +236,14 @@ static void count_partition_triangles(int n, int **adj, const int *deg, const Pa
                         j1 = cu;
                         singleton = u;
                     }
-                    cross_tri[k2][j1]++;
-                    cross_tri[j1][k2]++;
+                    if (cross_tri) {
+                        cross_tri[k2][j1]++;
+                        cross_tri[j1][k2]++;
+                    }
 
                     /* A3: T={singleton}∪C_k2 com |T∩C_k2|=2 → contribui só em t_{singleton,k2}. */
-                    if (attractivity == ATTRACTIVITY_A3) {
-                        int overlap =
-                            tri_vertices_in_closed_neighborhood(singleton, u, v, w, adj, deg);
-                        if (overlap > 0)
-                            tvk_row_add(&tvk[singleton], k2, (double)overlap);
-                    }
+                    if (attractivity == ATTRACTIVITY_A3)
+                        tvk_row_add(&tvk[singleton], k2, 3.0); /* |T ∩ N[singleton]| = 3 (DEC-039) */
                 }
             }
         }
@@ -349,7 +343,10 @@ void graph_stats_workspace_init(GraphStatsWorkspace *w, int n, int max_deg) {
     w->bfs_members = malloc((size_t)n * sizeof(int));
     w->bfs_dist = malloc((size_t)n * sizeof(int));
     w->bfs_queue = malloc((size_t)n * sizeof(int));
-    if (!w->tri_per_nbr || !w->dirty_mark || !w->dirty_list || !w->bfs_members || !w->bfs_dist || !w->bfs_queue) {
+    w->tvk_coef = calloc((size_t)(n > 0 ? n : 1), sizeof(double));
+    w->tvk_touch = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+    if (!w->tri_per_nbr || !w->dirty_mark || !w->dirty_list || !w->bfs_members || !w->bfs_dist || !w->bfs_queue ||
+        !w->tvk_coef || !w->tvk_touch) {
         fprintf(stderr, "graph_stats_workspace_init: falha ao alocar.\n");
         exit(1);
     }
@@ -363,7 +360,48 @@ void graph_stats_workspace_free(GraphStatsWorkspace *w) {
     free(w->bfs_members);
     free(w->bfs_dist);
     free(w->bfs_queue);
+    free(w->tri_off);
+    free(w->tri_ij);
+    free(w->tvk_coef);
+    free(w->tvk_touch);
     memset(w, 0, sizeof(*w));
+}
+
+void graph_stats_workspace_build_triangles(GraphStatsWorkspace *w, int n, int **adj, const int *deg) {
+
+    long *off = malloc((size_t)(n + 1) * sizeof(long));
+    if (!off) {
+        fprintf(stderr, "graph_stats_workspace_build_triangles: falha ao alocar.\n");
+        exit(1);
+    }
+    /* 1.ª passagem: conta; 2.ª: preenche na mesma ordem (i crescente, depois j crescente). */
+    off[0] = 0;
+    for (int v = 0; v < n; v++) {
+        long c = 0;
+        for (int i = 0; i < deg[v]; i++)
+            for (int j = i + 1; j < deg[v]; j++)
+                c += sorted_contains(adj[adj[v][i]], deg[adj[v][i]], adj[v][j]);
+        off[v + 1] = off[v] + c;
+    }
+    int *ij = malloc((size_t)(off[n] > 0 ? 2 * off[n] : 2) * sizeof(int));
+    if (!ij) {
+        fprintf(stderr, "graph_stats_workspace_build_triangles: falha ao alocar %ld triângulos.\n", off[n]);
+        exit(1);
+    }
+    for (int v = 0; v < n; v++) {
+        long k = off[v];
+        for (int i = 0; i < deg[v]; i++)
+            for (int j = i + 1; j < deg[v]; j++)
+                if (sorted_contains(adj[adj[v][i]], deg[adj[v][i]], adj[v][j])) {
+                    ij[2 * k] = i;
+                    ij[2 * k + 1] = j;
+                    k++;
+                }
+    }
+    free(w->tri_off);
+    free(w->tri_ij);
+    w->tri_off = off;
+    w->tri_ij = ij;
 }
 
 void graph_stats_workspace_reset_diag(GraphStatsWorkspace *w) {
@@ -458,15 +496,23 @@ static void apply_cross_triangle_delta(GraphStats *s, GraphStatsWorkspace *w, in
         singleton = tu;
     }
 
-    s->cross_triangles[k2][j1] += (long)sign;
-    s->cross_triangles[j1][k2] += (long)sign;
+    if (s->cross_triangles) {
+        s->cross_triangles[k2][j1] += (long)sign;
+        s->cross_triangles[j1][k2] += (long)sign;
+    }
 
+    /*
+     * A3: |T ∩ N[singleton]| = 3 sempre, porque singleton ∈ T e T é triângulo (os outros dois são vizinhos
+     * dele). Antes calculado com três buscas binárias (DEC-039).
+     */
+    (void)adj;
+    (void)deg;
+    (void)tu;
+    (void)tv;
+    (void)tw;
     if (s->attractivity == ATTRACTIVITY_A3) {
-        int overlap = tri_vertices_in_closed_neighborhood(singleton, tu, tv, tw, adj, deg);
-        if (overlap > 0) {
-            tvk_row_add(&s->tvk[singleton], k2, sign * (double)overlap);
-            mark_eta_dirty(w, singleton);
-        }
+        tvk_row_add(&s->tvk[singleton], k2, sign * 3.0);
+        mark_eta_dirty(w, singleton);
     }
 }
 
@@ -496,7 +542,22 @@ static void delta_triangles_at_vertex(GraphStats *s, GraphStatsWorkspace *w, int
      * A4/A5: no triângulo {v,a,b}, o rótulo de v só entra em o_{a,cv} (par v,b) e o_{b,cv} (par v,a);
      * o_{v,·} depende só dos rótulos de a e b e não muda. Os rótulos de a e b podem ser -1.
      */
-    if (own_tvk) {
+    if (own_tvk && w->tri_off) {
+        for (long k = w->tri_off[v]; k < w->tri_off[v + 1]; k++) {
+            int a = nv[w->tri_ij[2 * k]];
+            int b = nv[w->tri_ij[2 * k + 1]];
+            int ca = p->community[a];
+            int cb = p->community[b];
+            if (cb == cv) {
+                tvk_row_add(&s->tvk[a], cv, sign);
+                mark_eta_dirty(w, a);
+            }
+            if (ca == cv) {
+                tvk_row_add(&s->tvk[b], cv, sign);
+                mark_eta_dirty(w, b);
+            }
+        }
+    } else if (own_tvk) {
         for (int i = 0; i < dv; i++) {
             int a = nv[i];
             int ca = p->community[a];
@@ -523,17 +584,16 @@ static void delta_triangles_at_vertex(GraphStats *s, GraphStatsWorkspace *w, int
     memset(per_nbr, 0, (size_t)dv * sizeof(int));
     long t_int = 0;
 
-    for (int i = 0; i < dv; i++) {
-        int a = nv[i];
-        int ca = p->community[a];
-        if (ca < 0)
-            continue;
-        for (int j = i + 1; j < dv; j++) {
+    if (w->tri_off) {
+        /* M7: só os triângulos de v, na mesma ordem do laço de pares abaixo (DEC-039). */
+        for (long k = w->tri_off[v]; k < w->tri_off[v + 1]; k++) {
+            int i = w->tri_ij[2 * k];
+            int j = w->tri_ij[2 * k + 1];
+            int a = nv[i];
             int b = nv[j];
+            int ca = p->community[a];
             int cb = p->community[b];
-            if (cb < 0)
-                continue;
-            if (!sorted_contains(adj[a], deg[a], b))
+            if (ca < 0 || cb < 0)
                 continue;
             if (ca == cv && cb == cv) {
                 per_nbr[i]++;
@@ -541,6 +601,28 @@ static void delta_triangles_at_vertex(GraphStats *s, GraphStatsWorkspace *w, int
                 t_int++;
             } else {
                 apply_cross_triangle_delta(s, w, adj, deg, v, a, b, cv, ca, cb, sign);
+            }
+        }
+    } else {
+        for (int i = 0; i < dv; i++) {
+            int a = nv[i];
+            int ca = p->community[a];
+            if (ca < 0)
+                continue;
+            for (int j = i + 1; j < dv; j++) {
+                int b = nv[j];
+                int cb = p->community[b];
+                if (cb < 0)
+                    continue;
+                if (!sorted_contains(adj[a], deg[a], b))
+                    continue;
+                if (ca == cv && cb == cv) {
+                    per_nbr[i]++;
+                    per_nbr[j]++;
+                    t_int++;
+                } else {
+                    apply_cross_triangle_delta(s, w, adj, deg, v, a, b, cv, ca, cb, sign);
+                }
             }
         }
     }
@@ -553,25 +635,41 @@ static void delta_triangles_at_vertex(GraphStats *s, GraphStatsWorkspace *w, int
     if (own_tvk)
         return;
 
+    /*
+     * Gargalo 2 (DEC-039): o mesmo x aparece em N[v] e na vizinhança fechada de vários a; soma os deltas
+     * de x em tvk_coef e toca a linha esparsa de x uma vez só. Os deltas são inteiros (exactos em double),
+     * então o valor final de tvk[x][cv] é o mesmo de aplicar um a um.
+     */
     TvkRow *tvk = s->tvk;
+    double *coef = w->tvk_coef;
+    int *touch = w->tvk_touch;
+    int nt = 0;
     double st = sign * (double)t_int;
-    tvk_row_add(&tvk[v], cv, st);
-    mark_eta_dirty(w, v);
-    for (int i = 0; i < dv; i++) {
-        tvk_row_add(&tvk[nv[i]], cv, st);
-        mark_eta_dirty(w, nv[i]);
-    }
-
+#define TVK_ACC(x, d)                \
+    do {                             \
+        int x_ = (x);                \
+        if (coef[x_] == 0.0)         \
+            touch[nt++] = x_;        \
+        coef[x_] += (d);             \
+    } while (0)
+    TVK_ACC(v, st);
+    for (int i = 0; i < dv; i++)
+        TVK_ACC(nv[i], st);
     for (int i = 0; i < dv; i++) {
         if (per_nbr[i] == 0)
             continue;
         int a = nv[i];
         double sa = sign * (double)per_nbr[i];
-        tvk_row_add(&tvk[a], cv, sa);
-        for (int k = 0; k < deg[a]; k++) {
-            tvk_row_add(&tvk[adj[a][k]], cv, sa);
-            mark_eta_dirty(w, adj[a][k]);
-        }
+        TVK_ACC(a, sa);
+        for (int k = 0; k < deg[a]; k++)
+            TVK_ACC(adj[a][k], sa);
+    }
+#undef TVK_ACC
+    for (int i = 0; i < nt; i++) {
+        int x = touch[i];
+        tvk_row_add(&tvk[x], cv, coef[x]);
+        coef[x] = 0.0;
+        mark_eta_dirty(w, x);
     }
 }
 
@@ -611,7 +709,7 @@ static void update_edges_for_vertex_community(GraphStats *s, int **adj, const in
 
         if (c_v == cu)
             s->internal_edges[c_v] += edge_sign;
-        else {
+        else if (s->inter_edges) {
             long before = s->inter_edges[c_v][cu];
             s->inter_edges[c_v][cu] += edge_sign;
             s->inter_edges[cu][c_v] += edge_sign;
@@ -786,6 +884,9 @@ void graph_stats_merge_communities(GraphStats *s, GraphStatsWorkspace *w, int **
 
 /* Matriz C×C nova com as entradas [old_to_new] da antiga; liberta a antiga (old_C linhas). */
 static long **remap_square_matrix(long **old, int old_C, const int *old_to_new, int new_C) {
+
+    if (!old)
+        return NULL; /* modo sem matrizes K×K (graph_stats_set_pair_matrices) */
 
     long **m = malloc((size_t)new_C * sizeof(long *));
     if (!m) {
@@ -971,13 +1072,21 @@ GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, in
     int C = p->num_communities;
 
     long *internal_tri = calloc((size_t)C, sizeof(long));
-    long **cross_tri = malloc((size_t)C * sizeof(long *));
-    long **cross_cut_tri = malloc((size_t)C * sizeof(long *));
-    long **inter_edges = malloc((size_t)C * sizeof(long *));
-    for (int i = 0; i < C; i++) {
-        cross_tri[i] = calloc((size_t)C, sizeof(long));
-        cross_cut_tri[i] = calloc((size_t)C, sizeof(long));
-        inter_edges[i] = calloc((size_t)C, sizeof(long));
+    long **cross_tri = NULL;
+    long **cross_cut_tri = NULL;
+    long **inter_edges = NULL;
+    if (g_pair_matrices) {
+        cross_tri = malloc((size_t)C * sizeof(long *));
+        cross_cut_tri = malloc((size_t)C * sizeof(long *));
+        inter_edges = malloc((size_t)C * sizeof(long *));
+        for (int i = 0; i < C; i++) {
+            cross_tri[i] = calloc((size_t)C, sizeof(long));
+            cross_cut_tri[i] = calloc((size_t)C, sizeof(long));
+            inter_edges[i] = calloc((size_t)C, sizeof(long));
+        }
+    } else if (attractivity == ATTRACTIVITY_A5) {
+        fprintf(stderr, "graph_stats: A5 exige as matrizes K×K (inter_edges).\n");
+        exit(1);
     }
 
     TvkRow *tvk = calloc((size_t)(n > 0 ? n : 1), sizeof(TvkRow));
@@ -988,7 +1097,8 @@ GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, in
 
     count_partition_triangles(n, adj, deg, p, C, internal_tri, cross_tri, tvk,
                               attractivity);
-    count_cut_edges_to_internal_triangle_vertices(n, adj, deg, p, C, cross_cut_tri);
+    if (cross_cut_tri)
+        count_cut_edges_to_internal_triangle_vertices(n, adj, deg, p, C, cross_cut_tri);
 
     long *internal_edges = calloc((size_t)C, sizeof(long));
     long *degree_sum = calloc((size_t)C, sizeof(long));
@@ -1012,7 +1122,7 @@ GraphStats compute_graph_stats_from_graph(int n, const int *pairs, size_t np, in
 
         if (cu == cv)
             internal_edges[cu]++;
-        else {
+        else if (inter_edges) {
             inter_edges[cu][cv]++;
             inter_edges[cv][cu]++;
         }
@@ -1117,7 +1227,7 @@ void free_graph_stats(GraphStats *s) {
         free(s->tvk);
     }
 
-    for (int i = 0; i < s->num_communities; i++) {
+    for (int i = 0; i < s->num_communities && s->inter_edges; i++) {
         free(s->inter_edges[i]);
         free(s->cross_triangles[i]);
         free(s->cross_triangle_cut_edges[i]);

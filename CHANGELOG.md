@@ -2,24 +2,54 @@
 
 Histórico de mudanças do particionador. Entradas anteriores a 2026-10-26 foram reconstruídas a partir do histórico do git (mensagens de commit e diffs). Decisões detalhadas em [docs/decisoes.md](docs/decisoes.md).
 
-## [Não commitado] — Atratividades A4, A5 e A6, em teste (2026-11-03)
+## 2026-12-01 — Organização do repositório
+- DEC-046: `.gitignore` cobre zips, PDFs gerados, intermediários do LaTeX e logs das filas; monografia, resultados agregados e scripts de fila passam a ser versionados.
+- Rodada `arxiv_final`: configuração principal e variante base com refino no OgbnArxiv.
+
+## 2026-11-28 — Integridade em ponto fixo e debate do anel
+- DEC-045: soma da integridade em ponto fixo (`objective.c`); Ω passa a ser função da partição. Regressão 197/198 idênticas (a diferença é um movimento por erro de arredondamento, sem efeito nas métricas).
+- INV-008: limiar de q a partir do qual o Twins prefere pares no anel de K5 (14, contra 24 da modularidade).
+
+## 2026-11-27 — Monografia, escolha da configuração e flags de ablação
+- `monografia/` criada a partir do modelo do curso (DEC-043); configuração principal P1A3I6S3 + Etapa 6 (rodadas `esc_*`).
+- `optim`: `--sem-integridade`, `--sem-atratividade`, `--sem-2core`, `--sem-insularidade` (DEC-044); default inalterado.
+- `tcc.py`: aviso quando o sklearn falta e o AMI/ARI não é calculado.
+- `docs/variantes.md`: corrigido t_{v,k} numa clique para 3·C(n_k,3) (A3).
+
+## 2026-11-04 — Prioridades da reunião com o orientador
+
+- Documentos por prioridade em `docs/prioridades/` (complexidade, escala com ground truth, chute com vértices isolados, Leiden-twins, anéis sem triângulo, paralelismo).
+- Estudo à parte `--leiden-twins` / `--leiden-twins-filtro` / `--semente=N` (`leiden_twins.c`, DEC-041): Leiden com twins como qualidade no lugar das Etapas 2–6. Não muda o método.
+- `graph_stats_set_pair_matrices(0)`: construção sem as matrizes K×K, usada pelo Leiden-twins e pela avaliação final do `optim`/`sim` (exceto A5). Partições e métricas idênticas (DEC-041).
+- `tcc.py gerar-anel` e `tcc.py gerar-lfr`; grupos `aneis_st` e `lfr_escala` (DEC-042).
+
+## 2026-11-04 — Etapa 6 opcional: refino por twins
+
+- `--refino` (R1, DEC-040): depois do ciclo 3↔4, divide comunidades em subcomunidades e move-as inteiras (para comunidade nova ou vizinha) quando o twins melhora; intercalada com a Etapa 3. Default desligado; sem a flag, partições idênticas. P1A3I4S3: AMI médio nos 7 reais 0,494 → 0,504 (7/7), 8 principais 0,609 → 0,622, anéis com I6 inalterados; ~2× o tempo. Investigação em INV-006.
+- `--refino-fusao` (R2): R1 + fusão de comunidades inteiras por twins. Rejeitada (anéis com I6: 0,995 → 0,818).
+
+## 2026-11-03 — M7 e agregação do delta de `tvk`
+
+- Triângulos de cada vértice pré-computados (M7) e delta de `tvk` agregado por vértice; peso 3 constante dos triângulos quase contidos de A3 (DEC-039). Partições idênticas; P1A3I4S3 1,6–4,6× mais rápida (AmazonComputers 1.937 → 418 s), A4/A6 até 22× (748 → 34 s).
+
+## 2026-11-03 — Atratividades A4, A5 e A6, em teste
 
 - A6: η de A2 (ranking) com o t_{v,k} de triângulos próprios de A4 (DEC-038).
 
 - A4: t_{v,k} só com triângulos que contêm v; η de A1. A5: fração própria menos vol_k/vol(R_k), com R_k = C_k e as comunidades adjacentes (DEC-038). A1–A3 e o default inalterados.
 
-## [Não commitado] — Atratividades candidatas, só avaliação (2026-11-03)
+## 2026-11-03 — Atratividades candidatas, só avaliação
 
 - `sim --tau-alt` imprime τ e twins de atratividades candidatas com triângulos próprios e/ou termo nulo (`tau_alt.c`). Só avaliação: o `optim` não usa, e a saída do `sim` sem a flag não muda. Investigação em `docs/investigacoes.md` (INV-003, INV-004).
 
-## [Não commitado] — S3, M6 default e insularidades I4–I6 (2026-11-03)
+## 2026-11-03 — S3, M6 default e insularidades I4–I6
 
 - Integridade S3 = 2m_k/vol_k − vol_k/2m (DEC-035).
 - M6 passa a ser o default; `--cand-todas` reproduz o comportamento anterior (DEC-036).
 - Insularidades I4 (termo nulo), I5 (ganho de S3) e I6 (termo nulo com triângulo cruzado) (DEC-037). Nos grafos reais grandes, K cai de centenas para 11–50 e o AMI sobe de 0,05 a 0,14; LastFMAsia supera o Leiden.
 - Investigação em `docs/investigacoes.md` (INV-002). `tcc.py` aceita S3 e I4–I6.
 
-## [Não commitado] — τ incremental, `tvk` esparso, heaps, M6 e grafos reais grandes (2026-11-03)
+## 2026-11-03 — τ incremental, `tvk` esparso, heaps, M6 e grafos reais grandes
 
 - τ mantido incrementalmente em ponto fixo (DEC-032). Muda só desempates exatos em A2; LFR com n = 4.000 cai de 423 s para 1,2 s.
 - `tvk` esparso, heaps com o mesmo desempate e índice de membros dinâmico (DEC-033). Partições idênticas.
@@ -27,11 +57,11 @@ Histórico de mudanças do particionador. Entradas anteriores a 2026-10-26 foram
 - `scripts/tcc.py run --optim-args=…` e `scripts/run_sota_baselines.py --grafos/--csv/--sem-tex/--sim-baselines=…`.
 - Primeira rodada nos grafos reais grandes (DEC-031) contra os SOTA: `experiments/sota_reais_grandes.csv`. Investigação da fragmentação em `docs/investigacoes.md` (INV-001).
 
-## [Não commitado] — `tvk` agregado por vértice (2026-11-03)
+## 2026-11-03 — `tvk` agregado por vértice
 
 - `delta_triangles_at_vertex` agrega a atualização de `tvk` de todos os triângulos internos de v: O(d_v + Σ_a d_a) em vez de O(t_v·Δ) (DEC-030). Partições idênticas; S2 1,5–2,2× mais rápido nos grafos grandes. Detalhes em [docs/desempenho.md](docs/desempenho.md).
 
-## [Não commitado] — otimizações das estatísticas incrementais (2026-11-02)
+## 2026-11-02 — otimizações das estatísticas incrementais
 
 Sem mudança de resultados (partições idênticas em todas as rodadas de verificação). Detalhes e ganhos em [docs/desempenho.md](docs/desempenho.md).
 
@@ -42,14 +72,14 @@ Sem mudança de resultados (partições idênticas em todas as rodadas de verifi
 - `make asan`: `graph_stats_assert_matches_rebuild` compara todos os campos por igualdade exata.
 - Ganho em S2: 4,2–8,2× em Email-Eu-core e 11,5–20,9× em Polblogs.
 
-## [Não commitado] — scripts de teste unificados (2026-10-26)
+## 2026-10-26 — scripts de teste unificados
 
 - Novo `scripts/tcc.py` (`run`, `compare`, `list`, `resumo`): rodadas em `results/<rodada>/<P?A?I?S?>/<grafo>/` com `manifest.json` e `summary.csv` (DEC-024, DEC-025).
 - Removidos (arquivados em `results/legado_arquivo/`): `run_optim_plots.sh`, `run_tests_matrix.sh`, `run_matrix_rerun_compare.sh`, `scripts/run_matrix_s2.sh`, `scripts/snapshot_matrix_metrics.py`, `scripts/compare_matrix_snapshots.py`, `scripts/regression_check.sh`.
 - Pastas `Tests*` migradas para rodadas `legado_*`; `Tests/<grafo>/` passa a conter só dados (DEC-026).
 - SOTA: `run_sota_baselines.py`, `generate_comparacao_sota_md.py`, `ensure_sota_extras.sh` e `run_sota_compare.sh` leem o nosso método de uma rodada (`--rodada`, default `legado_fast_S1`) (DEC-027).
 
-## [Não commitado] — organização do repositório (2026-10-26)
+## 2026-10-26 — organização do repositório
 
 Sem mudança de resultados: 648 execuções (18 grafos × 36 combinações de variantes) idênticas byte a byte à versão anterior (DEC-015).
 
@@ -71,7 +101,7 @@ Sem mudança de resultados: 648 execuções (18 grafos × 36 combinações de va
 - Documentação reorganizada em `docs/` (DEC-022): `algoritmo.md`, `arquitetura.md`, `variantes.md`, `experimentos.md`, `decisoes.md`, `grafos_de_teste.md`, pseudocódigo.
 - `requirements.txt` (DEC-023).
 
-## [Não commitado] — trabalho anterior a 2026-10-26
+## Trabalho anterior a 2026-10-26
 
 Presente na árvore de trabalho no início da organização, sem commit:
 - Variantes de integridade **S1/S2** (`--S1|--S2`) e de partição inicial **P1/P2** (`--P1|--P2`).

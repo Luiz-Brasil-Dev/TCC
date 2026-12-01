@@ -149,14 +149,22 @@ static double integrity(GraphStats *s, Partition *p) {
     if (n <= 0)
         return 0.0;
 
-    double sigma = 0.0;
+    /*
+     * Soma em ponto fixo (escala 2^-ETA_FIXED_BITS), como a dos engajamentos (DEC-045): cada parcela
+     * n_k·σ_k é função só do conteúdo de C_k, e a soma inteira é exata e independente da ordem dos
+     * rótulos. Assim σ, e portanto Ω, é função da partição, não da rotulagem (Proposição de terminação
+     * da Etapa 6/refino na monografia). |Σ| ≤ n·2^40 cabe em long long para n < 8·10^6.
+     */
+    long long sigma_fixed = 0;
 
     for (int k = 0; k < num_communities; k++) {
         int nk = s->community_size[k];
-        sigma += nk * community_integrity_k(s, k);
+        if (nk <= 0)
+            continue;
+        sigma_fixed += llround(ldexp((double)nk * community_integrity_k(s, k), ETA_FIXED_BITS));
     }
 
-    return sigma / (double)n;
+    return ldexp((double)sigma_fixed, -ETA_FIXED_BITS) / (double)n;
 }
 
 /*

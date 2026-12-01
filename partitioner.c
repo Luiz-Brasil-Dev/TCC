@@ -14,6 +14,7 @@
  *        3) refino de bordas por twins, restrito às comunidades afetadas;
  *        4) fusões sequenciais pelo filtro de insularidade (I1/I2/I3).
  *      Continua enquanto houver migração (Etapa 3) ou fusão (Etapa 4).
+ *   6) Opcional (--refino, DEC-040): divisão e movimento de blocos por twins, intercalada com a Etapa 3.
  *   5) Etapa final: vértices fora do 2-core recebem a comunidade que maximiza twins.
  */
 
@@ -29,6 +30,7 @@
 #include "graph_load.h"
 #include "objective.h"
 #include "util.h"
+#include "leiden_twins.h"
 
 /* Grafo já carregado em partition_by_triangles — evita reler arestas em cada métrica. */
 typedef struct {
@@ -41,7 +43,17 @@ typedef struct {
     InsularityVariant insularity;
     IntegrityVariant integrity;
     int neighbor_candidates; /* M6: Etapas 2 e 5 só com comunidades de vizinhos */
+    int refine;              /* R1: Etapa 6 (DEC-040) */
 } GraphCache;
+
+/*
+ * Ablação do objetivo (DEC-044): bit 1 = σ ≡ 1, bit 2 = τ ≡ 1. Variável de arquivo porque
+ * eval_objective_live é o único ponto em que o particionador forma Ω = σ·τ; definida no início de
+ * partition_by_triangles e zerada no fim (o particionador não é reentrante).
+ */
+#define ABL_NO_INTEGRITY 1
+#define ABL_NO_ATTRACTIVITY 2
+static int g_objective_ablation = 0;
 
 /*
  * Heap mínimo de chaves (a, b, v), comparadas lexicograficamente. Usado com remoção preguiçosa:
@@ -279,6 +291,10 @@ static int pop_max_tri_alive(KeyHeap *heap, const int *tri_count, const unsigned
 static void eval_objective_live(GraphStats *live, Partition *p, double *out_sigma, double *out_tau, double *out_twins) {
 
     objective_metrics(live, p, out_sigma, out_tau);
+    if (g_objective_ablation & ABL_NO_INTEGRITY)
+        *out_sigma = 1.0;
+    if (g_objective_ablation & ABL_NO_ATTRACTIVITY)
+        *out_tau = 1.0;
     if (out_twins)
         *out_twins = *out_sigma * *out_tau;
 }
@@ -1349,6 +1365,512 @@ static int refine_border_twins(GraphCache *gc, GraphStats *live, GraphStatsWorks
     return changed_any;
 }
 
+/*
+ * ---------- Etapa 6 (R1, DEC-040): refino por twins com divisão e movimento de blocos ----------
+ *
+ * As Etapas 3↔4 só movem um vértice de cada vez ou fundem comunidades inteiras; uma fusão nunca é
+ * desfeita e um bloco coeso dentro de uma comunidade não sai vértice a vértice (cada saída isolada
+ * piora o objetivo). A Etapa 6 dá ao método a operação que falta, inspirada no refinamento do Leiden
+ * mas guiada pelo próprio twins:
+ *   1) cada comunidade C é decomposta em subcomunidades: fragmentos pelo fecho triangular guloso (P1)
+ *      no subgrafo induzido por C, depois aglomerados pelo critério da I4 calculado dentro de C
+ *      (2m_C·e(i,j) > vol_i·vol_j, volumes de grau induzido);
+ *   2) para cada subcomunidade S (|S| ≥ 2) testa-se mover S inteira para uma comunidade nova
+ *      (divisão) ou para cada comunidade vizinha de S; testa-se também dividir C em todas as
+ *      subcomunidades de uma vez. Aplica-se o teste de maior twins, se for maior que o atual;
+ *   3) depois de uma passagem por todas as comunidades, Etapa 3 (vértices) e nova passagem, até não
+ *      haver melhoria (≤ 32 passagens).
+ * Nunca funde duas comunidades inteiras (a maior subcomunidade de C fica em C), logo não reabre o
+ * limite de resolução que a I6 evita. Comunidades novas usam rótulos vazios reservados; no fim da
+ * passagem os vazios são removidos (compactação).
+ */
+
+#define REFINE_MAX_PASSES 32
+#define REFINE_MAX_SPLIT_PARTS 16
+
+typedef struct {
+    int *members;          /* [n] membros da comunidade corrente */
+    int *tri;              /* [n] triângulos no subgrafo vivo (gulosa) */
+    unsigned char *alive;  /* [n] */
+    int *frag;             /* [n] raiz do fragmento de cada membro */
+    int *next;             /* [n] lista ligada de membros por fragmento (-1 = fim) */
+    int *head, *tail;      /* [n] por raiz */
+    int *fsize;            /* [n] por raiz */
+    long *fvol;            /* [n] por raiz: soma dos graus induzidos */
+    long *acc;             /* [n] arestas para o fragmento j (por raiz) */
+    int *touch;            /* [n] raízes tocadas em acc */
+    int *roots;            /* [n] raízes vivas */
+    int *closure;          /* [n] */
+    int *dest;             /* [n] comunidades destino candidatas */
+    unsigned *dmark;       /* [dcap] marca de destino por geração */
+    unsigned dgen;
+    int dcap;
+    int *spare;            /* [dcap] pilha de rótulos vazios reservados */
+    int n_spare;
+    KeyHeap heap;
+} RefineBuf;
+
+typedef struct {
+    long splits;      /* subcomunidade → comunidade nova */
+    long split_all;   /* comunidade dividida em todas as subcomunidades */
+    long block_moves; /* subcomunidade → comunidade vizinha */
+    long merges;      /* R2: comunidade inteira → comunidade vizinha */
+    long trials;
+    int passes;
+} RefineDiag;
+
+static void refine_buf_init(RefineBuf *b, int n) {
+
+    memset(b, 0, sizeof(*b));
+    b->dcap = n + REFINE_MAX_SPLIT_PARTS + 2;
+    b->members = malloc((size_t)n * sizeof(int));
+    b->tri = calloc((size_t)n, sizeof(int));
+    b->alive = calloc((size_t)n, 1);
+    b->frag = malloc((size_t)n * sizeof(int));
+    b->next = malloc((size_t)n * sizeof(int));
+    b->head = malloc((size_t)n * sizeof(int));
+    b->tail = malloc((size_t)n * sizeof(int));
+    b->fsize = calloc((size_t)n, sizeof(int));
+    b->fvol = calloc((size_t)n, sizeof(long));
+    b->acc = calloc((size_t)n, sizeof(long));
+    b->touch = malloc((size_t)n * sizeof(int));
+    b->roots = malloc((size_t)n * sizeof(int));
+    b->closure = malloc((size_t)n * sizeof(int));
+    b->dest = malloc((size_t)b->dcap * sizeof(int));
+    b->dmark = calloc((size_t)b->dcap, sizeof(unsigned));
+    b->spare = malloc((size_t)b->dcap * sizeof(int));
+    if (!b->members || !b->tri || !b->alive || !b->frag || !b->next || !b->head || !b->tail || !b->fsize ||
+        !b->fvol || !b->acc || !b->touch || !b->roots || !b->closure || !b->dest || !b->dmark || !b->spare) {
+        fprintf(stderr, "refine_buf_init: falha ao alocar.\n");
+        exit(1);
+    }
+}
+
+static void refine_buf_free(RefineBuf *b) {
+
+    free(b->members);
+    free(b->tri);
+    free(b->alive);
+    free(b->frag);
+    free(b->next);
+    free(b->head);
+    free(b->tail);
+    free(b->fsize);
+    free(b->fvol);
+    free(b->acc);
+    free(b->touch);
+    free(b->roots);
+    free(b->closure);
+    free(b->dest);
+    free(b->dmark);
+    free(b->spare);
+    free(b->heap.e);
+}
+
+/* Acrescenta k rótulos vazios no fim (stats reindexadas pela identidade) e empilha-os como reservas. */
+static void refine_grow_slots(GraphStats *live, GraphStatsWorkspace *ws, int **adj, const int *deg, Partition *p,
+                              RefineBuf *b, int k) {
+
+    int C = p->num_communities;
+    if (C + k > b->dcap) {
+        fprintf(stderr, "refine_grow_slots: capacidade de rótulos excedida.\n");
+        exit(1);
+    }
+    int *map = malloc((size_t)(C > 0 ? C : 1) * sizeof(int));
+    for (int c = 0; c < C; c++)
+        map[c] = c;
+    p->num_communities = C + k;
+    graph_stats_compact_labels(live, ws, adj, deg, p, map, C + k, NULL);
+    free(map);
+    for (int i = k - 1; i >= 0; i--)
+        b->spare[b->n_spare++] = C + i;
+}
+
+/* Une o fragmento r ao fragmento j (lista de r anexada à de j). */
+static void refine_frag_union(RefineBuf *b, int r, int j) {
+
+    for (int x = b->head[r]; x >= 0; x = b->next[x])
+        b->frag[x] = j;
+    b->next[b->tail[j]] = b->head[r];
+    b->tail[j] = b->tail[r];
+    b->fsize[j] += b->fsize[r];
+    b->fvol[j] += b->fvol[r];
+    b->fsize[r] = 0;
+    b->fvol[r] = 0;
+}
+
+/* qsort sem contexto (C11): tamanhos dos fragmentos da comunidade corrente. */
+static const int *refine_sort_fsize;
+static int cmp_root_size_asc(const void *x, const void *y);
+
+/*
+ * Decompõe a comunidade c (membros em b->members[0..nc)) em subcomunidades. Devolve o número de
+ * subcomunidades; as raízes ficam em b->roots e cada membro aponta para a sua em b->frag.
+ */
+static int refine_subcommunities(GraphStatsWorkspace *ws, int **adj, const int *deg, const Partition *p, int c,
+                                 RefineBuf *b, int nc) {
+
+    const int *comm = p->community;
+
+    /* 1) Fragmentos pelo fecho triangular guloso restrito a C (mesma regra da P1). */
+    b->heap.len = 0;
+    for (int i = 0; i < nc; i++) {
+        int v = b->members[i];
+        int cnt = 0;
+        for (long k = ws->tri_off[v]; k < ws->tri_off[v + 1]; k++) {
+            int a = adj[v][ws->tri_ij[2 * k]];
+            int z = adj[v][ws->tri_ij[2 * k + 1]];
+            cnt += comm[a] == c && comm[z] == c;
+        }
+        b->tri[v] = cnt;
+        b->alive[v] = 1;
+        b->frag[v] = -1;
+        if (cnt > 0)
+            heap_push(&b->heap, -cnt, 0, v);
+    }
+
+    for (;;) {
+        int u = pop_max_tri_alive(&b->heap, b->tri, b->alive);
+        if (u < 0)
+            break;
+        int len = 0;
+        b->closure[len++] = u;
+        b->frag[u] = u;
+        for (long k = ws->tri_off[u]; k < ws->tri_off[u + 1]; k++) {
+            int a = adj[u][ws->tri_ij[2 * k]];
+            int z = adj[u][ws->tri_ij[2 * k + 1]];
+            if (comm[a] != c || comm[z] != c || !b->alive[a] || !b->alive[z])
+                continue;
+            if (b->frag[a] < 0) {
+                b->frag[a] = u;
+                b->closure[len++] = a;
+            }
+            if (b->frag[z] < 0) {
+                b->frag[z] = u;
+                b->closure[len++] = z;
+            }
+        }
+        for (int i = 0; i < len; i++) {
+            int x = b->closure[i];
+            b->alive[x] = 0;
+            for (long k = ws->tri_off[x]; k < ws->tri_off[x + 1]; k++) {
+                int a = adj[x][ws->tri_ij[2 * k]];
+                int z = adj[x][ws->tri_ij[2 * k + 1]];
+                if (comm[a] != c || comm[z] != c || !b->alive[a] || !b->alive[z])
+                    continue;
+                b->tri[a]--;
+                b->tri[z]--;
+                if (b->tri[a] > 0)
+                    heap_push(&b->heap, -b->tri[a], 0, a);
+                if (b->tri[z] > 0)
+                    heap_push(&b->heap, -b->tri[z], 0, z);
+            }
+        }
+    }
+
+    /* Sem triângulo dentro de C: fragmento unitário. Monta listas, tamanhos e volumes induzidos. */
+    for (int i = 0; i < nc; i++) {
+        int v = b->members[i];
+        b->alive[v] = 0;
+        if (b->frag[v] < 0)
+            b->frag[v] = v;
+        b->head[v] = -1;
+        b->fsize[v] = 0;
+        b->fvol[v] = 0;
+    }
+    long two_mc = 0;
+    for (int i = 0; i < nc; i++) {
+        int v = b->members[i];
+        int r = b->frag[v];
+        long dv = 0;
+        for (int j = 0; j < deg[v]; j++)
+            dv += comm[adj[v][j]] == c;
+        two_mc += dv;
+        b->next[v] = -1;
+        if (b->head[r] < 0)
+            b->head[r] = v;
+        else
+            b->next[b->tail[r]] = v;
+        b->tail[r] = v;
+        b->fsize[r]++;
+        b->fvol[r] += dv;
+    }
+
+    /* 2) Aglomeração pelo critério da I4 dentro de C: funde com o fragmento vizinho de maior excesso. */
+    for (int pass = 0; pass < 64; pass++) {
+        int nr = 0;
+        for (int i = 0; i < nc; i++) {
+            int v = b->members[i];
+            if (b->frag[v] == v)
+                b->roots[nr++] = v;
+        }
+        if (nr <= 1)
+            break;
+        refine_sort_fsize = b->fsize;
+        qsort(b->roots, (size_t)nr, sizeof(int), cmp_root_size_asc);
+        int merged = 0;
+        for (int ri = 0; ri < nr; ri++) {
+            int r = b->roots[ri];
+            if (b->fsize[r] == 0)
+                continue;
+            int nt = 0;
+            for (int x = b->head[r]; x >= 0; x = b->next[x]) {
+                for (int j = 0; j < deg[x]; j++) {
+                    int y = adj[x][j];
+                    if (comm[y] != c)
+                        continue;
+                    int fy = b->frag[y];
+                    if (fy == r)
+                        continue;
+                    if (b->acc[fy] == 0)
+                        b->touch[nt++] = fy;
+                    b->acc[fy]++;
+                }
+            }
+            int best = -1;
+            long long best_gain = 0;
+            for (int t = 0; t < nt; t++) {
+                int j = b->touch[t];
+                long long gain = (long long)two_mc * b->acc[j] - (long long)b->fvol[r] * b->fvol[j];
+                if (gain > best_gain || (gain == best_gain && best >= 0 && j < best)) {
+                    best_gain = gain;
+                    best = j;
+                }
+                b->acc[j] = 0;
+            }
+            if (best >= 0) {
+                refine_frag_union(b, r, best);
+                merged = 1;
+            }
+        }
+        if (!merged)
+            break;
+    }
+
+    int nr = 0;
+    for (int i = 0; i < nc; i++) {
+        int v = b->members[i];
+        if (b->frag[v] == v)
+            b->roots[nr++] = v;
+    }
+    return nr;
+}
+
+static int cmp_root_size_asc(const void *x, const void *y) {
+    const int *fsize = refine_sort_fsize;
+    int a = *(const int *)x;
+    int bb = *(const int *)y;
+    if (fsize[a] != fsize[bb])
+        return fsize[a] < fsize[bb] ? -1 : 1;
+    return (a > bb) - (a < bb);
+}
+
+static void refine_move_block(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *ws, Partition *p,
+                              const RefineBuf *b, int root, int to) {
+    for (int x = b->head[root]; x >= 0; x = b->next[x])
+        graph_stats_move_vertex(live, ws, gc->adj, gc->deg, p, x, to);
+}
+
+/*
+ * Uma passagem da Etapa 6 sobre as comunidades 0..C0-1 (C0 = K no início). Devolve o número de
+ * operações aplicadas.
+ */
+static int refine_twins_pass(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *ws, Partition *p, RefineBuf *b,
+                             RefineDiag *diag) {
+
+    int n = p->n;
+    int C0 = p->num_communities;
+    int applied = 0;
+
+    /* Membros por comunidade (CSR), fotografados no início da passagem. */
+    int *off = calloc((size_t)C0 + 1, sizeof(int));
+    int *mem = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+    for (int v = 0; v < n; v++) {
+        int c = p->community[v];
+        if (c >= 0)
+            off[c + 1]++;
+    }
+    for (int c = 0; c < C0; c++)
+        off[c + 1] += off[c];
+    int *fill = malloc((size_t)(C0 > 0 ? C0 : 1) * sizeof(int));
+    memcpy(fill, off, (size_t)C0 * sizeof(int));
+    for (int v = 0; v < n; v++) {
+        int c = p->community[v];
+        if (c >= 0)
+            mem[fill[c]++] = v;
+    }
+    free(fill);
+
+    double sig, tau, base;
+    eval_objective_live(live, p, &sig, &tau, &base);
+
+    for (int c = 0; c < C0; c++) {
+        /* Membros atuais de c (a fotografia pode ter perdido vértices para blocos movidos antes). */
+        int nc = 0;
+        for (int i = off[c]; i < off[c + 1]; i++)
+            if (p->community[mem[i]] == c)
+                b->members[nc++] = mem[i];
+        if (nc < 4 && gc->refine < 2)
+            continue;
+        if (nc < 2)
+            continue;
+
+        int nr = refine_subcommunities(ws, gc->adj, gc->deg, p, c, b, nc);
+        if (nr <= 1 && gc->refine < 2)
+            continue;
+
+        /* Maior subcomunidade (empate: menor raiz) fica em c. */
+        int largest = -1;
+        int n_parts = 0;
+        for (int i = 0; i < nr; i++) {
+            int r = b->roots[i];
+            if (largest < 0 || b->fsize[r] > b->fsize[largest] ||
+                (b->fsize[r] == b->fsize[largest] && r < largest))
+                largest = r;
+            n_parts += b->fsize[r] >= 2;
+        }
+
+        int need = n_parts > REFINE_MAX_SPLIT_PARTS ? REFINE_MAX_SPLIT_PARTS : n_parts;
+        if (b->n_spare < need)
+            refine_grow_slots(live, ws, gc->adj, gc->deg, p, b, need - b->n_spare);
+
+        double best_val = base;
+        int best_root = -1; /* -2 = dividir em todas */
+        int best_to = -1;
+
+        for (int i = 0; i < nr; i++) {
+            int r = b->roots[i];
+            if (b->fsize[r] < 2)
+                continue;
+
+            /* Destinos: comunidade nova (exceto a maior, equivalente a mover o resto) e vizinhas. */
+            int nd = 0;
+            if (++b->dgen == 0) {
+                memset(b->dmark, 0, (size_t)b->dcap * sizeof(unsigned));
+                b->dgen = 1;
+            }
+            if (r != largest)
+                b->dest[nd++] = b->spare[b->n_spare - 1];
+            for (int x = b->head[r]; x >= 0; x = b->next[x]) {
+                for (int j = 0; j < gc->deg[x]; j++) {
+                    int cy = p->community[gc->adj[x][j]];
+                    if (cy < 0 || cy == c || b->dmark[cy] == b->dgen)
+                        continue;
+                    b->dmark[cy] = b->dgen;
+                    b->dest[nd++] = cy;
+                }
+            }
+            for (int d = 0; d < nd; d++) {
+                int to = b->dest[d];
+                refine_move_block(gc, live, ws, p, b, r, to);
+                double s1, t1, tw;
+                eval_objective_live(live, p, &s1, &t1, &tw);
+                refine_move_block(gc, live, ws, p, b, r, c);
+                diag->trials++;
+                if (tw > best_val) {
+                    best_val = tw;
+                    best_root = r;
+                    best_to = to;
+                }
+            }
+        }
+
+        /* Divisão completa: cada subcomunidade (|S| ≥ 2, exceto a maior) numa comunidade nova. */
+        if (n_parts >= 3 && n_parts <= REFINE_MAX_SPLIT_PARTS + 1) {
+            int used = 0;
+            for (int i = 0; i < nr; i++) {
+                int r = b->roots[i];
+                if (r == largest || b->fsize[r] < 2)
+                    continue;
+                refine_move_block(gc, live, ws, p, b, r, b->spare[b->n_spare - 1 - used]);
+                used++;
+            }
+            double s1, t1, tw;
+            eval_objective_live(live, p, &s1, &t1, &tw);
+            for (int i = 0; i < nr; i++) {
+                int r = b->roots[i];
+                if (r == largest || b->fsize[r] < 2)
+                    continue;
+                refine_move_block(gc, live, ws, p, b, r, c);
+            }
+            diag->trials++;
+            if (tw > best_val) {
+                best_val = tw;
+                best_root = -2;
+                best_to = -1;
+            }
+        }
+
+        if (best_root == -1)
+            continue;
+
+        if (best_root == -2) {
+            for (int i = 0; i < nr; i++) {
+                int r = b->roots[i];
+                if (r == largest || b->fsize[r] < 2)
+                    continue;
+                refine_move_block(gc, live, ws, p, b, r, b->spare[--b->n_spare]);
+            }
+            diag->split_all++;
+        } else {
+            int is_new = b->n_spare > 0 && best_to == b->spare[b->n_spare - 1];
+            int whole = b->fsize[best_root] == nc;
+            refine_move_block(gc, live, ws, p, b, best_root, best_to);
+            if (is_new) {
+                b->n_spare--;
+                diag->splits++;
+            } else if (whole) {
+                diag->merges++;
+            } else {
+                diag->block_moves++;
+            }
+        }
+        eval_objective_live(live, p, &sig, &tau, &base);
+        applied++;
+    }
+
+    free(off);
+    free(mem);
+    return applied;
+}
+
+/* Remove rótulos vazios (reservas e comunidades esvaziadas) e reindexa as stats. */
+static void refine_compact(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *ws, Partition *p, RefineBuf *b) {
+
+    int C = p->num_communities;
+    int *old_to_new = malloc((size_t)(C > 0 ? C : 1) * sizeof(int));
+    relabel_compact_map(p, old_to_new);
+    graph_stats_compact_labels(live, ws, gc->adj, gc->deg, p, old_to_new, p->num_communities, NULL);
+    free(old_to_new);
+    b->n_spare = 0;
+}
+
+/* Etapa 6 completa: passagens de blocos intercaladas com a Etapa 3, até não haver melhoria. */
+static void refine_twins_stage(GraphCache *gc, GraphStats *live, GraphStatsWorkspace *ws, Partition *p, int n,
+                               int **adj, int *deg, unsigned char *excluded_2core, RefineDiag *diag) {
+
+    RefineBuf b;
+    refine_buf_init(&b, n);
+    memset(diag, 0, sizeof(*diag));
+
+    for (int pass = 0; pass < REFINE_MAX_PASSES; pass++) {
+        int applied = refine_twins_pass(gc, live, ws, p, &b, diag);
+        diag->passes = pass + 1;
+        refine_compact(gc, live, ws, p, &b);
+        if (getenv("GRAPH_STATS_SELF_CHECK"))
+            graph_stats_self_check_objective(live, adj, deg, gc->pairs, gc->np, p, 1e-9);
+        if (applied == 0)
+            break;
+        unsigned char *aff = malloc((size_t)p->num_communities);
+        affected_mark_all(aff, p->num_communities);
+        refine_border_twins(gc, live, ws, p, n, adj, deg, excluded_2core, aff, NULL, 1000 + pass);
+        free(aff);
+        refine_compact(gc, live, ws, p, &b);
+    }
+
+    refine_buf_free(&b);
+}
+
 /* Cada linha: índice denso do vértice e comunidade ("v c"). */
 
 void save_partition(const char *filename, const Partition *p) {
@@ -1465,6 +1987,8 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     const PartitionerOptions *opts = opts_in ? opts_in : &default_opts;
     const char *output_dir = opts->output_dir;
     int debug = opts->debug;
+    g_objective_ablation = (opts->no_integrity ? ABL_NO_INTEGRITY : 0) |
+                           (opts->no_attractivity ? ABL_NO_ATTRACTIVITY : 0);
 
     int n_raw;
     int *pairs;
@@ -1482,6 +2006,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         p.num_communities = 0;
         free(pairs);
         free(vertex_orig_ids);
+        g_objective_ablation = 0;
         return p;
     }
 
@@ -1505,6 +2030,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
             max_deg = deg[i];
     }
     graph_stats_workspace_init(&ws, n, max_deg);
+    graph_stats_workspace_build_triangles(&ws, n, adj, deg); /* M7 (DEC-039) */
 
     GraphCache gc;
     gc.n = n;
@@ -1516,6 +2042,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     gc.insularity = opts->insularity;
     gc.integrity = opts->integrity;
     gc.neighbor_candidates = opts->neighbor_candidates;
+    gc.refine = opts->refine;
 
     int *tri_count = malloc((size_t)n * sizeof(int));
     count_triangle_incidence(n, adj, deg, tri_count);
@@ -1544,7 +2071,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
          */
         unsigned char *in_2core = compute_2core_membership(n, adj, deg);
         for (int v = 0; v < n; v++) {
-            if (in_2core[v])
+            if (in_2core[v] || opts->no_2core)
                 assigned[v] = num_comm++;
         }
         free(in_2core);
@@ -1615,7 +2142,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     /*
      * 2-core: fora do núcleo → rótulo -1 e excluídos de F2–F4; atribuição por twins no fim do pipeline.
      */
-    {
+    if (!opts->no_2core) {
         unsigned char *in_2core = compute_2core_membership(n, adj, deg);
         int n_core = 0;
         for (int v = 0; v < n; v++) {
@@ -1645,6 +2172,56 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         save_partition_in_dir(output_dir, "Fase1.txt", &p, vertex_orig_ids);
     } else if (output_dir) {
         ensure_output_dir(output_dir);
+    }
+
+    /*
+     * Estudo Leiden-twins (DEC-041): substitui as Etapas 2–6. Todo vértice sem rótulo começa isolado;
+     * com P2, todos os vértices (não só os do 2-core) começam isolados. Sem matrizes K×K.
+     */
+    if (opts->leiden) {
+        int K = 0;
+        for (int v = 0; v < n; v++) {
+            if (opts->initial == INITIAL_P2)
+                p.community[v] = -1;
+            if (p.community[v] >= 0 && p.community[v] + 1 > K)
+                K = p.community[v] + 1;
+        }
+        for (int v = 0; v < n; v++) {
+            if (p.community[v] < 0)
+                p.community[v] = K++;
+        }
+        p.num_communities = K;
+        graph_stats_set_pair_matrices(0);
+        GraphStats ls = graph_stats_for_partition(&gc, &p);
+        LeidenTwinsOptions lo = {.filter = opts->leiden == 2, .insularity = opts->insularity,
+                                 .seed = opts->leiden_seed, .max_iterations = 50};
+        LeidenTwinsDiag ld;
+        leiden_twins(n, adj, deg, pairs, np, &ls, &ws, &p, &lo, &ld);
+        if (debug || getenv("PARTITIONER_REFINE_DIAG"))
+            fprintf(stderr,
+                    "  Leiden-twins%s: K inicial %d -> %d | iterações %d | níveis %d | movimentos %ld | "
+                    "fusões no refinamento %ld | testes %ld | vetados pelo filtro %ld | twins %.6f -> %.6f\n",
+                    lo.filter ? " (filtro)" : "", K, p.num_communities, ld.iterations, ld.levels, ld.moves,
+                    ld.refine_merges, ld.trials, ld.filtered, ld.twins_start, ld.twins_end);
+        free_graph_stats(&ls);
+        graph_stats_set_pair_matrices(1);
+        if (output_dir)
+            save_partition_in_dir(output_dir, "partitions.txt", &p, vertex_orig_ids);
+        free(is_orphan);
+        free(excluded_2core);
+        free(tri_count);
+        free(tri_count_initial);
+        free(seeds);
+        free(tri_at_seed);
+        graph_stats_workspace_free(&ws);
+        for (int i = 0; i < n; i++)
+            free(adj[i]);
+        free(adj);
+        free(deg);
+        free(pairs);
+        free(vertex_orig_ids);
+        g_objective_ablation = 0;
+        return p;
     }
 
     GraphStats live = graph_stats_for_partition(&gc, &p);
@@ -1754,8 +2331,10 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
         if (f4_dbg && fase4_round > 1)
             fprintf(f4_dbg, "\n########## Fase 4 — chamada #%d ##########\n", fase4_round);
 
-        merged_count = refine_insularity_community_merges(&p, &gc, &live, &ws, adj, deg, f4_dbg,
-                                                          &merged_communities, &merged_C);
+        merged_count = opts->no_insularity ? 0
+                                           : refine_insularity_community_merges(&p, &gc, &live, &ws, adj, deg,
+                                                                                f4_dbg, &merged_communities,
+                                                                                &merged_C);
         if (merged_count > 0) {
             total_merges += merged_count;
             free(affected_seed);
@@ -1799,6 +2378,21 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     if (guard >= 512 && debug)
         fprintf(stderr,
                 "  Aviso: limite de 512 voltas Etapa 3↔4 — possível não convergência.\n");
+
+    /* Etapa 6 (R1, DEC-040): refino por twins com divisão e movimento de blocos. */
+    if (gc.refine) {
+        RefineDiag rdiag;
+        int k_before = p.num_communities;
+        refine_twins_stage(&gc, &live, &ws, &p, n, adj, deg, excluded_2core, &rdiag);
+        if (debug || getenv("PARTITIONER_REFINE_DIAG"))
+            fprintf(stderr,
+                    "  Etapa 6 (R%d): K %d -> %d | passagens %d | divisões %ld | divisões completas %ld | "
+                    "blocos movidos %ld | fusões %ld | testes %ld\n",
+                    gc.refine, k_before, p.num_communities, rdiag.passes, rdiag.splits, rdiag.split_all, rdiag.block_moves,
+                    rdiag.merges, rdiag.trials);
+        if (debug)
+            print_partitioner_stage("Etapa 6 — Após refino por twins (R1)", &gc, &p, debug);
+    }
 
     /*
      * Fora do 2-core: ainda com community == -1; escolher, entre todas, a comunidade que maximiza twins.
@@ -1849,6 +2443,8 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
     free(deg);
     free(pairs);
     free(vertex_orig_ids);
+
+    g_objective_ablation = 0;
 
     return p;
 }

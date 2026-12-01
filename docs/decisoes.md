@@ -49,7 +49,15 @@ Decisões DEC-001 a DEC-011 foram **registradas retroativamente** em 2026-10-26,
 | [DEC-035](#dec-035) | Integridade S3: fração interna do grau menos a esperada | Vigente |
 | [DEC-036](#dec-036) | M6 passa a ser o default (`--cand-todas` reproduz o anterior) | Vigente |
 | [DEC-037](#dec-037) | Insularidades I4, I5 e I6 (termo nulo, ganho de S3, termo nulo com triângulo) | Vigente |
+| [DEC-039](#dec-039) | M7: triângulos por vértice pré-computados e delta de `tvk` agregado | Vigente |
 | [DEC-038](#dec-038) | Atratividades A4, A5 e A6 (triângulos próprios; com termo regional; por empates) | Em teste |
+| [DEC-040](#dec-040) | Etapa 6 opcional: refino por twins (`--refino`) | Em teste |
+| [DEC-041](#dec-041) | Estudo Leiden-twins (fora do método) e modo sem matrizes K×K | Estudo à parte |
+| [DEC-042](#dec-042) | Geradores `gerar-anel`/`gerar-lfr` e grupos `aneis_st`/`lfr_escala` | Vigente |
+| [DEC-043](#dec-043) | Configuração adotada na monografia e pasta `monografia/` | Vigente |
+| [DEC-044](#dec-044) | Flags de ablação do modelo (`--sem-integridade`, `--sem-atratividade`, `--sem-2core`, `--sem-insularidade`) | Vigente |
+| [DEC-045](#dec-045) | Integridade somada em ponto fixo (Ω função da partição) | Vigente |
+| [DEC-046](#dec-046) | `.gitignore` da monografia e organização dos commits de 2026-12 | Vigente |
 | [Pendências](#pendências-e-questões-em-aberto) | Questões que dependem do autor | Pendente |
 
 ---
@@ -395,7 +403,114 @@ Contexto: análise de complexidade do particionador (artefato "Complexidade do P
 - **A6:** AMI médio nos 7 reais 0,489 (I4) / 0,479 (I6); 8 principais 0,584. Comparação 2 × 2 (INV-004, T3): a definição de t_{v,k} (alcance × próprios) pesa mais que a forma de η (razão × ranking); os próprios são 2,4–2,9× mais rápidos no AmazonComputers.
 - **Consequências:** A3 continua a melhor atratividade no pipeline atual; A4/A5 ficam como alternativas mais baratas e como ablação da definição de t_{v,k} (Pendência 12).
 
+### DEC-039
+**M7: triângulos por vértice pré-computados e delta de `tvk` agregado** · Vigente · 2026-11-03
+
+- **Contexto:** o perfil de P1A3I4S3 em AmazonPhoto mostrou 82% do tempo no laço de pares de vizinhos de `delta_triangles_at_vertex` (busca binária da aresta a–b para cada par, duas vezes por trial) e 8,6% em `tvk_row_add`. O grafo é fixo, mas os triângulos de v eram reencontrados a cada movimento.
+- **Decisão (pedida pelo autor: corrigir os gargalos 1 e 2 do artefato de complexidade), sem mudar resultados:**
+  1. **M7:** `graph_stats_workspace_build_triangles` lista uma vez, para cada v, os pares de posições (i, j) em adj[v] que formam triângulo, na mesma ordem lexicográfica do laço antigo. O delta percorre só os t_v triângulos de v: O(t_v) em vez de O(d_v² log Δ). Memória 3T pares (2–37 MB nos grafos reais).
+  2. **Agregação do delta de `tvk` (A1–A3):** o mesmo x aparece em N[v] e na vizinhança fechada de vários vértices dos triângulos internos; os deltas de x são somados num vetor da workspace e a linha esparsa de x é tocada uma vez. Valores inteiros em double, logo o valor final é o mesmo.
+  3. **A3:** o peso do triângulo "quase contido" é sempre |T ∩ N[singleton]| = 3 (singleton ∈ T e T é triângulo); as três buscas binárias que o calculavam foram removidas.
+- **Verificação:** `make asan` + `GRAPH_STATS_SELF_CHECK=1`, A1–A6 × I3/I4/I6 × S2/S3 × P1/P2: 720 execuções, 0 falhas. Bit a bit (fila `results/fila_m7/`): `chk_m7_s12` = `chk_a45build_s12` (576/576), `chk_m7_s3` = `chk_a6build_rapido` (256/256), `m7_base43` = `i45_base43`/`i6_base43` (129/129 cada), `a5t_base43`/`a6_base43` (86/86 cada), `m7_grandes` = `s3_grandes`/`m6_grandes` (18/18), `i45_grandes`/`i6_grandes` (12/12), `m7_reais` = `i45_reais` (14/14), `i6_reais`, `a5t_reais`, `a6_reais` (7/7 cada). As únicas diferenças, contra `a45_*`, são da A5 sem truncamento que aquelas rodadas guardam (DEC-038).
+- **Ganho:** P1A3I4S3 1,6–4,6× (AmazonComputers 1.937 → 418 s; AmazonPhoto 117 → 26 s); A4/A6 até 22× (AmazonComputers 748 → 34 s). Detalhes em [desempenho.md](desempenho.md).
+
+### DEC-040
+**Etapa 6 opcional: refino por twins com divisão e movimento de blocos (R1, `--refino`)** · Em teste · 2026-11-04
+
+- **Contexto:** INV-005 mostrou que, com A4/A5, a fórmula já prefere partições melhores que a nossa, e que a perda vem da busca: só há movimento de um vértice por vez e nenhuma fusão é desfeita. O híbrido com o Leiden (Pendência 13) recupera a lacuna, mas o objetivo final vira modularidade, que é o que o trabalho quer superar.
+- **Decisão (pedida pelo autor: refino independente do Leiden, implementar, testar e documentar):** nova Etapa 6 atrás de flag, sem mudar o default:
+  - **R1 (`--refino`):** depois do ciclo 3↔4, cada comunidade é decomposta em subcomunidades: fecho triangular guloso no subgrafo induzido, depois aglomeração pelo critério da I4 dentro da comunidade. Testa-se mover cada subcomunidade inteira para uma comunidade nova ou vizinha, e a divisão completa; aplica-se o teste de maior twins, se melhorar. Segue a Etapa 3, e repete-se até não haver melhoria (≤ 32 passagens). Nunca move uma comunidade inteira. Descrição em [algoritmo.md › Etapa 6](algoritmo.md#etapa-6--refino-por-twins-com-divisão-e-movimento-de-blocos-opcional---refino).
+  - **R2 (`--refino-fusao`):** R1 + mover a comunidade inteira para a vizinha. **Rejeitada:** funde as cliques dos anéis aos pares (I6: 0,995 → 0,818).
+- **Implementação:** `refine_twins_stage` em `partitioner.c`. Comunidades novas usam rótulos vazios reservados (crescimento de K por `graph_stats_compact_labels` com mapa identidade) e removidos na compactação. Cada teste move o bloco e desfaz pelos moves incrementais. Diagnóstico com `PARTITIONER_REFINE_DIAG=1` (stderr, guardado em `optim_stderr.txt` pelo `tcc.py`).
+- **Verificação:** sem a flag, partições idênticas (`chk_r1_s12` = `chk_m7_s12`, 576/576; `chk_r1_s3` = `chk_m7_s3`, 320/320). Com `--refino` e `--refino-fusao`: `make asan` + `GRAPH_STATS_SELF_CHECK=1` (objetivo contra reconstrução depois de cada passagem), 14 grafos × A1–A6 × I4/I6, 336 execuções, 0 falhas.
+- **Resultado** (detalhes em [investigacoes.md › INV-006](investigacoes.md)):
+  - **P1A3I4S3:** AMI médio nos 7 reais 0,494 → **0,504** (7/7 grafos melhoram; Louvain 0,494, Leiden 0,519); 8 principais 0,609 → 0,622; anéis com I6 inalterados (0,995).
+  - **Outras variantes nos reais:** P1A3I6S3 0,487 → 0,496 (7/7); P1A4I4S3 0,486 → 0,494; A5 piora (0,488 → 0,482, fragmenta); A2/A6 quase inalteradas.
+  - **Custo:** ~2× o tempo total.
+- **Consequências:** a lacuna para o Leiden cai cerca de 40% sem usar modularidade e sem perder a proteção contra o limite de resolução. O R2 mostra que a fusão deve continuar com a insularidade: o twins com S3 tem limite de resolução. Adotar ou não `--refino` nas variantes do texto é a Pendência 14.
+
+### DEC-041
+**Estudo Leiden-twins (fora do método) e modo sem matrizes K×K** · Estudo à parte · 2026-11-04
+
+- **Contexto:** Prioridade 4 da reunião com o orientador: testar o Leiden usando o twins, seguido do filtro de insularidade. O autor esclareceu que é um estudo à parte, para comparação no TCC, não uma mudança no particionador. O Leiden começa com K = n; o `GraphStats` aloca três matrizes K×K (`inter_edges`, `cross_triangles`, `cross_triangle_cut_edges`), o que daria 27 GB no CoauthorPhysics.
+- **Decisão:**
+  - `leiden_twins.c`: movimento local rápido, refinamento (γ = 0, θ → 0) e agregação, com twins como qualidade e nós agregados representados como blocos de vértices do grafo original. Flags do `optim`: `--leiden-twins` (substitui as Etapas 2–6; partição inicial da Etapa 1: P1 fecho triangular, P2 todos os vértices isolados), `--leiden-twins-filtro` (nível ≥ 1: um nó só entra numa comunidade não vazia se o par passar em I4 ou I6), `--semente=N`. Exige S3 e A1/A3/A4. Descrição completa em [prioridades/p4_leiden_twins.md](prioridades/p4_leiden_twins.md).
+  - `graph_stats_set_pair_matrices(0)`: as construções seguintes não alocam as matrizes K×K. Usado pelo Leiden-twins e pela avaliação final de Q e twins no `optim` e no `sim` (que não leem as matrizes), exceto com A5, que usa `inter_edges` para vol(R_k). O particionador (Etapa 4) continua com as matrizes.
+- **Verificação:** regressão sem as flags: `chk_p4_s12` = `chk_r1_s12` (576/576 partições e todas as métricas do `summary.csv` iguais) e `chk_p4_s3` = `chk_r1_s3` (320/320). Leiden-twins: `GRAPH_STATS_SELF_CHECK=1` compara σ, τ e o σ incremental do Leiden com a reconstrução no fim de cada iteração; 70 execuções em `make asan`, 0 falhas.
+- **Consequências:** não muda o método nem o default. Resultados em [prioridades/p4_leiden_twins.md](prioridades/p4_leiden_twins.md).
+
+### DEC-042
+**Geradores `gerar-anel`/`gerar-lfr` e grupos `aneis_st`/`lfr_escala` no `tcc.py`** · Vigente · 2026-11-04
+
+- **Contexto:** Prioridades 2 e 5 da reunião: curva de escala com as variantes atuais e anéis de cliques ligadas sem triângulo. Os LFR da curva antiga estavam em `/tmp` e foram perdidos; o `generator.c` só gera o F2.
+- **Decisão:** em vez de scripts novos, dois subcomandos do `tcc.py`, que gravam `Tests/<nome>/` e os parâmetros em `gerador.json`:
+  - `gerar-anel --nome X --cliques N --tamanho s (--emparelhado k | --aleatorio e) [--semente S]`: N cliques K_s; uma ligação entre cliques só entra se os extremos não tiverem vizinho em comum, e no fim confere que os únicos triângulos são os das cliques;
+  - `gerar-lfr --nome X --n N [--mu …]`: LFR do networkx com os parâmetros da curva de DEC-032 (τ₁ = 3, τ₂ = 1,5, μ = 0,1, grau médio 10, máximo 50, comunidades de 20 a 100, semente 42). Reproduz os grafos antigos (n = 1.000: m = 5.376, K = 22; n = 2.000: m = 10.804, K = 50).
+  - Grupos `aneis_st` (9 anéis) e `lfr_escala` (LFR-E1k a LFR-E64k).
+- **Consequências:** como todo `Tests/`, os grafos não vão para o git; regenerar com os comandos de [experimentos.md](experimentos.md).
+
 ---
+
+### DEC-043
+**Configuração adotada na monografia e pasta `monografia/`** · Vigente · 2026-11-27
+
+- **Contexto:** início da redação da monografia (modelo LaTeX do curso, `ModeloTCC-Latex-2025.zip`, abnTeX2). As Pendências 11, 12 e 14 precisavam de uma escolha para o texto. O autor optou por apresentar uma configuração principal e tratar as demais variantes como ablação.
+- **Decisão:**
+  - configuração principal do texto: **P1A3I6S3 + Etapa 6** (`--refino`) — revista em 2026-11-27, ver atualização abaixo;
+  - variante otimizada para AMI nos grafos reais: **P1A3I4S3 + Etapa 6**;
+  - variante barata: **P1A3I6S3 sem a Etapa 6** (decisão do autor, 2026-11-27): ~2,5× mais rápida nos 7 reais (427 s contra 1.095 s), AMI 0,487 contra 0,496 (P1A4I4S3 foi descartada: perde no Karate e nos benchmarks pequenos);
+  - as demais variantes (S1/S2, I1–I3/I5, A1/A2/A5/A6, P2, R2) aparecem só na ablação e no catálogo do apêndice;
+  - o híbrido com o Leiden e o Leiden-twins ganham uma seção própria nos resultados, sem virar parte do método;
+  - a monografia fica em `monografia/` (um `.tex` por capítulo em `elementos-textuais/`); todo número citado deve vir da rodada final consolidada do `tcc.py` e trazer um comentário `% FONTE:`.
+- **Consequências:** o default do código (P1A1I1S1) não muda; a rodada final deve executar explicitamente as três configurações. Fecha as Pendências 11, 12 e 14 para o texto. Pendências 4 (parâmetros do LFR1/LFR2) e 2 (relatório SOTA antigo) continuam abertas e afetam o capítulo de resultados.
+- **Atualização (2026-11-27, Leiden-twins):** a pedido do autor, o Leiden-twins ganha destaque no texto como o teste que isola a função-objetivo (mesmo otimizador do Leiden, objetivo trocado). Reais: LT + filtro I4 0,525 contra Leiden 0,519, 6 de 7 grafos (p = 0,30), ~5 h contra 18 s; LT + I6 recupera os anéis (0,999). Pequenos: rodada nova `fin_ltf_pequenos` (10 grafos; regressão 16/16 idêntica a `p4_ltf_base`): 0,573/0,574, abaixo do Leiden (0,590) e do nosso (0,607). Continua fora do método (DEC-041).
+- **Atualização (2026-11-27):** o autor decidiu que o SBM **não** entra como teste por ora; aparece só nos trabalhos relacionados e nos trabalhos futuros. A métrica principal do texto é o AMI (normalização pela média aritmética, como o NMI_avg), com NMI_avg e ARI como complementares.
+- **Atualização (2026-11-27), escolha da principal:** rodadas `esc_pequenos(_r1)`, `esc_aneis(_r1)`, `esc_reais(_r1)` (A1I4, A1I6, A2I6, A3I4, A3I6, todas com o mesmo binário; o binário reproduz `m7_base43`/`m7_grandes` bit a bit). AMI médio com refino:
+  - anéis (13): A3I6 0,999, A3I4 0,774, Louvain 0,783, Leiden 0,775 — a I6 vence 13/13 (Wilcoxon p < 0,001), único resultado estatisticamente significativo;
+  - 8 pequenos: A3I6 0,617, A3I4 0,622 (difere só no LFR1), Leiden 0,589;
+  - 7 reais: A3I6 0,496, A3I4 0,504 (A3I6 perde em 6/7, p = 0,22), Louvain 0,494, Leiden 0,519;
+  - A1 × A3: empate em todos os conjuntos (reais 0,497 × 0,496; pequenos 0,616 × 0,617; anéis iguais); A2 é a mais fraca.
+  - **Ressalva:** com I6 o K nos reais é 18–109 (Cora 76, PubMed 83, CoauthorPhysics 103) contra 13–28 com I4 e 14–40 do Leiden: a I6 não funde comunidades ligadas sem triângulo cruzado. Reportar K no texto.
+  - Decisão: A3I6 + refino como principal (coerente com a tese e única vantagem significativa); I4 como variante na ablação.
+
+---
+
+### DEC-044
+**Flags de ablação do modelo** · Vigente · 2026-11-27
+
+- **Contexto:** a estrutura da monografia (DEC-043) pede uma seção de ablação do modelo: retirar a integridade, a atratividade, o refino, o 2-core e a insularidade. Só o refino (`--refino`, DEC-040) já tinha flag.
+- **Decisão:** quatro flags no `optim`, todas desligadas por default:
+  - `--sem-integridade`: σ ≡ 1 na otimização (Ω = τ);
+  - `--sem-atratividade`: τ ≡ 1 na otimização (Ω = σ);
+  - `--sem-2core`: sem a poda do 2-core; os vértices fora do núcleo viram órfãos da Etapa 2 (ou singletons em P2), e a Etapa 5 fica vazia;
+  - `--sem-insularidade`: a Etapa 4 não roda; o ciclo 3↔4 vira só a Etapa 3 (a Etapa 6, se ligada, continua com suas próprias divisões e movimentos).
+- **Implementação:** campos `no_*` em `PartitionerOptions`. σ e τ são substituídos em `eval_objective_live`, o único ponto em que o particionador forma Ω = σ·τ (variável de arquivo, definida e zerada em `partition_by_triangles`). As métricas impressas no fim (Q, Twins) continuam sendo as verdadeiras, para comparar as partições pelo mesmo critério. O `optim` recusa as duas primeiras juntas (Ω constante) e qualquer uma com `--leiden-twins`. No `tcc.py`, passam por `--optim-args`.
+- **Regressão:** com as flags desligadas, o resultado é idêntico bit a bit ao das rodadas `esc_*` (DEC-015): `reg044_pequenos`, `reg044_pequenos_r1`, `reg044_aneis`, `reg044_aneis_r1` (5 variantes A1I4/A1I6/A2I6/A3I4/A3I6) deram 240 de 240 partições idênticas (`tcc.py compare`, 2026-11-27). Com isso, as rodadas `esc_*` valem como rodada final da configuração principal e da variante; só as ablações precisam rodar.
+- **Resultados parciais (2026-11-27, rodadas `abl_*`, P1A3I6S3 + Etapa 6, AMI médio):**
+
+  | Conjunto | Completo | Sem Etapa 6 | Sem integridade | Sem atratividade | Sem 2-core | Sem insularidade |
+  |---|--:|--:|--:|--:|--:|--:|
+  | 11 pequenos (8 principais + Celegans, Email, Polblogs) | 0,578 | 0,570 | **0,434** | 0,586 | 0,565 | **0,600** |
+  | 10 pequenos (sem o C. elegans — decisão do autor, 2026-11-27: a partição de referência não é ground truth real; é o conjunto da monografia) | 0,607 | 0,597 | **0,463** | 0,603 | 0,592 | **0,621** |
+  | 13 anéis (9 AnelST + F1, F1b, F1d, F2) | 0,999 | 0,999 | 0,997 | 0,999 | 0,999 | 0,999 |
+  | 7 reais | 0,496 | 0,487 | 0,463 | 0,494 | 0,492 | **0,413** |
+  | 7 reais, K (Cora / CoauthorCS / CoauthorPhysics) | 76 / 109 / 103 | 77 / 109 / 103 | 65 / 91 / 84 | 74 / 116 / 101 | 77 / 117 / 104 | 135 / 818 / 1.396 |
+  | 7 reais, tempo total (s) | 1.095 | 427 | 1.139 | 904 | 1.048 | 2.018 |
+
+  Leituras: (1) a integridade é indispensável (Email e LFR2 colapsam em K = 1; Karate 0,833); (2) **sem a insularidade, os anéis continuam em 0,999** — a proteção contra o limite de resolução vem de a I6 *não* fundir as cliques (a Etapa 1 já as entrega separadas), e não de uma fusão que a insularidade faça; (3) nos pequenos, tirar a insularidade *melhora* a média (0,600), com K maior (Celegans 19, Email 23, LFR2 16), e tirar a atratividade também (0,586: ganha em Celegans, LFR1, LFR2, Email; perde em Karate e LFR3); (4) o 2-core ajuda pouco (LFR3 0,384 → 0,291; LFR4 0,191 → 0,067 sem ele). Nos 7 reais (rodadas `abl_*_reais`, concluídas em 2026-11-27) a insularidade é a peça mais importante: sem ela o AMI cai de 0,496 para 0,413 e K explode (CoauthorPhysics 1.396; CoauthorCS 818), com o dobro do tempo. A integridade vem em seguida (0,463). A atratividade melhora 5 dos 7 reais (perde em CoauthorCS e AmazonPhoto) e 6 dos 11 pequenos, entre eles as cinco redes sociais clássicas (Karate, Dolphins, Polbooks, Football, Polblogs); a remoção só ajuda nos LFR1/2/4, Email-Eu-core e C. elegans. O 2-core pesa pouco nos reais (0,492) e a Etapa 6 soma +0,009. **Decisão do autor (2026-11-27):** o texto assume a leitura (2): nos anéis, a I6 vale por *não* fundir sem triângulo cruzado (a I4 erra por fundir); o papel positivo da insularidade (fundir) é o dos grafos reais.
+- **Consequências:** nenhuma mudança no comportamento default. Teste rápido no Karate (P1A3I6S3 + Etapa 6): NMI 1,000 completo; 0,836 sem integridade; 0,837 sem atratividade; 1,000 sem 2-core e sem insularidade (o Karate tem um só vértice de grau 1 e a Etapa 1 já entrega K = 2).
+
+### DEC-045
+**Data:** 2026-11-28
+**Decisão:** a integridade σ = (1/n) Σ_k n_k σ_k passa a ser somada em ponto fixo (escala 2^-ETA_FIXED_BITS, como a soma dos engajamentos, DEC-031/032): cada parcela n_k σ_k é arredondada com `llround` e somada em `long long` (`objective.c`, `integrity`).
+**Motivo:** em ponto flutuante, a soma dependia da ordem dos rótulos; depois de uma compactação, a mesma partição podia receber Ω diferente no último dígito. Com a soma exata, Ω é função da partição (não da rotulagem), e a proposição de terminação do refino por Twins (Etapa 6 no código; Etapa 5 na monografia) vale para o programa, não só em aritmética exata.
+**Regressão:** `results/reg045_fila.sh` (log em `results/reg045_fila.log`) contra esc_*, fin_didaticos*, fin_ltf_pequenos e fin_lfr_escala*. Resultado: 197/198 partições idênticas (pequenos, anéis, didáticos, Leiden-twins pequenos, reais e LFR de escala, com e sem `--refino`). A única diferença, P1A3I4S3 + `--refino` no AnelST-G-E6, tem K, Q, Ω, NMI, AMI e ARI idênticos: o binário antigo movia um bloco a mais na Etapa 6 (2 contra 1) por um ganho que era só erro de arredondamento. Nenhum número da monografia muda.
+
+### DEC-046
+**Data:** 2026-12-01
+**Decisão:** complementa a DEC-014. Passam a ser versionados: `monografia/` (fontes `.tex`, `.bib`, tabelas geradas, figuras e `gerar_tabelas.py`), `leiden_twins.c/h`, `docs/prioridades/*.md` e o gerador `gerar_pdf.py`, `experiments/*.csv` novos, os `manifest.json`/`summary.csv` de todas as rodadas e os scripts de fila `results/*_fila.sh`, além de `rascunho.tex` e `evoluçãodospedidos.txt` (histórico do texto e dos pedidos do orientador). Ficam fora: `*.zip` (o modelo do curso e o pacote para o Overleaf, regeneráveis), PDFs gerados (`monografia/*.pdf`, `docs/prioridades/pdf/`), intermediários do LaTeX/bibtex/glossaries e logs das filas (`results/*.log`).
+**Motivo:** pedido do autor para organizar o repositório em commits antes da versão final da monografia; o texto precisa ser rastreável junto com os resultados que cita.
+**Consequências:** os commits do trabalho acumulado desde 2026-11-03 foram separados por tema (código e documentação; resultados; monografia). As entradas "[Não commitado]" do CHANGELOG passam a ter só a data.
 
 ## Pendências e questões em aberto
 
@@ -404,7 +519,7 @@ Itens que dependem de decisão do autor. Ao decidir, criar a DEC correspondente 
 1. **P2 degenera.** Com singletons, twins = 0 em todo lado e nenhuma migração acontece; I1 deixa tudo em singletons e I2/I3 colapsam o grafo em K = 1 (números em [variantes.md](variantes.md#achados-conhecidos-por-variante)). Opções: (a) aceitar e reportar como resultado negativo; (b) mudar o critério de aceitação da Etapa 3 quando twins = 0 (ex.: desempate por Q ou por arestas internas); (c) usar P2 só em conjunto com um passo de agregação prévio.
 2. **`experiments/comparacao_sota.md`/`.tex` estão desatualizados e não são regeneráveis tal como estão.** Eles têm um layout (tabelas separadas para LFR2) que o gerador atual não produz, ou seja, foram editados à mão ou vieram de outra versão do script. Além disso, são anteriores às execuções de Polblogs de 02/10/2026: regenerando a partir de `legado_fast_S1`, só mudariam Polblogs A1I1 e A3I2 (ex.: NMI de A3I2 0,718 → 0,712). Decidir: (a) incorporar o layout LFR2 ao gerador e regenerar; ou (b) manter o arquivo atual como versão congelada.
 3. **Debug × fast diferem em Polblogs.** `legado_debug_S1` e `legado_fast_S1` têm 394/396 partições idênticas; só Polblogs P1A1I1S1 e P1A3I2S1 divergem (o código mudou entre as rodadas). Para o texto, usar `legado_fast_S1` (mais recente) ou refazer.
-4. **Parâmetros de LFR1 e LFR2** não estão registrados.
+4. ~~**Parâmetros de LFR1 e LFR2** não estão registrados.~~ **Resolvida (2026-11-27):** recuperados das conversas do Cursor e **confirmados regenerando os grafos** (`nx.LFR_benchmark_graph`, NetworkX 3.6.1; arestas idênticas às de `Tests/`, descontados os laços que o leitor descarta). LFR1/LFR3/LFR4: `generate_lfr.py` com os padrões — n = 100, τ1 = 2,5, τ2 = 1,5, grau médio-alvo 6, comunidade mínima 10, semente 7 — e μ = 0,1 / 0,3 / 0,5. LFR2: n = 500, τ1 = 2,5, τ2 = 1,5, **μ = 0,4**, grau médio-alvo 10, comunidade mínima 15, semente 33 (uma conversa dizia μ = 0,1 para o LFR2; está errado).
 5. **`optim --debug` depende do diretório corrente** (chama `./eval_nmi` e `python3 plot_partition.py`). O `tcc.py` sempre executa a partir da raiz, então só afeta o uso manual.
 6. **Backup dos datasets** de `Tests/`, que estão fora do git (DEC-014).
 7. **I3 lê `cross_triangle_cut_edges` desatualizado no 1.º teste de cada chamada da Etapa 4** (encontrado em 2026-11-02). Os moves das Etapas 2 e 3 não mantêm essa matriz; ela só é recontada na 1.ª fusão. Logo, até a 1.ª fusão de cada chamada, os testes I3 usam valores do último rebuild/fusão, não da partição corrente. DEC-029 preserva esse comportamento de propósito. Corrigir (recontar no início de cada chamada) **muda resultados de I3** e exige DEC própria e nova rodada.
@@ -413,5 +528,8 @@ Itens que dependem de decisão do autor. Ao decidir, criar a DEC correspondente 
 10. **OgbnArxiv (169 mil vértices) não terminou** na rodada de 2026-11-03 (mais de 4,5 h por variante até a máquina reiniciar). Precisa de profiling (provável peso do laço de pares de vizinhos em grafos densos, M4) antes de nova tentativa.
 11. **Qual insularidade adotar para as variantes do texto?** (2026-11-03, DEC-037) I4/I5 são as melhores nos grafos reais grandes e nos benchmarks principais, mas perdem nos sintéticos de anel de cliques (limite de resolução). I6 preserva os sintéticos e recupera parte do ganho nos reais. I3 continua melhor em Email-Eu-core. Escolha do autor; a recomendação registrada em INV-002 é P1A3I4S3 (reais) com I6 como variante robusta.
 12. **Qual definição de t_{v,k} a atratividade do texto usa?** (2026-11-03, DEC-038, INV-004) A1–A3 contam os triângulos internos de C_k que tocam N[v] (alcance pela vizinhança); A4/A5 contam só os triângulos que contêm v. Com alcance, o τ prefere fundir comunidades vizinhas (inclusive cliques no anel), mas no pipeline atual A3 ainda dá o melhor AMI médio (0,494 contra 0,486–0,488). A4 é mais simples de explicar e 2–2,6× mais rápida. Escolha do autor; a proteção contra o limite de resolução vem da insularidade (I6) em qualquer dos casos.
+13. **O método deve ser apresentado também como inicializador do Leiden?** (2026-11-04, INV-005, [proposta_hibrido.md](proposta_hibrido.md)) Partindo de P1A3I4S3, o Leiden chega a AMI médio 0,528 nos 7 grafos reais (Leiden do zero 0,519; 10 sementes), com variância menor. Em troca, o objetivo final vira modularidade, a proteção contra o limite de resolução se perde (anéis: 0,995 → 0,791) e os benchmarks pequenos pioram (0,609 → 0,591). Para discutir com o orientador.
+
+14. **Adotar a Etapa 6 (`--refino`) nas variantes do texto?** (2026-11-04, DEC-040, INV-006) Com P1A3I4S3, o AMI médio nos 7 reais sobe de 0,494 para 0,504 (7/7 grafos; Louvain 0,494, Leiden 0,519) e nos 8 principais de 0,609 para 0,622, sem mudar os anéis de cliques com I6. Custo ~2× no tempo. É a alternativa ao híbrido da Pendência 13 que mantém o twins como critério final. Escolha do autor; recomendação: adotar com A3 (e A4); não usar com A5, que fragmenta.
 
 Resolvidas em 2026-10-26: significado do prefixo `F` (= *fast*, DEC-025); pipeline SOTA apontando para pastas inexistentes (DEC-027); `matrix_summary.csv` sem P/S (substituído pelo `summary.csv` por rodada, DEC-025).

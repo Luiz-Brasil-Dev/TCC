@@ -7,7 +7,7 @@ OBJS_COMMON = util.o reader.o graph_load.o graph_stats.o objective.o
 
 all: optim sim eval_nmi
 
-optim: optim.o partitioner.o $(OBJS_COMMON)
+optim: optim.o partitioner.o leiden_twins.o $(OBJS_COMMON)
 	$(CC) $(CFLAGS) -o $@ $^ -lm
 
 sim: sim.o tau_alt.o $(OBJS_COMMON)
@@ -29,7 +29,7 @@ generator: generator.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 # Build de diagnóstico: AddressSanitizer + UBSan + auto-verificações internas do particionador.
-asan: optim.c partitioner.c util.c reader.c graph_load.c graph_stats.c objective.c
+asan: optim.c partitioner.c leiden_twins.c util.c reader.c graph_load.c graph_stats.c objective.c
 	$(CC) -O1 -g -std=c11 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer \
 		-DPARTITIONER_GREEDY_SELF_CHECK -DPARTITIONER_MERGE_SELF_CHECK -o optim_asan $^ -lm
 

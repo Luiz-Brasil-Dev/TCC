@@ -31,6 +31,8 @@ Total: 2 × 3 × 3 × 2 = **36 combinações**. Todas são exercitadas pelo test
 | **S1** | Eficiência global (Latora–Marchiori) | Implementada (default) | `--S1` | σ_k = E_k (BFS no subgrafo induzido) |
 | **S2** | Densidade interna | Implementada | `--S2` | σ_k = 2m_k / (n_k(n_k−1)) |
 
+**Opções de etapa (fora dos eixos, via `--optim-args=…` no `tcc.py`):** `--cand-todas` (desliga M6, DEC-036); `--refino` (Etapa 6, R1: divisão e movimento de blocos guiados por twins, DEC-040; em teste) e `--refino-fusao` (R2, rejeitada). Ver [algoritmo.md › Etapa 6](algoritmo.md#etapa-6--refino-por-twins-com-divisão-e-movimento-de-blocos-opcional---refino). **Estudo à parte, fora do método (DEC-041):** `--leiden-twins` substitui as Etapas 2–6 pelo algoritmo de Leiden com twins como qualidade, partindo da Etapa 1 (P1: fecho triangular; P2: todos os vértices isolados; o eixo I não é usado); `--leiden-twins-filtro` acrescenta o filtro de insularidade (I4 ou I6) nos movimentos de nós agregados; `--semente=N` fixa a ordem aleatória. Exige S3 e A1, A3 ou A4. Ver [prioridades/p4_leiden_twins.md](prioridades/p4_leiden_twins.md). **Ablações do modelo (DEC-044):** `--sem-integridade` (σ ≡ 1), `--sem-atratividade` (τ ≡ 1), `--sem-2core` e `--sem-insularidade` (sem Etapa 4); só para a seção de ablação da monografia.
+
 **Onde cada flag é aceita:** `optim` (todas), `scripts/tcc.py` (por eixo: `--A 1,3`, ou código completo: `--variantes P1A3I2S1`), `sim` (só `--A*` e `--S*`, pois só reavalia σ/τ de uma partição pronta). Flags repetidas no mesmo eixo com valores diferentes são erro.
 
 ### Achados conhecidos por variante
@@ -265,10 +267,10 @@ Cada triângulo considerado contribui com um valor em \(\{0,1,2,3\}\):
 Em particular, se \(v\in C_k\) e \(C_k\) é uma clique de tamanho \(V_k\),
 
 \[
-t_{v,k} = 3\binom{V_k-1}{2},
+t_{v,k} = 3\binom{V_k}{3},
 \]
 
-máximo dos triângulos que contêm \(v\) na comunidade. Valores podem ser elevados: manter acumulação em `double` (como A1); evitar inteiros estreitos no simulador (risco de overflow).
+pois todo vértice da clique está em \(N[v]\) e cada um dos \(\binom{V_k}{3}\) triângulos internos contribui com \(3\) (inclusive os que não contêm \(v\)); ex.: \(K_5\) dá \(t=30\). Conferido em `bump_tvk_for_internal_triangle_signed` (`graph_stats.c`), que soma \(1\) a cada vértice de \(N[a]\) para cada \(a\in T\). (Versão anterior deste doc dizia \(3\binom{V_k-1}{2}\), que conta só os triângulos que contêm \(v\).) Valores podem ser elevados: manter acumulação em `double` (como A1); evitar inteiros estreitos no simulador (risco de overflow).
 
 ### Engajamento estrutural
 

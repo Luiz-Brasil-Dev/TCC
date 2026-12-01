@@ -266,9 +266,56 @@ O laço de pares de vizinhos é **82%** do tempo, e o custo por varredura fica e
 
 ---
 
+## 2026-11-03 — M7 e agregação do delta de `tvk` (DEC-039)
+
+### Mudanças
+
+| Onde | Antes | Depois |
+|------|-------|--------|
+| `delta_triangles_at_vertex` | d_v²/2 pares de vizinhos, busca binária por par | Lista de triângulos de v pré-computada (M7): O(t_v), sem busca |
+| Delta de `tvk` em A1–A3 | Um `tvk_row_add` por ocorrência de x (N[v] e vizinhanças dos vértices dos triângulos) | Deltas somados por x, um `tvk_row_add` por vértice distinto |
+| A3, triângulo "quase contido" | 3 buscas binárias para \|T ∩ N[singleton]\| | Constante 3 (sempre vale 3) |
+
+Verificação bit a bit e ASan em [decisoes.md › DEC-039](decisoes.md#dec-039): todas as partições idênticas.
+
+### Tempos medidos
+
+Grafos reais, P1, S3, `-j 3`, em segundos (antes → depois); rodadas anteriores → `m7_reais`:
+
+| Variante | Cora | LastFMAsia | PubMed | CoauthorCS | AmazonPhoto | CoauthorPhysics | AmazonComputers |
+|----------|-----:|-----:|-----:|-----:|-----:|-----:|-----:|
+| P1A3I4S3 | 0,1 → 0,1 | 2,2 → 1,1 | 3,8 → 2,3 | 25 → 15 | 117 → 26 | 288 → 125 | 1.937 → 418 |
+| P1A3I6S3 | 0,2 → 0,0 | 2,6 → 1,1 | 4,0 → 2,3 | 24 → 15 | 94 → 27 | 255 → 122 | 1.996 → 436 |
+| P1A2I4S3 | 0,1 → 0,1 | 2,1 → 1,1 | 4,4 → 2,5 | 14 → 9,1 | 114 → 27 | 190 → 80 | 1.613 → 379 |
+| P1A4I4S3 | 0,1 → 0,0 | 2,6 → 0,5 | 4,3 → 1,5 | 12 → 4,7 | 76 → 6,9 | 130 → 36 | 748 → 34 |
+| P1A5I4S3 | 0,1 → 0,1 | 2,7 → 0,8 | 5,5 → 3,8 | 15 → 12 | 184 → 13 | 222 → 92 | 1.221 → 81 |
+| P1A6I4S3 | 0,1 → 0,0 | 2,1 → 0,5 | 3,6 → 1,4 | 8,0 → 3,9 | 65 → 6,6 | 134 → 35 | 661 → 39 |
+
+A1–A3 ganham 1,5–4,6×; A4–A6 ganham até 22×, porque nelas o delta só toca os vértices dos triângulos de v. Em A1–A3, o delta ainda se propaga a N[v] e às vizinhanças dos vértices dos triângulos internos (o alcance por N[v] da definição), e cada vértice tocado recalcula η: esse conjunto D_v é agora o custo dominante.
+
+Contra o Leiden (5,6 s em AmazonComputers): P1A3I4S3 75×, P1A4I4S3 6×.
+
+### Perfil após a mudança
+
+gprof de P1A3I4S3 em AmazonPhoto (18,8 s no binário `-pg`): `delta_triangles_at_vertex` 25%, `objective_engagement` 25% (η dos vértices tocados), `tvk_row_add` 23% (1,02·10⁹ chamadas, antes 1,52·10⁹), `graph_stats_move_vertex_structural` 6,6%, `sorted_contains` 5,8% (construção da lista e Etapa 1), `update_edges_for_vertex_community` 5,3%.
+
+---
+
+## Etapa 6 opcional (`--refino`, DEC-040) — custo medido (2026-11-04)
+
+Grafos reais, P1, S3, `-j 3`, em segundos (sem → com `--refino`; `m7_reais` → `r1_reais`):
+
+| Variante | Cora | LastFMAsia | PubMed | CoauthorCS | AmazonPhoto | CoauthorPhysics | AmazonComputers |
+|----------|-----:|-----:|-----:|-----:|-----:|-----:|-----:|
+| P1A3I4S3 | 0,1 → 0,2 | 1,1 → 5,0 | 2,3 → 13 | 15 → 51 | 26 → 51 | 125 → 286 | 418 → 867 |
+| P1A3I6S3 | 0,0 → 0,2 | 1,1 → 3,8 | 2,3 → 9,9 | 15 → 28 | 27 → 44 | 122 → 312 | 436 → 775 |
+| P1A4I4S3 | 0,0 → 0,1 | 0,5 → 1,9 | 1,5 → 3,4 | 4,7 → 10 | 6,9 → 18 | 36 → 62 | 34 → 79 |
+
+Cerca de 2× no total (P1A3I4S3: 588 → 1.273 s nos 7 grafos). Cada teste move o bloco inteiro e desfaz, pelos moves incrementais; o custo cresce com o número de testes (CoauthorCS: ~14 mil; AmazonComputers: ~7 mil). A rodada `r1_reais` dividiu a máquina com outros processos no início, então os tempos dos grafos pequenos são aproximados. Possível redução, se a etapa for adotada: avaliar o ganho de um bloco por delta agregado (só arestas e triângulos de fronteira) em vez de mover vértice a vértice.
+
 ## Melhorias possíveis
 
-> **Situação em 2026-11-03:** M1, M2 e M3 feitos (DEC-033, exatos); M6 feito e default (DEC-034, DEC-036). O gargalo medido é o laço de pares de vizinhos (82%): M7 (lista de triângulos por vértice), que substitui M4, é a próxima. M5 (σ incremental) só importa com K grande.
+> **Situação em 2026-11-03:** M1, M2, M3 e M7 feitos (DEC-033, DEC-039, exatos); M6 feito e default (DEC-034, DEC-036). Em A1–A3 o custo dominante passou a ser a propagação do delta de `tvk` pelo alcance N[v] (D_v vértices tocados e η recalculado em cada um); é inerente à definição, e A4–A6 não o têm. M5 (σ incremental) só importa com K grande.
 
 Atualizado em 2026-11-03, depois de DEC-032. O que ainda faz o custo crescer acima de n²: (a) cada recálculo de η custa O(K); (b) σ custa O(K) por avaliação; (c) nas Etapas 2 e 5, cada órfão testa todas as K comunidades, um total de |O|·K ∝ n² trials; (d) varreduras lineares O(n) por órfão e por semente; (e) estruturas n·K (`tvk`, índice de membros da Etapa 3).
 

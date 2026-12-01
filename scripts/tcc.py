@@ -14,6 +14,9 @@ Comandos:
     tcc.py compare  R1 R2 [--out diff.csv]    partições bit a bit + métricas; exit 1 se diferir
     tcc.py list                               rodadas existentes
     tcc.py resumo   R                         regenera summary.csv a partir dos metrics.json
+    tcc.py gerar-anel --nome X --cliques N --tamanho s (--emparelhado k | --aleatorio e) [--semente S]
+                                              anel de cliques sem triângulos entre cliques (Tests/X/)
+    tcc.py gerar-lfr  --nome X --n N [--mu …]  LFR do networkx (parâmetros da curva de escala) em Tests/X/
 
 Só usa a biblioteca padrão; AMI/ARI são calculados se scikit-learn estiver instalado.
 Documentação: docs/experimentos.md. Decisões: docs/decisoes.md (DEC-024 a DEC-027).
@@ -28,6 +31,7 @@ import hashlib
 import itertools
 import json
 import os
+import random
 import re
 import shlex
 import subprocess
@@ -60,6 +64,12 @@ GROUPS: dict[str, list[str]] = {
     # Grafos reais maiores, em ordem crescente de n (DEC-031).
     "reais_grandes": ["Cora", "AmazonPhoto", "LastFMAsia", "AmazonComputers", "CoauthorCS", "PubMed",
                       "CoauthorPhysics", "OgbnArxiv"],
+    # Anéis de cliques com ligações entre cliques que não formam triângulo (Prioridade 5 da ata;
+    # gerados com `tcc.py gerar-anel`, parâmetros em docs/prioridades/p5_aneis_sem_triangulo.md).
+    # Curva de escala em LFR (Prioridade 2 da ata; `tcc.py gerar-lfr`, μ = 0,1).
+    "lfr_escala": ["LFR-E1k", "LFR-E2k", "LFR-E4k", "LFR-E8k", "LFR-E16k", "LFR-E32k", "LFR-E64k"],
+    "aneis_st": ["AnelST-E1", "AnelST-E2", "AnelST-E3", "AnelST-E5", "AnelST-A1", "AnelST-A2", "AnelST-A3",
+                 "AnelST-G-E6", "AnelST-G-A2"],
 }
 
 SUMMARY_FIELDS = ["variante", "P", "A", "I", "S", "grafo", "modo", "status", "segundos", "n", "K",
@@ -183,6 +193,9 @@ def _num(pattern: str, text: str) -> str:
     return m.group(1) if m else ""
 
 
+_AVISO_SKLEARN = False
+
+
 def evaluate_partition(graph: Graph, part: Path, code: str) -> dict[str, str]:
     """Q, σ, τ, twins (sim), NMI (eval_nmi), AMI/ARI (sklearn, se disponível), K e n."""
     v = parse_code(code)
@@ -203,7 +216,10 @@ def evaluate_partition(graph: Graph, part: Path, code: str) -> dict[str, str]:
         try:
             from sklearn.metrics import adjusted_mutual_info_score, adjusted_rand_score
         except ImportError:
-            pass
+            global _AVISO_SKLEARN
+            if not _AVISO_SKLEARN:
+                print("AVISO: sklearn ausente — AMI/ARI não calculados (use .venv/bin/python).", file=sys.stderr)
+                _AVISO_SKLEARN = True
         else:
             gt_mem = read_membership(graph.gt)
             if len(gt_mem) == len(mem):
@@ -429,6 +445,95 @@ def cmd_resumo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gerar_anel(args: argparse.Namespace) -> int:
+    """N cliques K_s; arestas extras só entre cliques diferentes e só se não criarem triângulo
+    (os extremos não podem ter vizinho em comum). GT = a clique de cada vértice."""
+    rng = random.Random(args.semente)
+    N, s = args.cliques, args.tamanho
+    n = N * s
+    adj: list[set[int]] = [set() for _ in range(n)]
+    edges: list[tuple[int, int]] = []
+
+    def add(u: int, v: int) -> None:
+        adj[u].add(v)
+        adj[v].add(u)
+        edges.append((min(u, v), max(u, v)))
+
+    def livre(u: int, v: int) -> bool:
+        return u // s != v // s and v not in adj[u] and not (adj[u] & adj[v])
+
+    for c in range(N):
+        for i in range(s):
+            for j in range(i + 1, s):
+                add(c * s + i, c * s + j)
+    n_int = len(edges)
+    if args.emparelhado is not None:
+        if N < 4 or not 1 <= args.emparelhado <= s:
+            raise SystemExit("--emparelhado exige N ≥ 4 e 1 ≤ k ≤ s")
+        for c in range(N):
+            dest = rng.sample(range(s), s)
+            for j in range(args.emparelhado):
+                u, v = c * s + j, ((c + 1) % N) * s + dest[j]
+                if not livre(u, v):
+                    raise SystemExit(f"ligação {u}-{v} formaria triângulo")
+                add(u, v)
+    else:
+        ordem = list(range(n))
+        for _ in range(args.aleatorio):
+            rng.shuffle(ordem)
+            for u in ordem:
+                for _tent in range(1000):
+                    v = rng.randrange(n)
+                    if livre(u, v):
+                        add(u, v)
+                        break
+    # Conferência: os únicos triângulos são os de dentro das cliques.
+    tri = sum(len(adj[u] & adj[v]) for u, v in edges) // 3
+    esperado = N * s * (s - 1) * (s - 2) // 6
+    if tri != esperado:
+        raise SystemExit(f"triângulos {tri} != {esperado} (há triângulo entre cliques)")
+    d = TESTS / args.nome
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "edges.txt").write_text("".join(f"{u} {v}\n" for u, v in sorted(edges)), encoding="utf-8")
+    (d / "communities.txt").write_text("".join(f"{v // s}\n" for v in range(n)), encoding="utf-8")
+    ext = len(edges) - n_int
+    params = {"cliques": N, "tamanho": s, "emparelhado": args.emparelhado, "aleatorio": args.aleatorio,
+              "semente": args.semente, "n": n, "m": len(edges), "m_entre_cliques": ext,
+              "mu": round(2 * ext / (2 * len(edges)), 4), "triangulos": tri}
+    (d / "gerador.json").write_text(json.dumps(params, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"{args.nome}: n={n} m={len(edges)} entre cliques={ext} μ={params['mu']} triângulos={tri} → {d}")
+    return 0
+
+
+def cmd_gerar_lfr(args: argparse.Namespace) -> int:
+    """LFR (networkx) com os parâmetros da curva de escala de docs/desempenho.md; GT no espaço denso."""
+    import networkx as nx
+    t0 = time.perf_counter()
+    g = nx.LFR_benchmark_graph(args.n, args.tau1, args.tau2, args.mu, average_degree=args.grau,
+                               max_degree=args.grau_max, min_community=args.com_min,
+                               max_community=args.com_max, seed=args.semente)
+    g.remove_edges_from(nx.selfloop_edges(g))
+    nodes = sorted(v for v in g.nodes if g.degree(v) > 0)
+    rank = {v: i for i, v in enumerate(nodes)}
+    label: dict[frozenset, int] = {}
+    memb = []
+    for v in nodes:
+        c = frozenset(g.nodes[v]["community"])
+        memb.append(label.setdefault(c, len(label)))
+    d = TESTS / args.nome
+    d.mkdir(parents=True, exist_ok=True)
+    edges = sorted((min(rank[u], rank[v]), max(rank[u], rank[v])) for u, v in g.edges if u in rank and v in rank)
+    (d / "edges.txt").write_text("".join(f"{u} {v}\n" for u, v in edges), encoding="utf-8")
+    (d / "communities.txt").write_text("".join(f"{c}\n" for c in memb), encoding="utf-8")
+    params = {"gerador": "networkx.LFR_benchmark_graph", "n_pedido": args.n, "tau1": args.tau1, "tau2": args.tau2,
+              "mu": args.mu, "grau_medio": args.grau, "grau_max": args.grau_max, "com_min": args.com_min,
+              "com_max": args.com_max, "semente": args.semente, "n": len(nodes), "m": len(edges),
+              "K": len(label), "segundos_geracao": round(time.perf_counter() - t0, 1)}
+    (d / "gerador.json").write_text(json.dumps(params, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"{args.nome}: n={len(nodes)} m={len(edges)} K={len(label)} ({params['segundos_geracao']} s) → {d}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -464,6 +569,29 @@ def main() -> int:
     s = sub.add_parser("resumo", help="regenera summary.csv de uma rodada")
     s.add_argument("rodada")
     s.set_defaults(func=cmd_resumo)
+
+    g = sub.add_parser("gerar-anel", help="gera um anel de cliques sem triângulos entre cliques em Tests/")
+    g.add_argument("--nome", required=True)
+    g.add_argument("--cliques", type=int, required=True)
+    g.add_argument("--tamanho", type=int, required=True)
+    modo = g.add_mutually_exclusive_group(required=True)
+    modo.add_argument("--emparelhado", type=int, help="k ligações (emparelhamento) entre cada clique e a seguinte")
+    modo.add_argument("--aleatorio", type=int, help="cada vértice ganha e ligações para cliques sorteadas")
+    g.add_argument("--semente", type=int, default=42)
+    g.set_defaults(func=cmd_gerar_anel)
+
+    lf = sub.add_parser("gerar-lfr", help="gera um LFR (networkx) em Tests/ (precisa do .venv)")
+    lf.add_argument("--nome", required=True)
+    lf.add_argument("--n", type=int, required=True)
+    lf.add_argument("--mu", type=float, default=0.1)
+    lf.add_argument("--tau1", type=float, default=3.0)
+    lf.add_argument("--tau2", type=float, default=1.5)
+    lf.add_argument("--grau", type=float, default=10.0, help="grau médio")
+    lf.add_argument("--grau-max", type=int, default=50)
+    lf.add_argument("--com-min", type=int, default=20)
+    lf.add_argument("--com-max", type=int, default=100)
+    lf.add_argument("--semente", type=int, default=42)
+    lf.set_defaults(func=cmd_gerar_lfr)
 
     args = ap.parse_args()
     return args.func(args)

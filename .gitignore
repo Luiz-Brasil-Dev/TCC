@@ -50,3 +50,31 @@ __pycache__/
 .DS_Store
 *.swp
 *~
+/monografia/build/
+
+# --- Monografia e documentos gerados (DEC-046) ---
+# Pacotes zip (modelo do curso e pacote para o Overleaf), regeneráveis.
+*.zip
+# PDFs compilados da monografia e dos documentos de prioridades.
+/monografia/*.pdf
+/docs/prioridades/pdf/
+# Intermediários de bibtex, glossaries e listas do abnTeX2.
+*.bbl
+*.blg
+*.brf
+*.glo
+*.gls
+*.glg
+*.ist
+*.acn
+*.acr
+*.alg
+*.lof
+*.lot
+*.loq
+*.idx
+*.ilg
+*.ind
+*.xdy
+# Logs das filas de rodadas (o resultado fica em summary.csv).
+/results/*.log

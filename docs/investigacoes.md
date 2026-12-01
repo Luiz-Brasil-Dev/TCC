@@ -480,3 +480,195 @@ A definição de t_{v,k} pesa mais que a forma de η: trocar o alcance por triâ
 
 1. (Feito: DEC-038, T3.) Implementar **O1 como A4** no `optim` (t_{v,k} só com triângulos que contêm v). A atualização é mais barata que a de A1/A3: mover v mexe só nos vértices dos triângulos de v, sem os vizinhos deles. Depois, rodar o pipeline completo nos reais, nos 43 benchmarks e nos anéis, com I4 e I6.
 2. Opcional: implementar O2 (ou R1r) como A5, para comparar no pipeline a alternativa "τ resiste ao limite de resolução sem depender da insularidade".
+
+---
+
+## INV-005 — A perda restante está no posicionamento dos vértices ou nas fusões?
+
+**Data:** 2026-11-03 · **Código:** M7 (DEC-039), partições de P1A3I4S3 da rodada `m7_reais` (idênticas às de `i45_reais`). Scripts em `results/investigacao_lacunas/` (`pos_processamento.py` → `inv005_P1A3I4S3.md`; `twins_pos.py` → `inv005_twins.txt`; locais).
+
+### Experimento 1 — pós-processar a nossa partição com modularidade
+
+A partir da partição final, com `leidenalg` (modularidade): (a) só movimentos de vértices, até estabilizar, sem criar nem juntar comunidades; (b) Leiden completo usando a nossa partição como inicial. Comparação com o Leiden do zero.
+
+| Grafo | Nossa | + movimentos de vértices | + Leiden completo (K) | Leiden do zero (K) |
+|-------|-----:|-----:|-----:|-----:|
+| Cora | 0,450 | 0,450 | **0,483** (30) | 0,473 (27) |
+| LastFMAsia | 0,630 | 0,632 | **0,640** (27) | 0,624 (27) |
+| PubMed | 0,190 | 0,190 | 0,202 (50) | **0,204** (40) |
+| CoauthorCS | 0,568 | 0,590 | **0,637** (36) | 0,605 (27) |
+| AmazonPhoto | 0,629 | 0,692 | 0,693 (15) | **0,698** (14) |
+| CoauthorPhysics | 0,457 | 0,461 | **0,490** (29) | 0,485 (24) |
+| AmazonComputers | 0,535 | 0,545 | **0,550** (18) | 0,543 (17) |
+| **Média** | 0,494 | 0,509 | **0,528** | 0,519 |
+
+- **A nossa partição é um ponto de partida melhor que o do Leiden.** O Leiden partindo dela supera o Leiden do zero em 5 dos 7 grafos e na média (0,528 contra 0,519). A estrutura que o fecho triangular, as fusões e o refino constroem é boa.
+- **Só mover vértices** recupera 0,015 de AMI médio, quase tudo no AmazonPhoto (0,629 → 0,692, K inalterado), CoauthorCS (+0,022) e AmazonComputers (+0,010).
+- **O resto vem de dividir comunidades**: o Leiden completo aumenta K (CoauthorCS 15 → 36, Cora 16 → 30). O nosso pipeline não tem operação de divisão; uma fusão da Etapa 4 nunca é desfeita.
+
+### Experimento 2 — o twins prefere a posição errada ou o otimizador não a encontrou?
+
+Twins (A3, S3) antes e depois dos movimentos de vértices por modularidade. Vértices movidos contados com o mapeamento de cada comunidade nova para o rótulo antigo majoritário (o `leidenalg` renumera):
+
+| Grafo | Movidos | twins nosso → depois | σ_S3 | τ_A3 | Grau mediano (movidos × todos) |
+|-------|-----:|------|------|------|------|
+| AmazonPhoto | 764 (10,2%) | 0,667 → 0,660 | 0,728 → 0,773 | 0,916 → 0,853 | 13,5 × 22 |
+| CoauthorCS | 1.005 (5,5%) | 0,645 → 0,636 | 0,737 → 0,746 | 0,875 → 0,853 | 4 × 6 |
+| AmazonComputers | 1.650 (12,3%) | 0,551 → 0,516 | 0,624 → 0,675 | 0,882 → 0,765 | 14 × 23 |
+| Cora | 127 (5,1%) | 0,659 → 0,643 | 0,792 → 0,802 | 0,832 → 0,802 | 2 × 3 |
+
+Em todos, o twins **cai** com a posição melhor: σ sobe e τ desce mais. Não é falha do otimizador: o critério das Etapas 2, 3 e 5 (twins) prefere manter 5–12% dos vértices, em geral de grau abaixo da mediana, na comunidade errada. É o mesmo viés de INV-003 (τ sem termo nulo favorece comunidades grandes), agora medido no nível do vértice.
+
+### Experimento 3 — as fórmulas concordam com o AMI nessas partições?
+
+Mesmas quatro partições por grafo (nossa, + movimentos, + Leiden, Leiden do zero), avaliadas por cada fórmula (`concordancia.py` → `concordancia.md`): ρ de Spearman com o AMI e em quantos grafos a fórmula prefere "nossa + movimentos" a "nossa".
+
+| Fórmula | ρ médio com o AMI | Prefere a partição corrigida |
+|---------|-----:|-----:|
+| twins A3 (atual) | −0,09 | 0 de 7 |
+| **twins A4** | **0,80** | **7 de 7** |
+| twins A5 | 0,63 | 7 de 7 |
+| twins A6 | 0,43 | 7 de 7 |
+| σ_S3 · √τ_A3 | 0,77 | 3 de 7 |
+| σ_S3 sozinho | 0,69 | 7 de 7 |
+| modularidade Q | 0,69 | 7 de 7 |
+
+Com triângulos próprios (A4–A6), o twins prefere as partições com vértices bem posicionados nos 7 grafos, e A4 concorda com o AMI mais do que a própria modularidade. O viés é específico de A1–A3 (alcance por N[v], INV-004); reduzir o peso de τ_A3 (σ·√τ) melhora a ordenação, mas ainda prefere a posição errada em 4 dos 7 grafos.
+
+### Experimento 4 — com A4/A5, o pipeline chega ao ótimo do próprio objetivo?
+
+Partições finais de P1A4I4S3 e P1A5I4S3 + movimentos de vértices por modularidade, avaliadas com o twins da mesma variante (`otimizador.py` → `otimizador.md`):
+
+| Grafo | A4: twins antes → depois | A4: AMI | A5: twins antes → depois | A5: AMI |
+|-------|------|------|------|------|
+| Cora | 0,4389 → 0,4374 | 0,445 → 0,447 | 0,3671 → 0,3662 | 0,438 → 0,443 |
+| LastFMAsia | 0,4598 → 0,4597 | 0,623 → 0,625 | 0,3659 → 0,3652 | 0,602 → 0,613 |
+| PubMed | 0,1803 → 0,1793 | 0,167 → 0,166 | 0,1126 → 0,1108 | 0,176 → 0,178 |
+| CoauthorCS | 0,5962 → **0,6001** | 0,541 → **0,574** | 0,5294 → **0,5340** | 0,543 → **0,575** |
+| AmazonPhoto | 0,7079 → 0,7081 | 0,660 → 0,673 | 0,5988 → 0,5989 | 0,666 → 0,674 |
+| CoauthorPhysics | 0,6093 → **0,6150** | 0,442 → 0,456 | 0,5383 → **0,5470** | 0,445 → 0,465 |
+| AmazonComputers | 0,5978 → **0,6144** | 0,527 → 0,524 | 0,5217 → **0,5258** | 0,545 → 0,548 |
+
+Nos quatro grafos maiores, uma sequência de movimentos de vértices leva a twins **maior** que o da partição final do nosso pipeline, ou seja, com A4/A5 o pipeline para num ótimo local do próprio objetivo. Isso não prova que exista um único movimento que melhore o twins a partir da nossa partição (a sequência por modularidade pode passar por passos que pioram o twins), mas mostra que a busca local da Etapa 3, um vértice por vez, não alcança partições que o objetivo prefere.
+
+### Conclusões
+
+1. **Não há erro de implementação evidente**; há duas limitações de método, ambas mensuráveis:
+   - **(a) posicionamento de vértices** (custo médio de 0,015 de AMI; 0,063 no AmazonPhoto). Com A3, a causa é a **fórmula**: o τ_A3 segura vértices periféricos em comunidades grandes (Experimentos 2 e 3). Com A4/A5, a fórmula já prefere a posição certa, e a causa é a **busca**: o refino um vértice por vez para num ótimo local (Experimento 4);
+   - **(b) ausência de divisão:** fusões irreversíveis deixam comunidades que juntam classes do GT (custo de mais ~0,019).
+2. **Resultado relevante para a monografia:** usada como inicialização do Leiden, a partição do método supera o Leiden do zero (0,528 contra 0,519 de AMI médio; confirmado com 10 sementes, desvio 3–10× menor). Em troca, o híbrido herda o limite de resolução (anéis de cliques com I6: 0,995 → 0,791) e piora nos benchmarks pequenos (0,609 → 0,591). Proposta completa para o orientador em [proposta_hibrido.md](proposta_hibrido.md).
+
+### Próximos passos (dependem do autor)
+
+1. Refino final de vértices com um critério sem o viés de τ (ganho de modularidade ou de σ_S3, O(1) por candidato), como etapa opcional atrás de flag. Estimativa pelo Experimento 1: +0,015 de AMI médio.
+2. Etapa de divisão (refinamento dentro de cada comunidade, como a fase de refinamento do Leiden), para permitir desfazer fusões. Estimativa: até +0,034 de AMI médio, junto com o item 1. **Feito em INV-006 / DEC-040** (refino guiado pelo twins, não pela modularidade): +0,010 com P1A3I4S3.
+3. Alternativa sem mudar o pipeline: apresentar o método como inicializador do Leiden (híbrido), com o resultado acima.
+
+---
+
+## INV-006 — Um refino independente, guiado pelo twins, recupera a lacuna?
+
+**Data:** 2026-11-04 · **Código:** DEC-040 (Etapa 6, `--refino`) sobre DEC-039 · **Pergunta do autor:** em vez de usar o Leiden (que otimiza modularidade, justamente o objetivo que o trabalho quer superar), criar uma fase de refino própria. INV-005 apontou duas limitações de busca: o refino só move um vértice por vez e nenhuma fusão é desfeita.
+
+### O que foi implementado
+
+Etapa 6 (detalhes em [algoritmo.md › Etapa 6](algoritmo.md#etapa-6--refino-por-twins-com-divisão-e-movimento-de-blocos-opcional---refino)): cada comunidade é decomposta em subcomunidades (fecho triangular no subgrafo induzido + aglomeração pelo critério da I4 dentro da comunidade). Cada subcomunidade é testada **inteira** numa comunidade nova (divisão) ou numa comunidade vizinha, e também a divisão completa. Aceita-se o teste de maior twins, se melhorar. Depois vem a Etapa 3, e repete-se até não haver melhoria. É o mecanismo do refinamento do Leiden com o **nosso** objetivo como critério.
+
+- **R1 (`--refino`):** não move comunidades inteiras.
+- **R2 (`--refino-fusao`):** permite também mover uma comunidade inteira para a vizinha (fusão por twins).
+
+Rodadas: `r1_base43`, `r2_base43`, `r1_reais` (fila `results/fila_r1/`); comparação com `m7_base43`/`m7_reais` (mesmo código sem a flag) por `results/investigacao_refino/compara.py` (saída dos reais em `reais.md`).
+
+### Resultado nos 7 grafos reais (AMI médio)
+
+| Variante | Sem refino | R1 | Δ | Melhor/pior/igual | Tempo total (s) |
+|----------|-----:|-----:|-----:|:-:|-----:|
+| P1A2I4S3 | 0,492 | 0,494 | +0,002 | 4/1/2 | 499 → 911 |
+| **P1A3I4S3** | 0,494 | **0,504** | **+0,010** | **7/0/0** | 588 → 1.273 |
+| P1A3I6S3 | 0,487 | 0,496 | +0,009 | 7/0/0 | 604 → 1.173 |
+| P1A4I4S3 | 0,486 | 0,494 | +0,007 | 6/1/0 | 83 → 174 |
+| P1A5I4S3 | 0,488 | 0,482 | −0,005 | 0/7/0 | 203 → 288 |
+| P1A6I4S3 | 0,489 | 0,490 | +0,000 | 1/1/5 | 86 → 109 |
+
+Referências na mesma métrica: Louvain 0,494, Leiden 0,519, híbrido (nossa + Leiden) 0,528 (INV-005).
+
+Por grafo, P1A3I4S3 sem → com R1:
+
+| Grafo | AMI | K | Diagnóstico da Etapa 6 |
+|-------|-----|---|------|
+| Cora | 0,450 → 0,464 | 16 → 17 | — |
+| LastFMAsia | 0,630 → 0,634 | 17 → 17 | — |
+| PubMed | 0,190 → 0,205 | 13 → 20 | — |
+| CoauthorCS | 0,568 → 0,576 | 15 → 18 | 6 passagens, 3 divisões, 31 blocos movidos |
+| AmazonPhoto | 0,629 → 0,629 | 13 → 13 | 2 blocos movidos |
+| CoauthorPhysics | 0,457 → 0,470 | 15 → 16 | 1 divisão, 37 blocos movidos |
+| AmazonComputers | 0,535 → 0,547 | 11 → 28 | 11 divisões, 2 divisões completas, 12 blocos |
+
+O twins sobe em todos os casos (é o critério de aceitação), por exemplo AmazonComputers 0,5506 → 0,5720.
+
+### Resultado nos benchmarks pequenos e nos anéis
+
+| Conjunto | Variante | Sem refino | R1 | R2 |
+|----------|----------|-----:|-----:|-----:|
+| 8 principais | P1A3I4S3 | 0,609 | **0,622** | 0,614 |
+| 8 principais | P1A3I6S3 | 0,604 | 0,617 | 0,614 |
+| 8 principais | P1A4I4S3 | 0,572 | 0,587 | 0,594 |
+| 4 anéis de cliques | P1A3I6S3 | 0,995 | **0,995** | 0,818 |
+| 4 anéis de cliques | P1A4I6S3 | 0,995 | 0,995 | 0,818 |
+| 30 grafos com GT (dos 43) | P1A3I6S3 | 0,724 | 0,727 | 0,709 |
+
+Nos principais, o ganho vem dos LFR (P1A3I4S3: LFR4 0,125 → 0,191; LFR3 0,352 → 0,384) e, com A4, do Dolphins (0,438 → 0,533). Leiden do zero nos 8 principais: 0,584.
+
+### Achados
+
+1. **O refino próprio funciona sem modularidade.** P1A3I4S3 ganha em 7 de 7 grafos reais e passa o Louvain (0,504 contra 0,494). A distância para o Leiden cai de 0,025 para 0,015, cerca de 40% da lacuna. O híbrido com o Leiden continua acima (0,528), mas troca o objetivo e perde os anéis.
+2. **A proteção contra o limite de resolução se mantém** (anéis com I6: 0,995), porque o R1 nunca funde comunidades inteiras.
+3. **R2 confirma que a fusão não pode ser decidida pelo twins.** Com I6, os anéis caem para 0,818: a fusão por twins junta as cliques aos pares. Com A4, os anéis têm τ = 1 (todo triângulo é próprio), e o twins vira σ_S3, que tem limite de resolução como a modularidade (F2: twins 0,508 com as 24 cliques, 0,542 com 4 comunidades). Isso sustenta a divisão de papéis do método: **a insularidade decide as fusões e o twins decide o posicionamento.**
+4. **A5 piora com o refino (0/7).** O twins da A5 aceita divisões que reduzem o AMI (K sobe muito: PubMed 15 → 38, CoauthorPhysics 14 → 33). O termo regional vol_k/vol(R_k) favorece comunidades pequenas. A Etapa 6 expõe esse viés, que as Etapas 3↔4 não exploravam. A2/A6 quase não mudam: com η por ranking, os testes de bloco raramente melhoram o twins.
+5. **Ainda existe espaço dentro do próprio objetivo.** No CoauthorCS, o twins A4 da partição "nossa + Leiden" (0,616, INV-005) supera o que o R1 alcança (0,602). A busca por blocos é melhor que a de vértices, mas ainda para num ótimo local.
+6. **Custo:** cerca de 2× o tempo total (P1A3I4S3: AmazonComputers 418 → 867 s; CoauthorCS 15 → 51 s). Execuções com 3 em paralelo, como a rodada de referência.
+
+### Testes descartados durante a implementação
+
+- **Blocos = fragmentos do fecho triangular, sem aglomeração** (binário de teste, só Cora e CoauthorCS): pior (Cora A4 0,462 → 0,443; A3 0,464 → 0,454). Os fragmentos são pequenos demais para que mover um deles melhore o twins.
+
+### Próximos passos (dependem do autor)
+
+1. Adotar `--refino` nas variantes do texto (Pendência 14).
+2. Estender a busca para fechar a distância restante dentro do próprio objetivo (item 5): perturbação e reinício (ILS), ou repetir a Etapa 6 em vários níveis (subcomunidades das subcomunidades).
+3. Com o R1, o resultado sobre a A5 muda: além de mais lenta, ela tende a fragmentar. Isso entra na escolha da Pendência 12.
+
+---
+
+## INV-007 — O Twins atual, sozinho, resolve o anel de cliques?
+
+**Data:** 2026-11-27 · **Ferramenta:** `./sim <edges> <partição> --A3 --S3` em partições prontas (cliques consecutivas do anel agrupadas).
+
+| Grafo | Partição | Q | σ | τ | Ω |
+|---|---|--:|--:|--:|--:|
+| F1 | cliques (GT) | 0,8674 | 0,8674 | 0,9333 | 0,8096 |
+| F1 | pares | **0,8712** | **0,8712** | 0,9667 | **0,8422** |
+| F1 | trios | 0,8447 | 0,8447 | 0,9778 | 0,8259 |
+| F2 | cliques (GT) | **0,0902** | 0,5076 | 0,9566 | 0,4856 |
+| F2 | pares | 0,0883 | **0,5088** | 0,9783 | **0,4978** |
+
+**Conclusão:** não. Avaliado isoladamente, Ω (A3/S3) prefere fundir as cliques aos pares. No F1, σ = Q (comunidades iguais), e τ também sobe com as fusões: os 2 vértices de cada clique com aresta para a vizinha têm η = 30/36 = 5/6, e a fusão elimina a alternativa. O resultado do rascunho do orientador (Ω = 1,0 na partição natural, Fig. 1) era da versão por arestas. O método acerta os anéis pela divisão de papéis (Etapa 3 move um vértice; Etapa 6 nunca funde; a insularidade I6 recusa fusões sem triângulo cruzado), coerente com INV-006 (R2: 0,995 → 0,818) e DEC-044 (sem insularidade os anéis seguem 0,999). Registrado na monografia, Seção "O índice Twins como função de avaliação".
+
+**Exemplo de forças opostas (cap. 4, Tabela tab:tradeoff):** K_a + K_5 + v ligado a todo K_5 e a x vértices de K_a. Com a = 100, x = 18: σ prefere C1 (0,0395 × 0,0379), τ prefere C2 (0,9906 × 0,9606), Ω escolhe C1 (0,0380 × 0,0376). Com a = 20, x = 16: Ω escolhe C2 (0,1685 × 0,1513). Na versão triangular, a atratividade puxa v para a clique pequena porque, com v na grande, os vértices da pequena passam a ver os triângulos de v lá (η deles cai para 0,222 no caso a = 100, x = 15).
+
+## INV-008 — A partir de quantas cliques o Twins prefere os pares? (2026-11-28)
+
+**Pergunta:** a preferência de Ω por pares no F1 (INV-007) é só a herança do limite de resolução de Q, ou o Twins é pior?
+
+**Montagem:** anéis de q cliques K5, clique i ligada à i+1 (mod q) por uma aresta (último vértice da i → primeiro da i+1), como o F1 (q = 24). Partições: cada clique; cliques consecutivas aos pares. `./sim <anel> <partição> --A3 --S3` (e `--A4 --S3`), binário com a DEC-045.
+
+| q | Q cliques | Q pares | Ω cliques | Ω pares |
+|---|--:|--:|--:|--:|
+| 10 | **0,8091** | 0,7545 | **0,7552** | 0,7294 |
+| 12 | **0,8258** | 0,7879 | **0,7707** | 0,7616 |
+| 14 | **0,8377** | 0,8117 | 0,7818 | **0,7846** |
+| 22 | 0,8636 | 0,8636 | 0,8061 | **0,8348** |
+| 24 | 0,8674 | **0,8712** | 0,8096 | **0,8422** |
+| 40 | 0,8841 | **0,9045** | 0,8252 | **0,8744** |
+
+**Conclusão:** o Twins (A3/S3) prefere os pares a partir de 14 cliques; Q, a partir de 24 (empate em 22). σ = Q (comunidades iguais) herda o limite; τ independe de q (14/15 nas cliques, 29/30 nos pares): os 2 vértices-ponte de cada clique enxergam os triângulos da vizinha pela vizinhança fechada (ativismo A3) e têm η = 5/6. Ω(pares) > Ω(cliques) ⟺ Q_pares/Q_cliques > 28/29. Com A4, τ = 1 nas duas partições e Ω = Q: some a antecipação, fica o limite herdado. A proteção nos anéis vem só da divisão de papéis (DEC-040, INV-006). Usado na monografia, Seção "O índice Twins como função de avaliação".

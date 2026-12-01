@@ -20,13 +20,17 @@ arestas ──► grafo denso ──► Etapa 1: partição inicial (P1|P2) + 2-
                         (repete enquanto houver migração ou fusão; ≤ 512 voltas)
                                    │
                                    ▼
+                  [opcional] Etapa 6: divisão e movimento de blocos → max twins
+                             (--refino; intercalada com a Etapa 3; DEC-040)
+                                   │
+                                   ▼
                             Etapa 5: vértices fora do 2-core → max twins
                                    │
                                    ▼
                             partitions.txt + vertex_ids.txt
 ```
 
-Função objetivo usada nas Etapas 2, 3 e 5: **twins = σ · τ** (integridade × atratividade, ambas globais). A Etapa 4 não usa twins; usa o filtro de insularidade.
+Função objetivo usada nas Etapas 2, 3, 5 e 6: **twins = σ · τ** (integridade × atratividade, ambas globais). A Etapa 4 não usa twins; usa o filtro de insularidade.
 
 ## Etapa 0 — Leitura do grafo
 
@@ -93,6 +97,28 @@ Cada **volta** executa a Etapa 3 até estabilizar e depois a Etapa 4. O ciclo te
 - No fim da chamada: **compactação** dos rótulos (`0 … K−1`) e reindexação das estatísticas vivas, com E_k recalculado só nas comunidades que absorveram outras (equivalente à reconstrução completa, DEC-029).
 
 Com `--debug`: `Fase3_debug.txt`, `Fase4_debug.txt` e checkpoints `fase3_loopNN.txt/.png` (volta 1 e voltas com migração) e `fase4_loopNN.txt/.png` (chamadas com fusão).
+
+## Etapa 6 — Refino por twins com divisão e movimento de blocos (opcional, `--refino`)
+
+Desligada por omissão; sem a flag, o pipeline é o de DEC-039 bit a bit. Introduzida em DEC-040 para dar ao método a operação que as Etapas 3↔4 não têm: **desfazer uma fusão** ou mover um grupo coeso de vértices de uma vez. A Etapa 3 move um vértice por vez, e um vértice de um bloco coeso que sai sozinho perde os seus triângulos, logo o twins piora e o movimento é recusado; a Etapa 4 só funde. A ideia vem da fase de refinamento do Leiden, mas o critério de aceitação é o **twins**, não a modularidade.
+
+Corre depois do ciclo 3↔4 e antes da Etapa 5. Cada **passagem** percorre as comunidades por índice:
+
+1. **Subcomunidades de C** (só com |C| ≥ 4):
+   - **fragmentos:** fecho triangular guloso (regra da P1) no subgrafo induzido por C; vértice sem triângulo dentro de C = fragmento unitário;
+   - **aglomeração:** em ordem crescente de tamanho, cada fragmento funde-se com o fragmento vizinho de maior excesso 2m_C·e(i,j) − vol_i·vol_j > 0 (critério da I4 calculado dentro de C, com graus induzidos); passagens até estabilizar.
+2. **Testes** a partir da partição corrente, para cada subcomunidade S com |S| ≥ 2:
+   - S inteira para uma **comunidade nova** (divisão; não se testa para a maior subcomunidade, que equivale a mover o resto);
+   - S inteira para cada **comunidade vizinha** de S;
+   - e, se houver de 3 a 17 subcomunidades com |S| ≥ 2, a **divisão completa** de C (todas menos a maior em comunidades novas).
+3. Aplica-se o teste de **maior twins**, se for estritamente maior que o atual (um por comunidade e por passagem).
+
+Depois de cada passagem com alterações: compactação dos rótulos e **Etapa 3** com todas as comunidades afetadas. Para quando uma passagem não aplica nada (≤ 32 passagens).
+
+- **Não funde comunidades inteiras:** a maior subcomunidade de C fica sempre em C. Por isso a Etapa 6 não reabre o limite de resolução que a I6 evita (anéis de cliques inalterados).
+- **Comunidades novas:** rótulos vazios reservados no fim (crescimento de K pela reindexação de `graph_stats_compact_labels`); os não usados saem na compactação. Em A2/A6, η conta K, logo um rótulo vazio reservado altera ligeiramente o η de vértices sem triângulos na própria comunidade durante a Etapa 6 (o mesmo efeito já existe com comunidades esvaziadas pela Etapa 3).
+- **Custo:** cada teste move o bloco e desfaz pelos moves incrementais (O(Σ t_v) por bloco com M7). Diagnóstico por execução em stderr com `PARTITIONER_REFINE_DIAG=1` (passagens, divisões, blocos movidos, testes).
+- **R2 (`--refino-fusao`, rejeitada):** permite também mover a comunidade inteira para uma vizinha (fusão guiada por twins). Testada e rejeitada em DEC-040: funde as cliques dos anéis aos pares.
 
 ## Etapa 5 — Vértices fora do 2-core (etapa final)
 
