@@ -1,0 +1,26 @@
+{
+  "rodada": "arxiv_final",
+  "modo": "fast",
+  "criada": "2026-12-01T14:06:03-03:00",
+  "legado": false,
+  "descricao": "OgbnArxiv: principal e variante base com --refino (monografia)",
+  "invocacoes": [
+    {
+      "data": "2026-12-01T14:06:03-03:00",
+      "comando": "scripts/tcc.py run --rodada arxiv_final --grafos OgbnArxiv --variantes P1A3I6S3,P1A3I4S3 --optim-args=--refino -j 2 --timeout 57600 --continuar --descricao OgbnArxiv: principal e variante base com --refino (monografia)",
+      "commit": "ae0756c",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "cce15da0da956752",
+      "variantes": [
+        "P1A3I6S3",
+        "P1A3I4S3"
+      ],
+      "grafos": [
+        "OgbnArxiv"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}
