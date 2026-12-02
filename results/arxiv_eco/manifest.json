@@ -1,0 +1,23 @@
+{
+  "rodada": "arxiv_eco",
+  "modo": "fast",
+  "criada": "2026-12-02T06:06:58-03:00",
+  "legado": false,
+  "descricao": "OgbnArxiv: variante econômica (principal sem --refino)",
+  "invocacoes": [
+    {
+      "data": "2026-12-02T06:06:58-03:00",
+      "comando": "scripts/tcc.py run --rodada arxiv_eco --grafos OgbnArxiv --variantes P1A3I6S3 -j 1 --timeout 43200 --continuar --descricao OgbnArxiv: variante econômica (principal sem --refino)",
+      "commit": "c9d2507",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "cce15da0da956752",
+      "variantes": [
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "OgbnArxiv"
+      ],
+      "optim_args": []
+    }
+  ]
+}
