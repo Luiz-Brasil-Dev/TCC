@@ -78,3 +78,5 @@ __pycache__/
 *.xdy
 # Logs das filas de rodadas (o resultado fica em summary.csv).
 /results/*.log
+# Arquivos de parada do script que mantém o Windows acordado.
+/results/*.stop

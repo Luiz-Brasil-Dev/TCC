@@ -369,3 +369,7 @@ Na maioria dos grafos, M6 não mudaria nenhuma escolha. Onde muda, a escolha for
 |----|-----------|----------|
 | G1 | BFS de E_k em S1 | DEC-028 |
 | G7 | Guardas de 4n varreduras × 512 voltas | Só diagnóstico |
+
+## 2026-12-02 — OgbnArxiv com a configuração da monografia
+
+Rodada `arxiv_final` (commit `ae0756c`, `-j 2`, timeout 57.600 s): P1A3I6S3 e P1A3I4S3, ambas com `--refino`, **estouraram as 16 h** sem gravar partição. Referência anterior: P1A3I4S3 sem `--refino` terminou em 6.839 s (AMI 0,362; `p2_arxiv`, binário anterior à DEC-045); Leiden 25 s, Infomap 41 s, Louvain 98 s. A Etapa 6 (refino; Etapa 5 na monografia) é, portanto, o que torna o método inviável nessa escala; falta perfilar onde ela gasta o tempo (provável: muitas comunidades × divisões testadas por passagem). A variante econômica (P1A3I6S3 sem `--refino`) está na rodada `arxiv_eco`.

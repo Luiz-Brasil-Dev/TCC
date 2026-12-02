@@ -58,6 +58,7 @@ A Tabela~\ref{tab:dados} resume os grafos. Eles formam três conjuntos.
     \item \textbf{Anéis de cliques.} Treze grafos construídos para expor o limite de resolução: quatro anéis de 24 cliques de 5 vértices usados desde a primeira versão do modelo (F1, F1b, F1d e F2, este último com uma clique de 100 vértices no lugar de uma das pequenas) e nove anéis gerados para este trabalho, em que as cliques se ligam por arestas que não formam triângulos entre cliques (AnelST).
     \item \textbf{Grafos pequenos.} Redes clássicas com partição conhecida: Karate \cite{zachary1977information}, Dolphins \cite{lusseau2003bottlenose}, Polbooks \cite{krebspolbooks}, Football \cite{girvan2002community} e Polblogs \cite{adamic2005political}; e quatro grafos LFR \cite{lancichinetti2008benchmark}, três com 100 vértices e $\mu$ de $0{,}1$, $0{,}3$ e $0{,}5$ (LFR1, LFR3 e LFR4) e um com 500 vértices e $\mu=0{,}4$ (LFR2), com parâmetros no Apêndice~C.
     \item \textbf{Grafos reais grandes.} Sete grafos de citação, coautoria, co-compra e rede social, de 2.485 a 34.493 vértices \cite{shchur2018pitfalls, rozemberczki2020characteristic, sen2008collective, namata2012query}, cuja referência são rótulos de metadado (área do artigo, categoria do produto, país do usuário).
+    \item \textbf{Grafo de maior escala.} O ogbn-arxiv \cite{hu2020open}, rede de citações entre artigos de computação do arXiv, com 169.343 vértices, 1.157.799 arestas (citações simetrizadas) e 40 categorias de assunto como referência. Ele é usado só para medir até onde o método escala.
 \end{itemize}
 % Parâmetros do LFR1–LFR4: Apêndice C (Pendência 4 resolvida). C. elegans excluído (decisão do autor,
 % 2026-11-27): a partição de referência não é um ground truth real.
@@ -179,8 +180,11 @@ A comparação muda de sinal quando a medida é o ARI, que conta pares de vérti
 % FONTE: monografia/tabelas/tab_ari_reais.tex (gerar_tabelas.py, 2026-11-27).
 % TODO: conferir por grafo antes de manter a última frase (é uma interpretação, não uma medida).
 % FONTE: K por grafo em results/esc_reais_r1/summary.csv e experiments/sota_reais_grandes.csv.
-% TODO: ogbn-arxiv (169.343 vértices) — só há resultado com A3I4 sem Etapa 6 (0,362 em 6.839 s;
-% Leiden 0,396; experiments/sota_ogbnarxiv.csv). Decidir se roda a principal ou se entra só como limitação.
+
+O ogbn-arxiv, com 169 mil vértices e 2,2 milhões de triângulos, é o limite prático do método. Nem a configuração principal nem a variante base terminaram em 16 horas de execução, enquanto o Leiden levou 25 segundos, o Infomap 41 e o Louvain 98, com AMI de $0{,}397$, $0{,}422$ e $0{,}398$, respectivamente. A única medida de qualidade que temos nesse grafo vem de uma versão anterior da variante base, ainda sem a Etapa 5: AMI de $0{,}362$ em cerca de duas horas (6.839 segundos), abaixo dos três métodos e acima apenas da propagação de rótulos ($0{,}326$). O custo é discutido na Seção~\ref{sec:desempenho}.
+% FONTE: results/arxiv_final (timeout de 57.600 s nas duas, 2026-12-02); results/p2_arxiv (P1A3I4S3 sem
+% --refino, 2026-11-09, binário anterior à DEC-045); experiments/sota_ogbnarxiv.csv (baselines, 1 semente).
+% TODO: acrescentar a variante econômica (P1A3I6S3 sem --refino), rodada results/arxiv_eco em andamento.
 
 % =====================================================================
 \section{Ablação do modelo}\label{sec:ablacoes}
@@ -269,7 +273,7 @@ AmazonComputers & 36{,}7 & 765{,}2 & 308{,}0 & 12{,}5 & 5{,}6 \\
 % TODO: gerar esta tabela também pelo gerar_tabelas.py. As execuções do nosso método rodaram duas a
 % duas em paralelo (-j 2); os baselines, isoladamente — registrar no protocolo.
 
-Nos grafos esparsos (Cora, PubMed, LastFMAsia), os tempos são da mesma ordem dos do Louvain. No AmazonComputers, o grafo mais denso, o método leva 765 segundos, contra 5,6 do Leiden: mais de cem vezes mais. A Etapa 5 responde por cerca de 60\% do tempo da configuração principal. Por isso propomos uma \emph{variante econômica}, a configuração principal sem a Etapa 5: ela é cerca de 2,5 vezes mais rápida nos grafos reais (427 contra 1.095 segundos no total) e tem AMI médio de $0{,}487$, contra $0{,}496$, sendo a opção recomendada para grafos densos. A razão de fundo é a da Seção~\ref{sec:complexidade}: o ganho de modularidade de mover um vértice é calculado em tempo constante, enquanto o do índice Twins exige atualizar os triângulos do vértice e o engajamento de todos os vértices que os enxergam.
+Nos grafos esparsos (Cora, PubMed, LastFMAsia), os tempos são da mesma ordem dos do Louvain. No AmazonComputers, o grafo mais denso, o método leva 765 segundos, contra 5,6 do Leiden: mais de cem vezes mais. A Etapa 5 responde por cerca de 60\% do tempo da configuração principal. Por isso propomos uma \emph{variante econômica}, a configuração principal sem a Etapa 5: ela é cerca de 2,5 vezes mais rápida nos grafos reais (427 contra 1.095 segundos no total) e tem AMI médio de $0{,}487$, contra $0{,}496$, sendo a opção recomendada para grafos densos. No ogbn-arxiv a diferença deixa de ser de grau: com a Etapa 5, o método não termina em 16 horas, mais de duas mil vezes o tempo do Leiden (Seção~\ref{sec:reais}). A razão de fundo é a da Seção~\ref{sec:complexidade}: o ganho de modularidade de mover um vértice é calculado em tempo constante, enquanto o do índice Twins exige atualizar os triângulos do vértice e o engajamento de todos os vértices que os enxergam.
 
 Os tempos acima já incluem uma série de otimizações de implementação, todas validadas por regressão bit a bit. A mais importante foi manter a atratividade incrementalmente em ponto fixo, que reduziu o tempo em um LFR de 4 mil vértices de 423 segundos para 1,2 segundo; a lista de triângulos por vértice deu outro fator de 1,6 a 4,6.
 % FONTE: docs/desempenho.md (DEC-032: 423 s -> 1,2 s; DEC-039/M7: 1,6–4,6x). Conferir os valores
