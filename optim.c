@@ -62,7 +62,7 @@ static void try_eval_nmi(const char *ground_truth, const char *partition_file) {
 
 static void usage(const char *prog) {
     fprintf(stderr,
-            "Uso: %s edges.txt [diretorio_saida/] [--debug|-d] [--P1|--P2] [--A1|--A2|--A3|--A4|--A5|--A6] [--I1|--I2|--I3|--I4|--I5|--I6] [--S1|--S2|--S3] [--cand-todas] [--refino|--refino-fusao] [--leiden-twins|--leiden-twins-filtro] [--semente=N] [--sem-integridade] [--sem-atratividade] [--sem-2core] [--sem-insularidade]\n"
+            "Uso: %s edges.txt [diretorio_saida/] [--debug|-d] [--P1|--P2] [--A1|--A2|--A3|--A4|--A5|--A6] [--I1|--I2|--I3|--I4|--I5|--I6] [--S1|--S2|--S3] [--cand-todas] [--refino|--refino-fusao] [--leiden-twins|--leiden-twins-filtro] [--semente=N] [--sem-integridade] [--sem-atratividade] [--sem-2core] [--sem-insularidade] [--so-chute]\n"
             "  Sem --debug: corre em silêncio; grava partitions.txt se diretório indicado.\n"
             "  Com --debug: diagnóstico no terminal, Fase1/2, loops, PNGs, *_debug.txt e NMI.\n"
             "  Partição inicial (default P1): --P1 | --P2\n"
@@ -77,6 +77,7 @@ static void usage(const char *prog) {
             "    insularidade I4/I6 nos nós agregados); --semente=N (ordem aleatória do Leiden)\n"
             "  Ablações (DEC-044): --sem-integridade (σ ≡ 1, Ω = τ) | --sem-atratividade (τ ≡ 1, Ω = σ) |\n"
             "    --sem-2core (sem poda do 2-core) | --sem-insularidade (sem Etapa 4)\n"
+            "  Estudo do chute (DEC-047): --so-chute (devolve só a partição da Etapa 1; sem rótulo → isolado)\n"
             "  Variantes documentadas em docs/variantes.md.\n",
             prog);
 }
@@ -96,6 +97,7 @@ int main(int argc, char *argv[]) {
     int leiden = 0;              /* estudo Leiden-twins (DEC-041) */
     unsigned long long seed = 0;
     int no_integrity = 0, no_attractivity = 0, no_2core = 0, no_insularity = 0; /* DEC-044 */
+    int only_seed = 0;                                                           /* DEC-047 */
     VariantSet v = VARIANT_SET_DEFAULT;
     unsigned seen = 0;
 
@@ -128,6 +130,8 @@ int main(int argc, char *argv[]) {
             no_2core = 1;
         } else if (strcmp(argv[i], "--sem-insularidade") == 0) {
             no_insularity = 1;
+        } else if (strcmp(argv[i], "--so-chute") == 0) {
+            only_seed = 1;
         } else if (strncmp(argv[i], "--semente=", 10) == 0) {
             seed = strtoull(argv[i] + 10, NULL, 10);
         } else if (output_dir == NULL && argv[i][0] != '-') {
@@ -141,6 +145,10 @@ int main(int argc, char *argv[]) {
 
     if (leiden && (no_integrity || no_attractivity || no_2core || no_insularity)) {
         fprintf(stderr, "As ablações (--sem-*) não se aplicam ao --leiden-twins.\n");
+        return 1;
+    }
+    if (only_seed && (leiden || refine || no_integrity || no_attractivity || no_insularity)) {
+        fprintf(stderr, "--so-chute só combina com --P1/--P2 e --sem-2core.\n");
         return 1;
     }
     if (no_integrity && no_attractivity) {
@@ -163,6 +171,7 @@ int main(int argc, char *argv[]) {
     opts.no_attractivity = no_attractivity;
     opts.no_2core = no_2core;
     opts.no_insularity = no_insularity;
+    opts.only_seed = only_seed;
 
     if (debug)
         fprintf(stdout, "Variantes: %s × %s × %s × %s\n", initial_name(v.initial),

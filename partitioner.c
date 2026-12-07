@@ -2178,7 +2178,7 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
      * Estudo Leiden-twins (DEC-041): substitui as Etapas 2–6. Todo vértice sem rótulo começa isolado;
      * com P2, todos os vértices (não só os do 2-core) começam isolados. Sem matrizes K×K.
      */
-    if (opts->leiden) {
+    if (opts->leiden || opts->only_seed) {
         int K = 0;
         for (int v = 0; v < n; v++) {
             if (opts->initial == INITIAL_P2)
@@ -2191,20 +2191,23 @@ Partition partition_by_triangles(const char *edges_file, const PartitionerOption
                 p.community[v] = K++;
         }
         p.num_communities = K;
-        graph_stats_set_pair_matrices(0);
-        GraphStats ls = graph_stats_for_partition(&gc, &p);
-        LeidenTwinsOptions lo = {.filter = opts->leiden == 2, .insularity = opts->insularity,
-                                 .seed = opts->leiden_seed, .max_iterations = 50};
-        LeidenTwinsDiag ld;
-        leiden_twins(n, adj, deg, pairs, np, &ls, &ws, &p, &lo, &ld);
-        if (debug || getenv("PARTITIONER_REFINE_DIAG"))
-            fprintf(stderr,
-                    "  Leiden-twins%s: K inicial %d -> %d | iterações %d | níveis %d | movimentos %ld | "
-                    "fusões no refinamento %ld | testes %ld | vetados pelo filtro %ld | twins %.6f -> %.6f\n",
-                    lo.filter ? " (filtro)" : "", K, p.num_communities, ld.iterations, ld.levels, ld.moves,
-                    ld.refine_merges, ld.trials, ld.filtered, ld.twins_start, ld.twins_end);
-        free_graph_stats(&ls);
-        graph_stats_set_pair_matrices(1);
+        /* DEC-047 (--so-chute): só o chute, sem o Leiden-twins. */
+        if (!opts->only_seed) {
+            graph_stats_set_pair_matrices(0);
+            GraphStats ls = graph_stats_for_partition(&gc, &p);
+            LeidenTwinsOptions lo = {.filter = opts->leiden == 2, .insularity = opts->insularity,
+                                     .seed = opts->leiden_seed, .max_iterations = 50};
+            LeidenTwinsDiag ld;
+            leiden_twins(n, adj, deg, pairs, np, &ls, &ws, &p, &lo, &ld);
+            if (debug || getenv("PARTITIONER_REFINE_DIAG"))
+                fprintf(stderr,
+                        "  Leiden-twins%s: K inicial %d -> %d | iterações %d | níveis %d | movimentos %ld | "
+                        "fusões no refinamento %ld | testes %ld | vetados pelo filtro %ld | twins %.6f -> %.6f\n",
+                        lo.filter ? " (filtro)" : "", K, p.num_communities, ld.iterations, ld.levels, ld.moves,
+                        ld.refine_merges, ld.trials, ld.filtered, ld.twins_start, ld.twins_end);
+            free_graph_stats(&ls);
+            graph_stats_set_pair_matrices(1);
+        }
         if (output_dir)
             save_partition_in_dir(output_dir, "partitions.txt", &p, vertex_orig_ids);
         free(is_orphan);

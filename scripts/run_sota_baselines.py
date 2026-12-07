@@ -3,6 +3,12 @@
 
 As linhas do nosso método ("Twins_<variante>") leem as partições de uma rodada de scripts/tcc.py:
     run_sota_baselines.py [--rodada legado_fast_S1] [--variantes P1A1I1S1,P1A3I2S1]
+
+Estudo do chute inicial (DEC-047): com --chute RODADA:VARIANTE, roda só o Leiden com modularidade em dois
+braços com as mesmas sementes e a mesma chamada (cdlib/leidenalg, resolução 1): "Leiden_Q_isolados", a
+partir de cada vértice isolado (o padrão do Leiden), e "Leiden_Q_chute", a partir da partição gravada em
+results/RODADA/VARIANTE/<grafo>/partitions.txt (uma rodada do tcc.py com --optim-args=--so-chute):
+    run_sota_baselines.py --chute chute_pequenos:P1A3I6S3 --grafos … --csv experiments/chute_leiden_q.csv
 """
 
 from __future__ import annotations
@@ -60,6 +66,8 @@ OBJECTIVES: dict[str, str] = {
     "Walktrap": "random-walk distance",
     "LabelPropagation": "label propagation",
     "GreedyModularity": "greedy modularity (CNM)",
+    "Leiden_Q_isolados": "modularity (Leiden, from singletons)",
+    "Leiden_Q_chute": "modularity (Leiden, from the triangle-closure seed)",
 }
 
 # Rodada (results/<rodada>/) e variantes do nosso método incluídas na comparação (DEC-027).
@@ -196,11 +204,15 @@ def cpm_slug(gamma: float) -> str:
 
 
 def run_partition(
-    method: str, g: nx.Graph, seed: int, gamma: float | None = None
+    method: str, g: nx.Graph, seed: int, gamma: float | None = None, initial: list[int] | None = None
 ) -> tuple[list[int], float]:
     t0 = time.perf_counter()
-    if method in ("Leiden_Q", "Leiden_Q_10s"):
+    if method in ("Leiden_Q", "Leiden_Q_10s", "Leiden_Q_isolados"):
         coms = algorithms.leiden(g, seed=seed, resolution_parameter=1.0)
+    elif method == "Leiden_Q_chute":
+        if initial is None or len(initial) != g.number_of_nodes():
+            raise ValueError("Leiden_Q_chute exige a partição inicial com um rótulo por vértice")
+        coms = algorithms.leiden(g, seed=seed, resolution_parameter=1.0, initial_membership=list(initial))
     elif method in ("Louvain", "Louvain_10s"):
         coms = algorithms.louvain(g, randomize=seed, resolution=1.0)
     elif method == "Infomap":
@@ -471,6 +483,48 @@ def our_methods(rodada: str, variants: str) -> list[tuple[str, Path, list[str]]]
     return out
 
 
+def run_chute_mode(spec: str, graphs: list[str], n_seeds: int, csv_path: Path) -> int:
+    """DEC-047: Leiden com modularidade a partir de vértices isolados e a partir do chute, mesmas sementes."""
+    import tcc
+
+    rodada, _, code = spec.partition(":")
+    if not code:
+        print("--chute espera RODADA:VARIANTE", file=sys.stderr)
+        return 1
+    seed_dir = tcc.rodada_dir(rodada) / code.strip().upper()
+    rows: list[Row] = []
+    for graph in graphs:
+        g = load_dense_graph(TESTS / graph / "edges.txt")
+        has_gt = (TESTS / graph / "communities.txt").is_file()
+        seed_path = seed_dir / graph / "partitions.txt"
+        initial = load_membership(seed_path) if seed_path.is_file() else None
+        for method in ("Leiden_Q_isolados", "Leiden_Q_chute"):
+            if method == "Leiden_Q_chute" and initial is None:
+                rows.append(Row(method, objective_for(method), graph, has_gt, *[""] * 9, "missing_seed"))
+                continue
+            part_path = BENCH / method / graph / "partitions.txt"
+            try:
+                memberships: list[list[int]] = []
+                total_t = 0.0
+                for s in range(SEED, SEED + n_seeds):
+                    mem, elapsed = run_partition(method, g, s, initial=initial)
+                    memberships.append(mem)
+                    total_t += elapsed
+                write_partition(part_path, memberships[0])
+                nmi_m, nmi_s, ami_m, ami_s = eval_stochastic_metrics(graph, memberships)
+                rows.append(
+                    row_from_part(method, graph, part_path, BASELINE_SIM_ARGS, f"{total_t / n_seeds:.4f}", "ok",
+                                  nmi_std=nmi_s, ami_std=ami_s, override_nmi=nmi_m, override_ami=ami_m)
+                )
+            except Exception as exc:
+                rows.append(Row(method, objective_for(method), graph, has_gt, *[""] * 9, f"run_error:{exc}"))
+        print(f"  {graph}: ok", flush=True)
+    write_csv(rows, csv_path)
+    print(f"Wrote {csv_path} ({len(rows)} rows; K, Q e Ω da semente {SEED}; NMI/AMI médios de {n_seeds} sementes;"
+          " segundos = média por semente)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rodada", default=DEFAULT_RODADA, help=f"rodada de results/ (default {DEFAULT_RODADA})")
@@ -479,8 +533,18 @@ def main() -> int:
     ap.add_argument("--csv", type=Path, default=CSV_OUT, help=f"CSV de saída (default {CSV_OUT})")
     ap.add_argument("--sem-tex", action="store_true", help="não regravar as tabelas .tex")
     ap.add_argument("--sim-baselines", default="", help='flags do sim para os baselines (ex. "--S2"; default: variante default)')
+    ap.add_argument("--chute", help="RODADA:VARIANTE: só o estudo do chute inicial (DEC-047)")
+    ap.add_argument("--sementes", type=int, default=N_STOCHASTIC, help=f"sementes no modo --chute (default {N_STOCHASTIC})")
     args = ap.parse_args()
     BASELINE_SIM_ARGS.extend(args.sim_baselines.split())
+    if args.chute:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import tcc
+        if not args.grafos:
+            print("--chute exige --grafos", file=sys.stderr)
+            return 1
+        return run_chute_mode(args.chute, [g.name for g in tcc.resolve_graphs(args.grafos)], args.sementes,
+                              args.csv)
     sys.path.insert(0, str(ROOT / "scripts"))
     ours = our_methods(args.rodada, args.variantes)
     table_methods = TABLE_METHODS + tuple(slug for slug, _, _ in ours)

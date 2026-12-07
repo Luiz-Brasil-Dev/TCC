@@ -34,6 +34,10 @@ typedef struct {
     int no_attractivity;
     int no_2core;
     int no_insularity;
+    /* Estudo do chute inicial (DEC-047): devolve a partição da Etapa 1 (com a poda do 2-core) e para;
+     * os vértices sem rótulo (órfãos e periferia) ficam isolados, como na entrada do Leiden-twins.
+     * Serve para medir a qualidade do chute sozinho e para dar a partição inicial a outros métodos. */
+    int only_seed;
 } PartitionerOptions;
 
 #define PARTITIONER_OPTIONS_DEFAULT                                                        \
@@ -42,7 +46,7 @@ typedef struct {
         .attractivity = ATTRACTIVITY_A1, .insularity = INSULARITY_I1,                       \
         .integrity = INTEGRITY_S1, .initial = INITIAL_P1, .neighbor_candidates = 1,         \
         .refine = 0, .leiden = 0, .leiden_seed = 0, .no_integrity = 0,                     \
-        .no_attractivity = 0, .no_2core = 0, .no_insularity = 0                            \
+        .no_attractivity = 0, .no_2core = 0, .no_insularity = 0, .only_seed = 0            \
     }
 
 /*

@@ -1,0 +1,35 @@
+{
+  "rodada": "reg047_pequenos_r1",
+  "modo": "fast",
+  "criada": "2026-12-07T17:44:02-03:00",
+  "legado": false,
+  "descricao": "DEC-047 regressão, --refino",
+  "invocacoes": [
+    {
+      "data": "2026-12-07T17:44:02-03:00",
+      "comando": "scripts/tcc.py run --variantes P1A3I4S3,P1A3I6S3 --grafos principais -j 4 --rodada reg047_pequenos_r1 --optim-args=--refino --descricao DEC-047 regressão, --refino",
+      "commit": "d1b0359",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4",
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

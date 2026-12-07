@@ -58,6 +58,7 @@ Decisões DEC-001 a DEC-011 foram **registradas retroativamente** em 2026-10-26,
 | [DEC-044](#dec-044) | Flags de ablação do modelo (`--sem-integridade`, `--sem-atratividade`, `--sem-2core`, `--sem-insularidade`) | Vigente |
 | [DEC-045](#dec-045) | Integridade somada em ponto fixo (Ω função da partição) | Vigente |
 | [DEC-046](#dec-046) | `.gitignore` da monografia e organização dos commits de 2026-12 | Vigente |
+| [DEC-047](#dec-047) | Estudo do chute inicial: `--so-chute` e Leiden com modularidade a partir do chute | Estudo à parte |
 | [Pendências](#pendências-e-questões-em-aberto) | Questões que dependem do autor | Pendente |
 
 ---
@@ -512,6 +513,12 @@ Contexto: análise de complexidade do particionador (artefato "Complexidade do P
 **Motivo:** pedido do autor para organizar o repositório em commits antes da versão final da monografia; o texto precisa ser rastreável junto com os resultados que cita.
 **Consequências:** os commits do trabalho acumulado desde 2026-11-03 foram separados por tema (código e documentação; resultados; monografia). As entradas "[Não commitado]" do CHANGELOG passam a ter só a data.
 **Autoria (2026-12-01):** os commits ainda não enviados ao GitHub (posteriores a `b3b0fa0`, o `main` remoto) foram reescritos com `git filter-branch --env-filter` para o autor "Luiz Brasil" com o e-mail noreply da conta do GitHub, configurado agora no `.git/config` do repositório; o e-mail anterior era o corporativo. As árvores são idênticas (conferido commit a commit). Os hashes citados em `manifest.json`, CHANGELOG e docs foram trocados pelos novos: `5da4d81` → `57dcfa7`, `be332e4` → `1f4959b`, `422faf9` → `ae0756c`, `1073219` → `64fc679`, `973cf1e` → `c26c3e9`, `5808e12` → `3a77969`, `427d397` → `cae85e8`, `7816bb4` → `821e411`, `b2b79e4` → `7ca9b3d`, `516a24b` → `f132d79`. Na mesma reescrita, as mensagens "a" e "b" de 2026-08-30 foram trocadas por descrições do conteúdo (variantes A1–A3/I1–I3). Os commits já publicados no `main` não foram alterados.
+
+### DEC-047
+**Data:** 2026-12-07
+**Decisão:** para medir o peso da partição inicial (o fecho triangular da Etapa 1, o "chute"), o `optim` ganha `--so-chute`: devolve a partição da Etapa 1 com a poda do 2-core e para; os vértices sem rótulo (órfãos e periferia) ficam isolados, exatamente como na entrada do Leiden-twins (DEC-041). O `scripts/run_sota_baselines.py` ganha o modo `--chute RODADA:VARIANTE`, que roda o Leiden com modularidade (cdlib/leidenalg, resolução 1, 10 sementes) em dois braços com a mesma chamada: a partir de vértices isolados e com `initial_membership` = o chute gravado pela rodada. Estudo à parte: não muda o método.
+**Desenho:** otimizador {Leiden-Q, Leiden-Ω, nosso pipeline} × início {vértices isolados, chute}, mais o chute sozinho, em pequenos (9), anéis e reais (7). Fila em `results/chute_fila.sh`.
+**Regressão:** sem a flag o código é o mesmo (o bloco do Leiden-twins só ganhou um `if`). `reg047_pequenos`, `reg047_pequenos_r1` e `reg047_ltf_pequenos` contra as `reg045_*`: 60/60 partições idênticas.
 
 ## Pendências e questões em aberto
 

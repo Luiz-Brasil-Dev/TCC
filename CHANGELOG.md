@@ -2,6 +2,9 @@
 
 Histórico de mudanças do particionador. Entradas anteriores a 2026-10-26 foram reconstruídas a partir do histórico do git (mensagens de commit e diffs). Decisões detalhadas em [docs/decisoes.md](docs/decisoes.md).
 
+## 2026-12-07 — Estudo do chute inicial
+- `optim --so-chute` (só a Etapa 1) e `run_sota_baselines.py --chute` (Leiden com modularidade a partir de vértices isolados e a partir do chute), DEC-047. Default inalterado (60/60 idênticas).
+
 ## 2026-12-01 — Organização do repositório
 - DEC-046: `.gitignore` cobre zips, PDFs gerados, intermediários do LaTeX e logs das filas; monografia, resultados agregados e scripts de fila passam a ser versionados.
 - Rodada `arxiv_final`: configuração principal e variante base com refino no OgbnArxiv.
