@@ -1,0 +1,34 @@
+{
+  "rodada": "chute_p2_pequenos",
+  "modo": "fast",
+  "criada": "2026-12-07T17:52:30-03:00",
+  "legado": false,
+  "descricao": "DEC-047: pipeline a partir de isolados",
+  "invocacoes": [
+    {
+      "data": "2026-12-07T17:52:30-03:00",
+      "comando": "scripts/tcc.py run --continuar --timeout 7200 --rodada chute_p2_pequenos --grafos Karate,Football,Dolphins,Polbooks,Polblogs,LFR1,LFR2,LFR3,LFR4 --variantes P2A3I6S3,P2A3I4S3 -j 4 --optim-args=--refino --descricao DEC-047: pipeline a partir de isolados",
+      "commit": "e506edb",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P2A3I6S3",
+        "P2A3I4S3"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "Polblogs",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

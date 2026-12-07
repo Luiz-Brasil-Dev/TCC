@@ -1,0 +1,31 @@
+{
+  "rodada": "chute_lt_reais",
+  "modo": "fast",
+  "criada": "2026-12-07T17:51:59-03:00",
+  "legado": false,
+  "descricao": "DEC-047: Leiden-twins sem filtro, isolados",
+  "invocacoes": [
+    {
+      "data": "2026-12-07T17:51:59-03:00",
+      "comando": "scripts/tcc.py run --continuar --timeout 7200 --rodada chute_lt_reais --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --variantes P2A3I6S3 -j 2 --optim-args=--leiden-twins --descricao DEC-047: Leiden-twins sem filtro, isolados",
+      "commit": "e506edb",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P2A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "AmazonPhoto",
+        "LastFMAsia",
+        "AmazonComputers",
+        "CoauthorCS",
+        "PubMed",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--leiden-twins"
+      ]
+    }
+  ]
+}

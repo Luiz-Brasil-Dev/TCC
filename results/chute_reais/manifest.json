@@ -1,0 +1,31 @@
+{
+  "rodada": "chute_reais",
+  "modo": "fast",
+  "criada": "2026-12-07T17:45:21-03:00",
+  "legado": false,
+  "descricao": "DEC-047: só o chute (Etapa 1 + 2-core)",
+  "invocacoes": [
+    {
+      "data": "2026-12-07T17:45:21-03:00",
+      "comando": "scripts/tcc.py run --continuar --timeout 7200 --rodada chute_reais --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --variantes P1A3I6S3 -j 4 --optim-args=--so-chute --descricao DEC-047: só o chute (Etapa 1 + 2-core)",
+      "commit": "e506edb",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "AmazonPhoto",
+        "LastFMAsia",
+        "AmazonComputers",
+        "CoauthorCS",
+        "PubMed",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--so-chute"
+      ]
+    }
+  ]
+}

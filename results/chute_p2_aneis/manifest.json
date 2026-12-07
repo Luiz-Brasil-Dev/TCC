@@ -1,0 +1,38 @@
+{
+  "rodada": "chute_p2_aneis",
+  "modo": "fast",
+  "criada": "2026-12-07T17:52:33-03:00",
+  "legado": false,
+  "descricao": "DEC-047: pipeline a partir de isolados",
+  "invocacoes": [
+    {
+      "data": "2026-12-07T17:52:33-03:00",
+      "comando": "scripts/tcc.py run --continuar --timeout 7200 --rodada chute_p2_aneis --grafos AnelST-A1,AnelST-A2,AnelST-A3,AnelST-E1,AnelST-E2,AnelST-E3,AnelST-E5,AnelST-G-A2,AnelST-G-E6,F1,F1b,F1d,F2 --variantes P2A3I6S3,P2A3I4S3 -j 4 --optim-args=--refino --descricao DEC-047: pipeline a partir de isolados",
+      "commit": "e506edb",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P2A3I6S3",
+        "P2A3I4S3"
+      ],
+      "grafos": [
+        "AnelST-A1",
+        "AnelST-A2",
+        "AnelST-A3",
+        "AnelST-E1",
+        "AnelST-E2",
+        "AnelST-E3",
+        "AnelST-E5",
+        "AnelST-G-A2",
+        "AnelST-G-E6",
+        "F1",
+        "F1b",
+        "F1d",
+        "F2"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+method,objective,graph,has_gt,nmi,nmi_std,ami,ami_std,ari,Q,twins,K,seconds,status
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-A1,1,0.92119830,0.00126612,0.86150357,0.00198898,0.69250646,0.6436,0.6829,16,0.0074,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-A1,1,0.92119830,0.00126612,0.86150357,0.00198898,0.69250646,0.6436,0.6829,16,0.0068,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-A2,1,0.87325745,0.01301780,0.79661638,0.01635825,0.55715045,0.4754,0.5966,12,0.0078,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-A2,1,0.87325745,0.01301780,0.79661638,0.01635825,0.55715045,0.4754,0.5966,12,0.0082,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-A3,1,0.85890053,0.01227162,0.77784112,0.01496481,0.53911696,0.3780,0.5827,12,0.0093,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-A3,1,0.85890053,0.01227162,0.77784112,0.01496481,0.53911696,0.3780,0.5827,12,0.0089,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-E1,1,0.89666321,0.00906654,0.82728911,0.01224425,0.61825605,0.8709,0.6765,13,0.0066,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-E1,1,0.89666321,0.00906654,0.82728911,0.01224425,0.61825605,0.8709,0.6765,13,0.0065,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-E2,1,0.89337528,0.00573528,0.82280264,0.00760446,0.64135021,0.8264,0.7053,14,0.0093,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-E2,1,0.89337528,0.00573528,0.82280264,0.00760446,0.64135021,0.8264,0.7053,14,0.0047,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-E3,1,0.84121431,0.01761289,0.75825860,0.02019404,0.47625666,0.7962,0.6211,10,0.0057,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-E3,1,0.84121431,0.01761289,0.75825860,0.02019404,0.47625666,0.7962,0.6211,10,0.0056,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-E5,1,0.84433267,0.01501439,0.76184244,0.01734626,0.53911696,0.7535,0.6501,11,0.0055,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-E5,1,0.82830926,0.01532959,0.74333386,0.01738569,0.43698925,0.7569,0.6117,9,0.0057,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-G-A2,1,0.81775062,0.00819565,0.69956048,0.00901493,0.33468156,0.5812,0.4571,26,0.0468,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-G-A2,1,0.81775062,0.00819565,0.69956048,0.00901493,0.33468156,0.5812,0.4571,26,0.0499,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AnelST-G-E6,1,0.78059924,0.00886497,0.66161702,0.00869080,0.24924244,0.8912,0.4647,18,0.0281,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AnelST-G-E6,1,0.78359139,0.00680774,0.66457189,0.00682357,0.26320623,0.8915,0.4767,19,0.0236,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",F1,1,0.89555191,0.00937336,0.82581536,0.01241224,0.59661017,0.8712,0.6516,12,0.0054,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",F1,1,0.89555191,0.00937336,0.82581536,0.01241224,0.59661017,0.8712,0.6516,12,0.0054,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",F1b,1,0.88690940,0.00935528,0.80743198,0.01232767,0.57464944,0.8712,0.6516,12,0.0056,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",F1b,1,0.88690940,0.00935528,0.80743198,0.01232767,0.57464944,0.8712,0.6516,12,0.0052,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",F1d,1,0.89555191,0.00937336,0.82581536,0.01241224,0.59661017,0.8712,0.6516,12,0.0050,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",F1d,1,0.89555191,0.00937336,0.82581536,0.01241224,0.59661017,0.8712,0.6516,12,0.0053,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",F2,1,0.74713248,0.01665956,0.71015862,0.01622049,0.84344831,0.0933,0.6496,5,0.0282,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",F2,1,0.74713248,0.01665956,0.71015862,0.01622049,0.84344831,0.0933,0.6496,5,0.0253,ok

@@ -672,3 +672,32 @@ Nos principais, o ganho vem dos LFR (P1A3I4S3: LFR4 0,125 → 0,191; LFR3 0,352 
 | 40 | 0,8841 | **0,9045** | 0,8252 | **0,8744** |
 
 **Conclusão:** o Twins (A3/S3) prefere os pares a partir de 14 cliques; Q, a partir de 24 (empate em 22). σ = Q (comunidades iguais) herda o limite; τ independe de q (14/15 nas cliques, 29/30 nos pares): os 2 vértices-ponte de cada clique enxergam os triângulos da vizinha pela vizinhança fechada (ativismo A3) e têm η = 5/6. Ω(pares) > Ω(cliques) ⟺ Q_pares/Q_cliques > 28/29. Com A4, τ = 1 nas duas partições e Ω = Q: some a antecipação, fica o limite herdado. A proteção nos anéis vem só da divisão de papéis (DEC-040, INV-006). Usado na monografia, Seção "O índice Twins como função de avaliação".
+
+## INV-009 — Quanto pesa o chute inicial (fecho triangular)? (2026-12-07)
+
+**Pergunta do autor:** qual é o impacto real da partição inicial da Etapa 1? Desenho (DEC-047): otimizador {Leiden-Q, Leiden-Ω sem filtro, nosso pipeline com a Etapa 6} × início {vértices isolados, chute}, mais o chute sozinho (`--so-chute`). Ω = A3/S3. Leiden-Q: 10 sementes, mesma chamada nos dois braços.
+
+AMI médio:
+
+| | Pequenos (9) | Anéis (13) | Reais (7) |
+|---|--:|--:|--:|
+| Chute sozinho | 0,332 | **0,999** | 0,204 |
+| Leiden-Q, isolados | 0,594 | 0,780 | 0,512 |
+| Leiden-Q, chute | 0,603 | 0,779 | 0,513 |
+| Leiden-Ω, isolados | 0,000 | 0,000 | 0,000 |
+| Leiden-Ω, chute | 0,590 | 0,767 | 0,527 (6 grafos¹) |
+| Pipeline principal (I6), isolados | 0,013 | 0,000 | — ² |
+| Pipeline variante base (I4), isolados | 0,585 | 0,775 | — ² |
+| Pipeline principal (I6), chute | 0,627 | **0,999** | 0,496 |
+| Pipeline variante base (I4), chute | 0,632 | 0,774 | 0,504 |
+
+¹ `p4_lt_reais` (P1A3I4S3 `--leiden-twins`; sem filtro a I não entra), binário anterior à DEC-045; CoauthorPhysics estourou 4 h. Nos mesmos 6 grafos: Leiden-Q 0,518 (isolados) e 0,522 (chute), principal 0,503, base 0,509.
+² A P2 exige matrizes K×K com K ≈ n (inviável no CoauthorPhysics; p3).
+
+Fontes: `results/chute_{pequenos,aneis,reais}`, `chute_lt_*`, `chute_p2_*`, `experiments/chute_leiden_q_*.csv`, `esc_*_r1`, `p4_lt_reais`.
+
+**Leituras:**
+1. **Para a modularidade, o chute é indiferente.** Leiden-Q a partir do chute × de isolados: +0,009 nos pequenos (5 melhores, 3 piores, p = 0,38), −0,001 nos anéis (11 de 13 idênticos), +0,001 nos reais (4 × 3, p = 1,0). O Leiden "esquece" o chute: nos anéis ele começa nas cliques verdadeiras e mesmo assim as funde em pares (limite de resolução).
+2. **Para o Ω, o chute é necessário.** Partindo de isolados, τ = 0 e Ω = 0 em toda a vizinhança: o Leiden-Ω e o pipeline com I6 não saem do lugar (AMI 0). Só a variante base anda sem o chute, porque a I4 funde por arestas, como um guloso de modularidade, até surgirem triângulos internos (0,585 × 0,632 nos pequenos).
+3. **O chute sozinho é fraco, menos nos anéis.** Fragmentado (K de 7 a 535 nos pequenos e de 1.472 a 16.686 nos reais), mas acerta as cliques dos anéis em 12 de 13 grafos (0,999). O que o pipeline principal faz nos anéis é *preservar* o chute: a I6 veta as fusões sem triângulo cruzado. Sem esse filtro, quem parte do mesmo chute perde as cliques (Leiden-Ω 0,767; Leiden-Q 0,779; variante base 0,774).
+4. **Conclusão:** o chute é determinante para o Ω (condição necessária de partida), não para a modularidade; e a proteção contra o limite de resolução vem do par chute + I6, não de nenhum dos dois sozinho.

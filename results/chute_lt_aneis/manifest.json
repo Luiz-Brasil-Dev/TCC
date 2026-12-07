@@ -1,0 +1,38 @@
+{
+  "rodada": "chute_lt_aneis",
+  "modo": "fast",
+  "criada": "2026-12-07T17:51:53-03:00",
+  "legado": false,
+  "descricao": "DEC-047: Leiden-twins sem filtro, chute × isolados",
+  "invocacoes": [
+    {
+      "data": "2026-12-07T17:51:53-03:00",
+      "comando": "scripts/tcc.py run --continuar --timeout 7200 --rodada chute_lt_aneis --grafos AnelST-A1,AnelST-A2,AnelST-A3,AnelST-E1,AnelST-E2,AnelST-E3,AnelST-E5,AnelST-G-A2,AnelST-G-E6,F1,F1b,F1d,F2 --variantes P1A3I6S3,P2A3I6S3 -j 4 --optim-args=--leiden-twins --descricao DEC-047: Leiden-twins sem filtro, chute × isolados",
+      "commit": "e506edb",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P1A3I6S3",
+        "P2A3I6S3"
+      ],
+      "grafos": [
+        "AnelST-A1",
+        "AnelST-A2",
+        "AnelST-A3",
+        "AnelST-E1",
+        "AnelST-E2",
+        "AnelST-E3",
+        "AnelST-E5",
+        "AnelST-G-A2",
+        "AnelST-G-E6",
+        "F1",
+        "F1b",
+        "F1d",
+        "F2"
+      ],
+      "optim_args": [
+        "--leiden-twins"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+method,objective,graph,has_gt,nmi,nmi_std,ami,ami_std,ari,Q,twins,K,seconds,status
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",Cora,1,0.47309325,0.00657110,0.46518662,0.00676085,0.29707136,0.8122,0.2352,27,0.1244,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",Cora,1,0.47482578,0.00422534,0.46684837,0.00423823,0.28906299,0.8108,0.2424,31,0.1247,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AmazonPhoto,1,0.67571601,0.01086003,0.67469861,0.01090238,0.59310283,0.7392,0.3562,14,1.0981,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AmazonPhoto,1,0.68450892,0.00235086,0.68349421,0.00234248,0.58675954,0.7371,0.3621,16,1.2424,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",LastFMAsia,1,0.63326851,0.01185595,0.62920008,0.01212364,0.56888703,0.8164,0.2517,27,0.5824,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",LastFMAsia,1,0.63544683,0.00729211,0.63137123,0.00738292,0.63059906,0.8150,0.2529,27,0.4091,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",AmazonComputers,1,0.54734831,0.01104605,0.54625170,0.01108297,0.32995622,0.6359,0.2959,17,4.2228,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",AmazonComputers,1,0.54387564,0.01254686,0.54270232,0.01260316,0.33354422,0.6388,0.2965,16,4.9214,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",CoauthorCS,1,0.59432285,0.00982151,0.59259230,0.00992313,0.45580932,0.7474,0.2105,27,1.9746,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",CoauthorCS,1,0.61441347,0.00612723,0.61280110,0.00615823,0.45647454,0.7484,0.2136,30,1.6867,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",PubMed,1,0.20378182,0.00733603,0.20292552,0.00732486,0.10100942,0.7805,0.1443,40,1.1252,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",PubMed,1,0.19423511,0.00466117,0.19348032,0.00466586,0.07971267,0.7788,0.1452,43,1.0327,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",CoauthorPhysics,1,0.47325959,0.00989604,0.47287355,0.00991408,0.23051355,0.6827,0.2059,24,4.9904,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",CoauthorPhysics,1,0.46366686,0.00567320,0.46328046,0.00568718,0.21164567,0.6794,0.2071,24,3.9852,ok

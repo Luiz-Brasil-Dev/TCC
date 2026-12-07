@@ -1,0 +1,19 @@
+method,objective,graph,has_gt,nmi,nmi_std,ami,ami_std,ari,Q,twins,K,seconds,status
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",Karate,1,0.68726288,0.00000000,0.67115943,0.00000000,0.54135687,0.4198,0.5082,4,0.0064,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",Karate,1,0.67484370,0.04475988,0.65946004,0.04758495,0.54135687,0.4198,0.5082,4,0.0022,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",Football,1,0.87973155,0.01726693,0.84774871,0.01999299,0.69522921,0.5972,0.6761,9,0.0081,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",Football,1,0.86122513,0.01044648,0.82658983,0.01203543,0.73897490,0.6014,0.6747,9,0.0090,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",Dolphins,1,0.55332793,0.04440235,0.53776326,0.04646581,0.33294974,0.5241,0.5100,5,0.0034,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",Dolphins,1,0.60060114,0.01949517,0.58751352,0.02083461,0.40133843,0.5259,0.5231,5,0.0032,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",Polbooks,1,0.56118533,0.01751137,0.54626908,0.01953435,0.64212757,0.5271,0.5308,5,0.0060,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",Polbooks,1,0.56026310,0.00000000,0.54328517,0.00000000,0.65674729,0.5272,0.5248,5,0.0052,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",Polblogs,1,0.64095551,0.01386780,0.63847938,0.01403134,0.77272536,0.4271,0.4145,12,0.1323,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",Polblogs,1,0.65712715,0.02048302,0.65468075,0.02061220,0.75794196,0.4269,0.4107,12,0.1156,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",LFR1,1,1.00000000,0.00000000,1.00000000,0.00000000,1.00000000,0.7873,0.5261,8,0.0046,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",LFR1,1,1.00000000,0.00000000,1.00000000,0.00000000,1.00000000,0.7873,0.5261,8,0.0038,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",LFR2,1,0.66333297,0.02619535,0.63711406,0.02751013,0.49015416,0.3846,0.2393,11,0.0398,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",LFR2,1,0.66779968,0.02174054,0.64342207,0.02181768,0.56837104,0.3932,0.2371,10,0.0431,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",LFR3,1,0.43848205,0.02794330,0.34130454,0.03666525,0.27667259,0.5135,0.1823,8,0.0087,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",LFR3,1,0.46133683,0.01706323,0.36202131,0.02561200,0.26198352,0.5193,0.2045,8,0.0076,ok
+Leiden_Q_isolados,"modularity (Leiden, from singletons)",LFR4,1,0.25040505,0.03401848,0.13002212,0.02731666,0.05683740,0.4883,0.0939,8,0.0078,ok
+Leiden_Q_chute,"modularity (Leiden, from the triangle-closure seed)",LFR4,1,0.26682984,0.02405192,0.14710920,0.02389485,0.08892634,0.4839,0.1268,10,0.0074,ok
