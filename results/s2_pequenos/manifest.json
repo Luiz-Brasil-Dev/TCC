@@ -1,0 +1,36 @@
+{
+  "rodada": "s2_pequenos",
+  "modo": "fast",
+  "criada": "2026-12-09T18:34:22-03:00",
+  "legado": false,
+  "descricao": "Pedido do orientador (2026-12-09): integridade original (densidade, S2) na configuração principal",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T18:34:22-03:00",
+      "comando": "scripts/tcc.py run --rodada s2_pequenos --grafos principais,Celegans --variantes P1A3I6S2,P1A3I4S2 -j 3 --optim-args=--refino --descricao Pedido do orientador (2026-12-09): integridade original (densidade, S2) na configuração principal",
+      "commit": "404f320",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P1A3I6S2",
+        "P1A3I4S2"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4",
+        "Email-Eu-core",
+        "Polblogs",
+        "Celegans"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

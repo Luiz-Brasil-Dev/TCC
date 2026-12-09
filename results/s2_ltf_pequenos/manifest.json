@@ -1,0 +1,58 @@
+{
+  "rodada": "s2_ltf_pequenos",
+  "modo": "fast",
+  "criada": "2026-12-09T19:09:07-03:00",
+  "legado": false,
+  "descricao": "DEC-048: Leiden-twins S2 com filtro",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T19:09:07-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 1 --timeout 1800 --rodada s2_ltf_pequenos --grafos Karate,Football,Dolphins,Polbooks,LFR1,LFR2,LFR3,LFR4 --variantes P1A3I4S2,P1A3I6S2 --optim-args=--leiden-twins-filtro --descricao DEC-048: Leiden-twins S2 com filtro",
+      "commit": "f38c7df",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I4S2",
+        "P1A3I6S2"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    },
+    {
+      "data": "2026-12-09T19:25:51-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 7200 --rodada s2_ltf_pequenos --grafos Karate,Football,Dolphins,Polbooks,Polblogs,LFR1,LFR2,LFR3,LFR4 --variantes P1A3I4S2,P1A3I6S2 --optim-args=--leiden-twins-filtro --descricao DEC-048: Leiden-twins S2 com filtro",
+      "commit": "f38c7df",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I4S2",
+        "P1A3I6S2"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "Polblogs",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    }
+  ]
+}

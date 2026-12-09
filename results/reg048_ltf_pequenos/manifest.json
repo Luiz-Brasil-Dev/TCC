@@ -1,0 +1,35 @@
+{
+  "rodada": "reg048_ltf_pequenos",
+  "modo": "fast",
+  "criada": "2026-12-09T18:58:42-03:00",
+  "legado": false,
+  "descricao": "DEC-048 regressão: Leiden-twins S3 com filtro",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T18:58:42-03:00",
+      "comando": "scripts/tcc.py run --timeout 7200 --rodada reg048_ltf_pequenos --grafos principais --variantes P1A3I4S3,P1A3I6S3 -j 2 --optim-args=--leiden-twins-filtro --descricao DEC-048 regressão: Leiden-twins S3 com filtro",
+      "commit": "404f320",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I4S3",
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4",
+        "Email-Eu-core",
+        "Polblogs"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    }
+  ]
+}

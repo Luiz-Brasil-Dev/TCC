@@ -1,0 +1,67 @@
+{
+  "rodada": "s2_ltf_aneis",
+  "modo": "fast",
+  "criada": "2026-12-09T19:08:58-03:00",
+  "legado": false,
+  "descricao": "DEC-048: Leiden-twins S2 com filtro",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T19:08:58-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 1 --timeout 1800 --rodada s2_ltf_aneis --grafos AnelST-A1,AnelST-A2,AnelST-A3,AnelST-E1,AnelST-E2,AnelST-E3,AnelST-E5,AnelST-G-A2,AnelST-G-E6,F1,F1b,F1d,F2 --variantes P1A3I4S2,P1A3I6S2 --optim-args=--leiden-twins-filtro --descricao DEC-048: Leiden-twins S2 com filtro",
+      "commit": "f38c7df",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I4S2",
+        "P1A3I6S2"
+      ],
+      "grafos": [
+        "AnelST-A1",
+        "AnelST-A2",
+        "AnelST-A3",
+        "AnelST-E1",
+        "AnelST-E2",
+        "AnelST-E3",
+        "AnelST-E5",
+        "AnelST-G-A2",
+        "AnelST-G-E6",
+        "F1",
+        "F1b",
+        "F1d",
+        "F2"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    },
+    {
+      "data": "2026-12-09T19:41:15-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 7200 --rodada s2_ltf_aneis --grafos AnelST-A1,AnelST-A2,AnelST-A3,AnelST-E1,AnelST-E2,AnelST-E3,AnelST-E5,AnelST-G-A2,AnelST-G-E6,F1,F1b,F1d,F2 --variantes P1A3I4S2,P1A3I6S2 --optim-args=--leiden-twins-filtro --descricao DEC-048: Leiden-twins S2 com filtro",
+      "commit": "f38c7df",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I4S2",
+        "P1A3I6S2"
+      ],
+      "grafos": [
+        "AnelST-A1",
+        "AnelST-A2",
+        "AnelST-A3",
+        "AnelST-E1",
+        "AnelST-E2",
+        "AnelST-E3",
+        "AnelST-E5",
+        "AnelST-G-A2",
+        "AnelST-G-E6",
+        "F1",
+        "F1b",
+        "F1d",
+        "F2"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    }
+  ]
+}
