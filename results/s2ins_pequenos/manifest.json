@@ -1,0 +1,35 @@
+{
+  "rodada": "s2ins_pequenos",
+  "modo": "fast",
+  "criada": "2026-12-09T19:57:02-03:00",
+  "legado": false,
+  "descricao": "DEC-048: S2 com I1, I3, I5",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T19:57:02-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 7200 --optim-args=--refino --rodada s2ins_pequenos --grafos Karate,Football,Dolphins,Polbooks,Polblogs,LFR1,LFR2,LFR3,LFR4 --variantes P1A3I1S2,P1A3I3S2,P1A3I5S2 --descricao DEC-048: S2 com I1, I3, I5",
+      "commit": "324c64b",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I1S2",
+        "P1A3I3S2",
+        "P1A3I5S2"
+      ],
+      "grafos": [
+        "Karate",
+        "Football",
+        "Dolphins",
+        "Polbooks",
+        "Polblogs",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}
