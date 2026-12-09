@@ -104,9 +104,15 @@ static void lt_shuffle(LT *t, int *a, int len) {
     }
 }
 
-/* n_k·σ_k com a fórmula de S3, na mesma forma de objective.c. */
+/* n_k·σ_k com a fórmula de S3 ou de S2 (DEC-048), na mesma forma de objective.c. */
 static double lt_term(const GraphStats *s, int k) {
     int nk = s->community_size[k];
+    if (s->integrity == INTEGRITY_S2) {
+        /* Densidade: n_k · 2m_k / (n_k(n_k−1)); 0 para comunidade de um vértice. */
+        if (nk <= 1)
+            return 0.0;
+        return nk * ((2.0 * (double)s->internal_edges[k]) / ((double)nk * (double)(nk - 1)));
+    }
     long vol = s->degree_sum[k];
     if (nk <= 0 || vol <= 0 || s->m_total <= 0)
         return 0.0;
@@ -476,8 +482,8 @@ static long lt_refine(LT *t, int *pc) {
 void leiden_twins(int n, int **adj, const int *deg, const int *pairs, size_t np, GraphStats *s,
                   GraphStatsWorkspace *ws, Partition *p, const LeidenTwinsOptions *o, LeidenTwinsDiag *d) {
 
-    if (s->integrity != INTEGRITY_S3) {
-        fprintf(stderr, "leiden_twins: exige S3.\n");
+    if (s->integrity != INTEGRITY_S3 && s->integrity != INTEGRITY_S2) {
+        fprintf(stderr, "leiden_twins: exige S2 ou S3.\n");
         exit(1);
     }
     if (s->attractivity != ATTRACTIVITY_A1 && s->attractivity != ATTRACTIVITY_A3 &&

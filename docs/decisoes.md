@@ -59,6 +59,7 @@ Decisões DEC-001 a DEC-011 foram **registradas retroativamente** em 2026-10-26,
 | [DEC-045](#dec-045) | Integridade somada em ponto fixo (Ω função da partição) | Vigente |
 | [DEC-046](#dec-046) | `.gitignore` da monografia e organização dos commits de 2026-12 | Vigente |
 | [DEC-047](#dec-047) | Estudo do chute inicial: `--so-chute` e Leiden com modularidade a partir do chute | Estudo à parte |
+| [DEC-048](#dec-048) | Leiden-twins aceita a integridade original (S2, densidade) | Estudo à parte |
 | [Pendências](#pendências-e-questões-em-aberto) | Questões que dependem do autor | Pendente |
 
 ---
@@ -519,6 +520,13 @@ Contexto: análise de complexidade do particionador (artefato "Complexidade do P
 **Decisão:** para medir o peso da partição inicial (o fecho triangular da Etapa 1, o "chute"), o `optim` ganha `--so-chute`: devolve a partição da Etapa 1 com a poda do 2-core e para; os vértices sem rótulo (órfãos e periferia) ficam isolados, exatamente como na entrada do Leiden-twins (DEC-041). O `scripts/run_sota_baselines.py` ganha o modo `--chute RODADA:VARIANTE`, que roda o Leiden com modularidade (cdlib/leidenalg, resolução 1, 10 sementes) em dois braços com a mesma chamada: a partir de vértices isolados e com `initial_membership` = o chute gravado pela rodada. Estudo à parte: não muda o método.
 **Desenho:** otimizador {Leiden-Q, Leiden-Ω, nosso pipeline} × início {vértices isolados, chute}, mais o chute sozinho, em pequenos (9), anéis e reais (7). Fila em `results/chute_fila.sh`.
 **Regressão:** sem a flag o código é o mesmo (o bloco do Leiden-twins só ganhou um `if`). `reg047_pequenos`, `reg047_pequenos_r1` e `reg047_ltf_pequenos` contra as `reg045_*`: 60/60 partições idênticas.
+
+### DEC-048
+**Data:** 2026-12-09
+**Contexto:** o orientador lembrou que a integridade combinada era a densidade (S2, Eqs. 2–3 do rascunho dele), que dá σ = 1 no anel de cliques particionado corretamente e não tem limite de resolução; a S3 (DEC-035) não tinha sido apresentada a ele explicitamente. Para decidir entre S2 e S3 no texto é preciso comparar as duas em todos os experimentos, inclusive no Leiden-twins, que só aceitava S3.
+**Decisão:** `leiden_twins.c` passa a aceitar S2: `lt_term` calcula n_k·2m_k/(n_k(n_k−1)) (0 para comunidade de um vértice), na mesma forma de `objective.c`. Estudo à parte; o método não muda.
+**Regressão:** com S3, `reg048_lt_pequenos`, `reg048_lt_aneis` e `reg048_ltf_pequenos` contra `chute_lt_pequenos`, `chute_lt_aneis` e `fin_ltf_pequenos`: 64/64 partições idênticas. Com S2, `GRAPH_STATS_SELF_CHECK=1` (σ incremental do Leiden contra a reconstrução a cada iteração) em 6 grafos × {sem filtro, filtro I4, filtro I6}: 0 divergências.
+**Experimentos:** fila `results/s2_fila.sh` (pipeline com S2 + I2, a formulação original completa; Leiden-twins com S2 sem filtro e com filtros I4/I6).
 
 ## Pendências e questões em aberto
 

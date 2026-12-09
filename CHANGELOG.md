@@ -2,6 +2,9 @@
 
 Histórico de mudanças do particionador. Entradas anteriores a 2026-10-26 foram reconstruídas a partir do histórico do git (mensagens de commit e diffs). Decisões detalhadas em [docs/decisoes.md](docs/decisoes.md).
 
+## 2026-12-09 — Integridade original (S2) no Leiden-twins
+- `leiden_twins.c` aceita S2 (DEC-048), para comparar S2 e S3 em todos os experimentos. S3 inalterada (64/64 idênticas).
+
 ## 2026-12-07 — Estudo do chute inicial
 - `optim --so-chute` (só a Etapa 1) e `run_sota_baselines.py --chute` (Leiden com modularidade a partir de vértices isolados e a partir do chute), DEC-047. Default inalterado (60/60 idênticas).
 
