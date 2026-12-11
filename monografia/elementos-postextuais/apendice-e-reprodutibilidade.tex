@@ -8,9 +8,9 @@ O particionador é implementado em C, sem dependências externas, e compilado pe
 \begin{center}
 \texttt{./optim edges.txt saida/ --P1 --A3 --I6 --S3 --refino}
 \end{center}
-O método é determinístico: a mesma entrada produz sempre a mesma partição.
-% TODO: acrescentar o commit da versão final ("Os números deste texto correspondem ao commit \texttt{xxxxxxx}.")
-% e tornar o repositório público antes da entrega (hoje é privado).
+O método é determinístico: a mesma entrada produz sempre a mesma partição. Os números deste texto correspondem ao \textit{commit} \texttt{81278c2} do repositório.
+% Commit com o código, as rodadas e o texto (2026-12-11). Se o código ou as rodadas mudarem, atualizar.
+% PENDENTE (autor): publicar o branch e tornar o repositório público antes da entrega (hoje é privado).
 
 \section{Experimentos}
 Os experimentos são executados por uma ferramenta única, \texttt{scripts/tcc.py}, que organiza cada \emph{rodada} em uma pasta com um manifesto (parâmetros, versão do código, \textit{hash} do executável e histórico de invocações) e um resumo com uma linha por grafo e variante, incluindo AMI, $NMI_{avg}$, ARI, $K$, $Q$, $\Omega$ e tempo. O Quadro~\ref{qua:rodadas} lista as rodadas usadas no Capítulo~\ref{cap:resultados}.
