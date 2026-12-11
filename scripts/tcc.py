@@ -14,7 +14,9 @@ Comandos:
     tcc.py compare  R1 R2 [--out diff.csv]    partições bit a bit + métricas; exit 1 se diferir
     tcc.py list                               rodadas existentes
     tcc.py resumo   R                         regenera summary.csv a partir dos metrics.json
-    tcc.py gerar-anel --nome X --cliques N --tamanho s (--emparelhado k | --aleatorio e) [--semente S]
+    tcc.py gerar-anel --nome X --cliques N --tamanho s (--emparelhado k | --aleatorio e | --triangulos t)
+                                              [--semente S]
+    tcc.py permutar --grafo X [--copias 10]   cópias com rótulos permutados (Tests/X-p1…)
                                               anel de cliques sem triângulos entre cliques (Tests/X/)
     tcc.py gerar-lfr  --nome X --n N [--mu …]  LFR do networkx (parâmetros da curva de escala) em Tests/X/
 
@@ -68,6 +70,10 @@ GROUPS: dict[str, list[str]] = {
     # gerados com `tcc.py gerar-anel`, parâmetros em docs/prioridades/p5_aneis_sem_triangulo.md).
     # Curva de escala em LFR (Prioridade 2 da ata; `tcc.py gerar-lfr`, μ = 0,1).
     "lfr_escala": ["LFR-E1k", "LFR-E2k", "LFR-E4k", "LFR-E8k", "LFR-E16k", "LFR-E32k", "LFR-E64k"],
+    # DEC-050: anéis com pontes triangulares entre cliques vizinhas (`tcc.py gerar-anel --triangulos`).
+    "aneis_t": ["AnelT-K5-t1", "AnelT-K5-t2", "AnelT-K6-t1", "AnelT-K6-t2", "AnelT-K6-t3"],
+    # DEC-050: curva AMI × μ (n = 1.000, parâmetros da curva de escala, 5 realizações por μ).
+    "lfr_mu": [f"LFR-M{m}-s{r}" for m in range(1, 9) for r in range(1, 6)],
     "aneis_st": ["AnelST-E1", "AnelST-E2", "AnelST-E3", "AnelST-E5", "AnelST-A1", "AnelST-A2", "AnelST-A3",
                  "AnelST-G-E6", "AnelST-G-A2"],
 }
@@ -441,6 +447,18 @@ def cmd_list(_: argparse.Namespace) -> int:
 
 def cmd_resumo(args: argparse.Namespace) -> int:
     d = rodada_dir(args.rodada)
+    if args.recalcular:
+        n = 0
+        for mpath in sorted(d.glob("*/*/metrics.json")):
+            m = json.loads(mpath.read_text(encoding="utf-8"))
+            part = mpath.parent / "partitions.txt"
+            if m.get("status") != "ok" or not part.is_file() or not m.get("edges"):
+                continue
+            gt = Path(m["ground_truth"]) if m.get("ground_truth") else None
+            m.update(evaluate_partition(Graph(m["grafo"], Path(m["edges"]), gt), part, m["variante"]))
+            write_metrics(mpath.parent, m)
+            n += 1
+        print(f"{n} partição(ões) reavaliada(s) (Q, σ, τ, Ω, NMI, AMI, ARI)")
     print(f"{rebuild_summary(d)} linha(s) em {d / 'summary.csv'}")
     return 0
 
@@ -467,7 +485,18 @@ def cmd_gerar_anel(args: argparse.Namespace) -> int:
             for j in range(i + 1, s):
                 add(c * s + i, c * s + j)
     n_int = len(edges)
-    if args.emparelhado is not None:
+    if args.triangulos is not None:
+        # DEC-050: t pontes triangulares entre cada clique c e a seguinte: o vértice j de c liga-se aos
+        # vértices 2j e 2j+1 de c+1, formando exatamente um triângulo cruzado por ponte.
+        t = args.triangulos
+        if N < 4 or not 1 <= t or 2 * t > s:
+            raise SystemExit("--triangulos exige N ≥ 4 e 1 ≤ t ≤ s/2")
+        for c in range(N):
+            d_ = (c + 1) % N
+            for j in range(t):
+                add(c * s + j, d_ * s + 2 * j)
+                add(c * s + j, d_ * s + 2 * j + 1)
+    elif args.emparelhado is not None:
         if N < 4 or not 1 <= args.emparelhado <= s:
             raise SystemExit("--emparelhado exige N ≥ 4 e 1 ≤ k ≤ s")
         for c in range(N):
@@ -489,7 +518,7 @@ def cmd_gerar_anel(args: argparse.Namespace) -> int:
                         break
     # Conferência: os únicos triângulos são os de dentro das cliques.
     tri = sum(len(adj[u] & adj[v]) for u, v in edges) // 3
-    esperado = N * s * (s - 1) * (s - 2) // 6
+    esperado = N * s * (s - 1) * (s - 2) // 6 + (N * args.triangulos if args.triangulos else 0)
     if tri != esperado:
         raise SystemExit(f"triângulos {tri} != {esperado} (há triângulo entre cliques)")
     d = TESTS / args.nome
@@ -498,10 +527,45 @@ def cmd_gerar_anel(args: argparse.Namespace) -> int:
     (d / "communities.txt").write_text("".join(f"{v // s}\n" for v in range(n)), encoding="utf-8")
     ext = len(edges) - n_int
     params = {"cliques": N, "tamanho": s, "emparelhado": args.emparelhado, "aleatorio": args.aleatorio,
+              "triangulos": args.triangulos,
               "semente": args.semente, "n": n, "m": len(edges), "m_entre_cliques": ext,
-              "mu": round(2 * ext / (2 * len(edges)), 4), "triangulos": tri}
+              "mu": round(2 * ext / (2 * len(edges)), 4), "triangulos_total": tri}
     (d / "gerador.json").write_text(json.dumps(params, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{args.nome}: n={n} m={len(edges)} entre cliques={ext} μ={params['mu']} triângulos={tri} → {d}")
+    return 0
+
+
+def cmd_permutar(args: argparse.Namespace) -> int:
+    """DEC-050: cópias de um grafo com os rótulos dos vértices permutados ao acaso (Tests/<grafo>-p<i>/).
+    O particionador renumera os vértices pela ordem dos rótulos, e os desempates dependem dessa ordem;
+    as cópias medem a sensibilidade do método determinístico à numeração."""
+    src = TESTS / args.grafo
+    pairs = []
+    for line in (src / "edges.txt").read_text(encoding="utf-8").split("\n"):
+        tok = line.split()
+        if len(tok) >= 2:
+            pairs.append((int(tok[0]), int(tok[1])))
+    ids = sorted({u for e in pairs for u in e})
+    rank = {v: i for i, v in enumerate(ids)}
+    gt = read_membership(src / "communities.txt")  # rótulo por índice denso (ordem dos rótulos)
+    if len(gt) != len(ids):
+        raise SystemExit(f"communities.txt com {len(gt)} rótulos, grafo com {len(ids)} vértices")
+    for i in range(1, args.copias + 1):
+        rng = random.Random(args.semente + i)
+        perm = list(range(len(ids)))
+        rng.shuffle(perm)
+        d = TESTS / f"{args.grafo}-p{i}"
+        d.mkdir(parents=True, exist_ok=True)
+        edges = sorted((min(perm[rank[u]], perm[rank[v]]), max(perm[rank[u]], perm[rank[v]])) for u, v in pairs)
+        (d / "edges.txt").write_text("".join(f"{u} {v}\n" for u, v in edges), encoding="utf-8")
+        new_gt = [""] * len(ids)
+        for old_i, lab in enumerate(gt):
+            new_gt[perm[old_i]] = lab
+        (d / "communities.txt").write_text("".join(f"{x}\n" for x in new_gt), encoding="utf-8")
+        (d / "gerador.json").write_text(json.dumps({"origem": args.grafo, "permutacao": i,
+                                                    "semente": args.semente + i}, ensure_ascii=False) + "\n",
+                                        encoding="utf-8")
+    print(f"{args.grafo}: {args.copias} cópias permutadas em Tests/{args.grafo}-p1…p{args.copias}")
     return 0
 
 
@@ -568,6 +632,8 @@ def main() -> int:
 
     s = sub.add_parser("resumo", help="regenera summary.csv de uma rodada")
     s.add_argument("rodada")
+    s.add_argument("--recalcular", action="store_true",
+                   help="reavalia as partições gravadas (sim, eval_nmi, sklearn) antes de regenerar o resumo")
     s.set_defaults(func=cmd_resumo)
 
     g = sub.add_parser("gerar-anel", help="gera um anel de cliques sem triângulos entre cliques em Tests/")
@@ -577,8 +643,17 @@ def main() -> int:
     modo = g.add_mutually_exclusive_group(required=True)
     modo.add_argument("--emparelhado", type=int, help="k ligações (emparelhamento) entre cada clique e a seguinte")
     modo.add_argument("--aleatorio", type=int, help="cada vértice ganha e ligações para cliques sorteadas")
+    modo.add_argument("--triangulos", type=int,
+                      help="t pontes triangulares entre cada clique e a seguinte: cada ponte forma um "
+                           "triângulo cruzado (DEC-050)")
     g.add_argument("--semente", type=int, default=42)
     g.set_defaults(func=cmd_gerar_anel)
+
+    pm = sub.add_parser("permutar", help="cópias de um grafo com rótulos de vértices permutados (DEC-050)")
+    pm.add_argument("--grafo", required=True)
+    pm.add_argument("--copias", type=int, default=10)
+    pm.add_argument("--semente", type=int, default=1000)
+    pm.set_defaults(func=cmd_permutar)
 
     lf = sub.add_parser("gerar-lfr", help="gera um LFR (networkx) em Tests/ (precisa do .venv)")
     lf.add_argument("--nome", required=True)
@@ -594,7 +669,25 @@ def main() -> int:
     lf.set_defaults(func=cmd_gerar_lfr)
 
     args = ap.parse_args()
+    _garantir_sklearn(args)
     return args.func(args)
+
+
+def _garantir_sklearn(args: argparse.Namespace) -> None:
+    """DEC-050: sem sklearn, as rodadas eram gravadas sem AMI/ARI (só um aviso no stderr). Para os
+    comandos que avaliam partições, reexecuta com o .venv do repositório; sem ele, aborta."""
+    if args.func not in (cmd_run, cmd_resumo) or (args.func is cmd_resumo and not args.recalcular):
+        return
+    try:
+        import sklearn  # noqa: F401
+        return
+    except ImportError:
+        pass
+    venv = ROOT / ".venv" / "bin" / "python"
+    if venv.is_file() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
+        print(f"sklearn ausente em {sys.executable}; reexecutando com {venv}", file=sys.stderr)
+        os.execv(str(venv), [str(venv), *sys.argv])
+    raise SystemExit("sklearn ausente: AMI/ARI não seriam calculados. Use .venv/bin/python.")
 
 
 if __name__ == "__main__":

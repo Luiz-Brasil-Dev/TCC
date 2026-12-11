@@ -1,0 +1,24 @@
+% GERADO por monografia/gerar_tabelas.py — não editar à mão. FONTE: esc_*_r1, fin_lfr_escala_r1, eq050_lfr_mu, eq050_aneis_t; experiments/{sota_*,ms_*}.csv
+\begin{table}[htb]
+\centering
+\caption{Distância ao melhor resultado: distância média e, entre parênteses, a maior distância do conjunto (a do grafo em que o método ficou mais longe do melhor). Os valores são diferenças de AMI, não AMI.}\label{tab:distancia}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Conjunto & Grafos & Principal & Louvain & Leiden & Infomap & LPA \\
+\midrule
+Anéis & 12 & \textbf{0{,}000 (0{,}000)} & 0{,}219 (0{,}342) & 0{,}226 (0{,}350) & 0{,}326 (0{,}517) & 0{,}067 (0{,}420) \\
+Pequenos & 9 & \textbf{0{,}037 (0{,}166)} & 0{,}092 (0{,}406) & 0{,}070 (0{,}329) & 0{,}141 (0{,}577) & 0{,}163 (0{,}647) \\
+Reais & 7 & 0{,}033 (0{,}087) & 0{,}025 (0{,}094) & \textbf{0{,}017 (0{,}071)} & 0{,}038 (0{,}104) & 0{,}099 (0{,}173) \\
+LFR, escala & 7 & 0{,}022 (0{,}031) & 0{,}074 (0{,}168) & 0{,}073 (0{,}170) & \textbf{0{,}000 (0{,}002)} & 0{,}001 (0{,}004) \\
+LFR, mistura & 40 & 0{,}028 (0{,}198) & 0{,}028 (0{,}085) & \textbf{0{,}017 (0{,}063)} & 0{,}051 (0{,}273) & 0{,}137 (0{,}678) \\
+Anéis c/ triângulos & 5 & 0{,}235 (0{,}322) & 0{,}225 (0{,}284) & 0{,}222 (0{,}285) & 0{,}482 (0{,}596) & \textbf{0{,}000 (0{,}000)} \\
+\midrule
+Todos & 80 & \textbf{0{,}038 (0{,}322)} & 0{,}080 (0{,}406) & 0{,}072 (0{,}350) & 0{,}123 (0{,}596) & 0{,}106 (0{,}678) \\
+Sem anéis & 63 & \textbf{0{,}029 (0{,}198)} & 0{,}042 (0{,}406) & 0{,}031 (0{,}329) & 0{,}056 (0{,}577) & 0{,}122 (0{,}678) \\
+\bottomrule
+\end{tabular}
+\par\smallskip\parbox{\textwidth}{\footnotesize O melhor resultado de cada grafo é o maior AMI entre os cinco métodos da tabela, os únicos executados em todos os conjuntos. Louvain, Leiden, Infomap e LPA: média de 10 sementes, exceto na curva de escala LFR (uma execução). Distância $0$: o método foi o melhor no grafo. Sem anéis: sem os dois conjuntos de anéis. Negrito: menor distância média da linha.}
+\fonte{Elaborado pelo autor.}
+\end{table}

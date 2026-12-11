@@ -4,19 +4,39 @@
 \item[$n,\ m$] Número de vértices ($|V|$) e de arestas ($|E|$)
 \item[{$N(v),\ N[v]$}] Vizinhança aberta e fechada de $v$
 \item[$d(v)$] Grau de $v$
+\item[$d_{\max},\ \bar d$] Grau máximo e grau médio do grafo
+\item[$\mathcal{K}_r$] Clique de $r$ vértices
 \item[$\mathcal{T}(G)$] Conjunto de triângulos de $G$
+\item[$\mathcal{T}_v$] Conjunto de triângulos que contêm $v$
+\item[$V_2$] Vértices do 2-core de $G$
 \item[$\mathcal{C}$] Partição de $G$ em comunidades disjuntas
-\item[$c,\ K$] Número de comunidades
+\item[$K$] Número de comunidades da partição
+\item[$K_0$] Número de comunidades da partição inicial
 \item[$C_k$] $k$-ésima comunidade
+\item[$c(v)$] Índice da comunidade que contém $v$
 \item[$n_k,\ m_k$] Número de vértices e de arestas internas de $C_k$
 \item[$\mathrm{vol}_k$] Volume de $C_k$ (soma dos graus de seus vértices)
-\item[$e(C_k,C_j)$] Número de arestas entre $C_k$ e $C_j$
+\item[$e(C_i,C_j)$] Número de arestas entre $C_i$ e $C_j$
+\item[$T_{\mathrm{cross}}(i,j)$] Número de triângulos cruzados entre $C_i$ e $C_j$
+\item[$\rho_k$] Densidade de $C_k$ (primeira versão da integridade)
+\item[$l(u,v)$] Distância entre $u$ e $v$ dentro da comunidade
+\item[$\varepsilon_k$] Eficiência global de $C_k$ (segunda versão da integridade)
 \item[$t_{v,k}$] Ativismo do vértice $v$ na comunidade $C_k$
+\item[$t_v^{\max}$] Maior ativismo de $v$ em uma comunidade diferente da sua
 \item[$\eta_{v,k}$] Engajamento de $v$ em $C_k$
 \item[$\tau_k,\ \tau$] Atratividade da comunidade $C_k$ e da partição
 \item[$\sigma_k,\ \sigma$] Integridade da comunidade $C_k$ e da partição
 \item[$\Omega$] Índice Twins ($\Omega=\sigma\tau$)
-\item[$Q$] Modularidade
-\item[$\mu$] Parâmetro de mistura do benchmark LFR
+\item[$g(i,j)$] Ganho de fusão entre $C_i$ e $C_j$ ($2m\,e(C_i,C_j)-\mathrm{vol}_i\mathrm{vol}_j$)
+\item[$R$] Número de voltas do ciclo das Etapas 3 e 4 do particionador
+\item[$s$] Número total de varreduras das Etapas 2, 3, 5 e 6 do particionador
+\item[$Q,\ \Delta Q$] Modularidade e sua variação em um movimento ou fusão
+\item[$q,\ \lambda$] Número de cliques de um anel e número de arestas internas de cada clique
+\item[$H_{\mathrm{CPM}}$] Função de qualidade do \textit{Constant Potts Model}
+\item[$L(M)$] Comprimento de descrição do Infomap para a partição $M$
+\item[$H(X),\ MI(X,Y)$] Entropia de uma partição e informação mútua entre duas partições
+\item[$NMI_{avg}$, AMI, ARI] Informação mútua normalizada, informação mútua ajustada e índice de Rand ajustado
+\item[$\mu$] Parâmetro de mistura do \textit{benchmark} LFR
+\item[$\beta_g,\ \beta_c$] Expoentes das leis de potência dos graus e dos tamanhos de comunidade no LFR
 \item[$\gamma$] Parâmetro de resolução (Leiden-CPM)
 \end{simbolos}

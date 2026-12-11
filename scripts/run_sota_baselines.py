@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import random
 import re
 import statistics
 import subprocess
@@ -204,8 +205,18 @@ def cpm_slug(gamma: float) -> str:
 
 
 def run_partition(
-    method: str, g: nx.Graph, seed: int, gamma: float | None = None, initial: list[int] | None = None
+    method: str, g: nx.Graph, seed: int, gamma: float | None = None, initial: list[int] | None = None,
+    seeded: bool = False,
 ) -> tuple[list[int], float]:
+    """seeded=True (DEC-050, modo --multisementes): o Infomap recebe --seed e a LPA do igraph usa o
+    gerador do módulo random semeado; nos demais modos, a chamada é a de sempre (Infomap com a semente
+    padrão do pacote, LPA sem semente)."""
+    if seeded and method == "Infomap":
+        t0 = time.perf_counter()
+        coms = algorithms.infomap(g, flags=f"--seed {seed}")
+        return communities_to_membership(g, coms.communities), time.perf_counter() - t0
+    if seeded and method == "LabelPropagation":
+        random.seed(seed)
     t0 = time.perf_counter()
     if method in ("Leiden_Q", "Leiden_Q_10s", "Leiden_Q_isolados"):
         coms = algorithms.leiden(g, seed=seed, resolution_parameter=1.0)
@@ -525,6 +536,77 @@ def run_chute_mode(spec: str, graphs: list[str], n_seeds: int, csv_path: Path) -
     return 0
 
 
+def run_cpm_mode(gammas: list[float], graphs: list[str], n_seeds: int, csv_path: Path) -> int:
+    """DEC-049: Leiden com CPM (cdlib/leidenalg) para uma lista de γ, n_seeds sementes por γ."""
+    rows: list[Row] = []
+    for graph in graphs:
+        g = load_dense_graph(TESTS / graph / "edges.txt")
+        has_gt = (TESTS / graph / "communities.txt").is_file()
+        for gamma in gammas:
+            slug = cpm_slug(gamma)
+            part_path = BENCH / slug / graph / "partitions.txt"
+            try:
+                memberships: list[list[int]] = []
+                total_t = 0.0
+                for s in range(SEED, SEED + n_seeds):
+                    mem, elapsed = run_partition(slug, g, s, gamma=gamma)
+                    memberships.append(mem)
+                    total_t += elapsed
+                write_partition(part_path, memberships[0])
+                nmi_m, nmi_s, ami_m, ami_s = eval_stochastic_metrics(graph, memberships)
+                rows.append(
+                    row_from_part(slug, graph, part_path, BASELINE_SIM_ARGS, f"{total_t / n_seeds:.4f}", "ok",
+                                  nmi_std=nmi_s, ami_std=ami_s, override_nmi=nmi_m, override_ami=ami_m)
+                )
+            except Exception as exc:
+                rows.append(Row(slug, objective_for(slug), graph, has_gt, *[""] * 9, f"run_error:{exc}"))
+        print(f"  {graph}: ok", flush=True)
+    write_csv(rows, csv_path)
+    print(f"Wrote {csv_path} ({len(rows)} rows; K, Q e Ω da semente {SEED}; NMI/AMI médios de {n_seeds} sementes;"
+          " segundos = média por semente)")
+    return 0
+
+
+DETERMINISTIC_METHODS = ("Walktrap", "GreedyModularity")
+
+
+def run_multiseed_mode(methods: list[str], graphs: list[str], n_seeds: int, csv_path: Path) -> int:
+    """DEC-050: cada método estocástico com n_seeds sementes (Infomap e LPA também semeados); os
+    determinísticos (Walktrap, CNM) uma vez. Linhas: AMI/NMI médios e desvio, K/Q/Ω da 1.ª semente."""
+    rows: list[Row] = []
+    for graph in graphs:
+        g = load_dense_graph(TESTS / graph / "edges.txt")
+        has_gt = (TESTS / graph / "communities.txt").is_file()
+        n = g.number_of_nodes()
+        for method in methods:
+            slug = f"{method}_ms"
+            skip = should_skip(method, n)
+            if skip:
+                rows.append(Row(slug, objective_for(method), graph, has_gt, *[""] * 9, skip))
+                continue
+            part_path = BENCH / slug / graph / "partitions.txt"
+            try:
+                seeds = [SEED] if method in DETERMINISTIC_METHODS else list(range(SEED, SEED + n_seeds))
+                memberships: list[list[int]] = []
+                total_t = 0.0
+                for s in seeds:
+                    mem, elapsed = run_partition(method, g, s, seeded=True)
+                    memberships.append(mem)
+                    total_t += elapsed
+                write_partition(part_path, memberships[0])
+                nmi_m, nmi_s, ami_m, ami_s = eval_stochastic_metrics(graph, memberships)
+                rows.append(
+                    row_from_part(slug, graph, part_path, BASELINE_SIM_ARGS, f"{total_t / len(seeds):.4f}", "ok",
+                                  nmi_std=nmi_s, ami_std=ami_s, override_nmi=nmi_m, override_ami=ami_m)
+                )
+            except Exception as exc:
+                rows.append(Row(slug, objective_for(method), graph, has_gt, *[""] * 9, f"run_error:{exc}"))
+        print(f"  {graph}: ok", flush=True)
+    write_csv(rows, csv_path)
+    print(f"Wrote {csv_path} ({len(rows)} rows; NMI/AMI médios de {n_seeds} sementes nos estocásticos)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rodada", default=DEFAULT_RODADA, help=f"rodada de results/ (default {DEFAULT_RODADA})")
@@ -534,9 +616,21 @@ def main() -> int:
     ap.add_argument("--sem-tex", action="store_true", help="não regravar as tabelas .tex")
     ap.add_argument("--sim-baselines", default="", help='flags do sim para os baselines (ex. "--S2"; default: variante default)')
     ap.add_argument("--chute", help="RODADA:VARIANTE: só o estudo do chute inicial (DEC-047)")
+    ap.add_argument("--cpm", help="lista de γ separados por vírgula: só o Leiden-CPM (DEC-049)")
     ap.add_argument("--sementes", type=int, default=N_STOCHASTIC, help=f"sementes no modo --chute (default {N_STOCHASTIC})")
+    ap.add_argument("--multisementes", help="lista de métodos (Louvain,Leiden_Q,Infomap,LabelPropagation,"
+                                            "Walktrap,GreedyModularity): todos com --sementes sementes (DEC-050)")
     args = ap.parse_args()
     BASELINE_SIM_ARGS.extend(args.sim_baselines.split())
+    if args.multisementes:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import tcc
+        if not args.grafos:
+            print("--multisementes exige --grafos", file=sys.stderr)
+            return 1
+        methods = [x.strip() for x in args.multisementes.split(",") if x.strip()]
+        return run_multiseed_mode(methods, [g.name for g in tcc.resolve_graphs(args.grafos)], args.sementes,
+                                  args.csv)
     if args.chute:
         sys.path.insert(0, str(ROOT / "scripts"))
         import tcc
@@ -545,6 +639,14 @@ def main() -> int:
             return 1
         return run_chute_mode(args.chute, [g.name for g in tcc.resolve_graphs(args.grafos)], args.sementes,
                               args.csv)
+    if args.cpm:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import tcc
+        if not args.grafos:
+            print("--cpm exige --grafos", file=sys.stderr)
+            return 1
+        gammas = [float(x) for x in args.cpm.split(",") if x.strip()]
+        return run_cpm_mode(gammas, [g.name for g in tcc.resolve_graphs(args.grafos)], args.sementes, args.csv)
     sys.path.insert(0, str(ROOT / "scripts"))
     ours = our_methods(args.rodada, args.variantes)
     table_methods = TABLE_METHODS + tuple(slug for slug, _, _ in ours)

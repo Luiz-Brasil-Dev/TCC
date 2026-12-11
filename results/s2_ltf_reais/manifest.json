@@ -1,0 +1,53 @@
+{
+  "rodada": "s2_ltf_reais",
+  "modo": "fast",
+  "criada": "2026-12-09T19:41:16-03:00",
+  "legado": false,
+  "descricao": "DEC-048: Leiden-twins S2 + filtro I4 nos reais",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T19:41:16-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 14400 --rodada s2_ltf_reais --grafos Cora,LastFMAsia,PubMed,CoauthorCS,AmazonPhoto,AmazonComputers,CoauthorPhysics --variantes P1A3I4S2 --optim-args=--leiden-twins-filtro --descricao DEC-048: Leiden-twins S2 + filtro I4 nos reais",
+      "commit": "f38c7df",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I4S2"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "CoauthorCS",
+        "AmazonPhoto",
+        "AmazonComputers",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    },
+    {
+      "data": "2026-12-09T21:28:05-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 14400 --rodada s2_ltf_reais --grafos Cora,LastFMAsia,PubMed,CoauthorCS,AmazonPhoto,AmazonComputers,CoauthorPhysics --variantes P1A3I4S2 --optim-args=--leiden-twins-filtro --descricao DEC-048: Leiden-twins S2 + filtro I4 nos reais",
+      "commit": "489988b",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I4S2"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "CoauthorCS",
+        "AmazonPhoto",
+        "AmazonComputers",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--leiden-twins-filtro"
+      ]
+    }
+  ]
+}

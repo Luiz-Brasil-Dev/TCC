@@ -3,23 +3,24 @@
 \centering
 \caption{AMI nos grafos pequenos com partição de referência.}\label{tab:pequenos}
 \footnotesize
-\begin{tabular}{lrrrrrrrr}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
-Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & Walktrap & LPA & CNM \\
+Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & Walktrap & LPA & CNM & CPM \\
 \midrule
-Karate & \textbf{1{,}000} & \textbf{1{,}000} & 0{,}594 & 0{,}671 & 0{,}687 & 0{,}473 & \textbf{1{,}000} & 0{,}681 \\
-Dolphins & 0{,}568 & 0{,}568 & 0{,}510 & 0{,}538 & 0{,}572 & 0{,}523 & \textbf{0{,}573} & 0{,}559 \\
-Polbooks & 0{,}540 & 0{,}540 & 0{,}532 & \textbf{0{,}546} & 0{,}510 & 0{,}528 & 0{,}506 & 0{,}516 \\
-Football & 0{,}855 & 0{,}855 & 0{,}845 & 0{,}848 & 0{,}841 & \textbf{0{,}856} & 0{,}852 & 0{,}703 \\
-LFR1 & 0{,}917 & 0{,}959 & 0{,}980 & \textbf{1{,}000} & 0{,}423 & 0{,}980 & 0{,}885 & 0{,}936 \\
-LFR2 & 0{,}481 & 0{,}481 & 0{,}611 & 0{,}637 & \textbf{0{,}676} & 0{,}518 & 0{,}000 & 0{,}344 \\
-LFR3 & \textbf{0{,}384} & \textbf{0{,}384} & 0{,}323 & 0{,}341 & 0{,}274 & 0{,}226 & 0{,}091 & 0{,}292 \\
-LFR4 & \textbf{0{,}191} & \textbf{0{,}191} & 0{,}124 & 0{,}130 & 0{,}159 & 0{,}110 & 0{,}114 & 0{,}123 \\
-Polblogs & \textbf{0{,}711} & \textbf{0{,}711} & 0{,}635 & 0{,}638 & 0{,}517 & 0{,}637 & 0{,}695 & 0{,}648 \\
+Karate & \textbf{1{,}000} & \textbf{1{,}000} & 0{,}594 & 0{,}671 & 0{,}701 & 0{,}473 & 0{,}699 & 0{,}681 & 0{,}850 \\
+Dolphins & 0{,}568 & 0{,}568 & 0{,}510 & 0{,}538 & 0{,}547 & 0{,}523 & \textbf{0{,}634} & 0{,}559 & 0{,}518 \\
+Polbooks & 0{,}540 & 0{,}540 & 0{,}532 & 0{,}546 & 0{,}514 & 0{,}528 & 0{,}549 & 0{,}516 & \textbf{0{,}561} \\
+Football & 0{,}855 & 0{,}855 & 0{,}845 & 0{,}848 & \textbf{0{,}861} & 0{,}856 & 0{,}851 & 0{,}703 & 0{,}660 \\
+LFR1 & 0{,}917 & 0{,}959 & 0{,}980 & \textbf{1{,}000} & 0{,}423 & 0{,}980 & 0{,}916 & 0{,}936 & 0{,}981 \\
+LFR2 & 0{,}481 & 0{,}481 & 0{,}611 & 0{,}637 & 0{,}647 & 0{,}518 & 0{,}000 & 0{,}344 & \textbf{0{,}676} \\
+LFR3 & \textbf{0{,}384} & \textbf{0{,}384} & 0{,}323 & 0{,}341 & 0{,}345 & 0{,}226 & 0{,}202 & 0{,}292 & 0{,}350 \\
+LFR4 & \textbf{0{,}191} & \textbf{0{,}191} & 0{,}124 & 0{,}130 & 0{,}153 & 0{,}110 & 0{,}029 & 0{,}123 & 0{,}142 \\
+Polblogs & \textbf{0{,}711} & \textbf{0{,}711} & 0{,}635 & 0{,}638 & 0{,}516 & 0{,}637 & 0{,}625 & 0{,}648 & 0{,}161 \\
 \midrule
-Média & 0{,}627 & 0{,}632 & 0{,}573 & 0{,}594 & 0{,}518 & 0{,}539 & 0{,}524 & 0{,}533 \\
+Média & 0{,}627 & 0{,}632 & 0{,}573 & 0{,}594 & 0{,}523 & 0{,}539 & 0{,}501 & 0{,}533 & 0{,}544 \\
 \bottomrule
 \end{tabular}
-\par\smallskip\parbox{\textwidth}{\footnotesize Louvain e Leiden: média de 10 sementes; demais baselines: uma execução.}
+\par\smallskip\parbox{\textwidth}{\footnotesize Louvain, Leiden, Infomap e LPA: média de 10 sementes no AMI e no NMI (ARI e $K$ da primeira); Walktrap e CNM são determinísticos. CPM: Leiden com o \emph{Constant Potts Model}, $\gamma=0{,}05$, o valor fixo de maior AMI médio neste conjunto (escolhido com a referência, o que favorece o CPM); média de 10 sementes no AMI e no NMI; ARI de uma execução. Negrito: maior valor da linha.}
 \fonte{Elaborado pelo autor.}
 \end{table}

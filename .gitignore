@@ -80,3 +80,6 @@ __pycache__/
 /results/*.log
 # Arquivos de parada do script que mantém o Windows acordado.
 /results/*.stop
+
+# --- Manuscrito pessoal do autor (fora do git, decisão do autor, 2026-12-11) ---
+/rascunho.tex

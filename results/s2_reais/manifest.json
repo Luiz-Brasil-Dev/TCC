@@ -1,0 +1,31 @@
+{
+  "rodada": "s2_reais",
+  "modo": "fast",
+  "criada": "2026-12-09T18:35:31-03:00",
+  "legado": false,
+  "descricao": "Pedido do orientador (2026-12-09): integridade original (S2) nos reais",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T18:35:31-03:00",
+      "comando": "scripts/tcc.py run --rodada s2_reais --grafos Cora,AmazonPhoto,LastFMAsia,AmazonComputers,CoauthorCS,PubMed,CoauthorPhysics --variantes P1A3I6S2 -j 2 --timeout 7200 --optim-args=--refino --descricao Pedido do orientador (2026-12-09): integridade original (S2) nos reais",
+      "commit": "404f320",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "1d9c06dde4bfba2d",
+      "variantes": [
+        "P1A3I6S2"
+      ],
+      "grafos": [
+        "Cora",
+        "AmazonPhoto",
+        "LastFMAsia",
+        "AmazonComputers",
+        "CoauthorCS",
+        "PubMed",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

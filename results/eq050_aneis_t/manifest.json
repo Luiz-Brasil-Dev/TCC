@@ -1,0 +1,30 @@
+{
+  "rodada": "eq050_aneis_t",
+  "modo": "fast",
+  "criada": "2026-12-10T11:45:58-03:00",
+  "legado": false,
+  "descricao": "DEC-050: anéis com pontes triangulares",
+  "invocacoes": [
+    {
+      "data": "2026-12-10T11:45:58-03:00",
+      "comando": "scripts/tcc.py run --rodada eq050_aneis_t --grafos aneis_t --variantes P1A3I6S3,P1A3I4S3 -j 2 --optim-args=--refino --descricao DEC-050: anéis com pontes triangulares",
+      "commit": "489988b",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I6S3",
+        "P1A3I4S3"
+      ],
+      "grafos": [
+        "AnelT-K5-t1",
+        "AnelT-K5-t2",
+        "AnelT-K6-t1",
+        "AnelT-K6-t2",
+        "AnelT-K6-t3"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

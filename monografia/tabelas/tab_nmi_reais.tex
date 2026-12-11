@@ -1,22 +1,23 @@
-% GERADO por monografia/gerar_tabelas.py — não editar à mão. FONTE: results/esc_reais_r1; experiments/sota_reais_grandes.csv
+% GERADO por monografia/gerar_tabelas.py — não editar à mão. FONTE: results/esc_reais_r1; experiments/sota_reais_grandes.csv; experiments/cpm_reais*.csv
 \begin{table}[htb]
 \centering
 \caption{NMI$_{avg}$ nos grafos reais grandes.}\label{tab:nmi-reais}
-\small
-\begin{tabular}{lrrrrrr}
+\footnotesize
+\begin{tabular}{lrrrrrrr}
 \toprule
-Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & LPA \\
+Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & LPA & CPM \\
 \midrule
-Cora & 0{,}454 & 0{,}469 & 0{,}467 & \textbf{0{,}481} & 0{,}478 & 0{,}443 \\
-LastFMAsia & 0{,}635 & \textbf{0{,}637} & 0{,}622 & 0{,}628 & 0{,}590 & 0{,}621 \\
-PubMed & 0{,}204 & 0{,}205 & 0{,}196 & 0{,}205 & \textbf{0{,}229} & 0{,}190 \\
-CoauthorCS & 0{,}564 & 0{,}577 & 0{,}557 & \textbf{0{,}606} & 0{,}566 & 0{,}527 \\
-AmazonPhoto & 0{,}629 & 0{,}630 & 0{,}673 & \textbf{0{,}699} & 0{,}546 & 0{,}546 \\
-CoauthorPhysics & 0{,}458 & 0{,}470 & 0{,}438 & 0{,}485 & \textbf{0{,}550} & 0{,}435 \\
-AmazonComputers & \textbf{0{,}569} & 0{,}549 & 0{,}524 & 0{,}544 & 0{,}374 & 0{,}463 \\
+Cora & 0{,}454 & 0{,}469 & 0{,}467 & 0{,}473 & 0{,}468 & 0{,}431 & \textbf{0{,}487} \\
+LastFMAsia & 0{,}635 & 0{,}637 & 0{,}630 & 0{,}633 & 0{,}578 & 0{,}620 & \textbf{0{,}643} \\
+PubMed & 0{,}204 & 0{,}205 & 0{,}203 & 0{,}204 & \textbf{0{,}224} & 0{,}194 & 0{,}183 \\
+CoauthorCS & 0{,}564 & 0{,}577 & 0{,}577 & \textbf{0{,}594} & 0{,}584 & 0{,}476 & 0{,}563 \\
+AmazonPhoto & 0{,}629 & 0{,}630 & \textbf{0{,}683} & 0{,}676 & 0{,}578 & 0{,}539 & 0{,}584 \\
+CoauthorPhysics & 0{,}458 & 0{,}470 & 0{,}450 & 0{,}473 & \textbf{0{,}544} & 0{,}383 & 0{,}418 \\
+AmazonComputers & \textbf{0{,}569} & 0{,}549 & 0{,}535 & 0{,}547 & 0{,}475 & 0{,}493 & 0{,}465 \\
 \midrule
-Média & 0{,}502 & 0{,}505 & 0{,}497 & 0{,}521 & 0{,}476 & 0{,}461 \\
+Média & 0{,}502 & 0{,}505 & 0{,}507 & 0{,}514 & 0{,}493 & 0{,}448 & 0{,}478 \\
 \bottomrule
 \end{tabular}
+\par\smallskip\parbox{\textwidth}{\footnotesize CPM: Leiden com o \emph{Constant Potts Model}, $\gamma=0{,}0005$, o valor fixo de maior AMI médio neste conjunto (escolhido com a referência, o que favorece o CPM); média de 10 sementes no AMI e no NMI; ARI de uma execução. Negrito: maior valor da linha.}
 \fonte{Elaborado pelo autor.}
 \end{table}

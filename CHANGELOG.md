@@ -2,6 +2,14 @@
 
 Histórico de mudanças do particionador. Entradas anteriores a 2026-10-26 foram reconstruídas a partir do histórico do git (mensagens de commit e diffs). Decisões detalhadas em [docs/decisoes.md](docs/decisoes.md).
 
+## 2026-12-11 — Legenda da tabela de distâncias e seção sobre uso de IA
+- Anéis AnelT retirados e, no mesmo dia, devolvidos a pedido do orientador (DEC-051, revertida). Ficam a legenda nova da tabela de distâncias e a seção 6.5 sobre o uso de IA.
+
+## 2026-12-10 — Verificação do equilíbrio e testes de robustez
+- `sim --equilibrio` (DEC-050); `tcc.py gerar-anel --triangulos`, `tcc.py permutar`, grupos `aneis_t` e `lfr_mu`; `run_sota_baselines.py --multisementes`. O particionador não muda (regressão `eq050_debug*`).
+- `tcc.py run` e `tcc.py resumo --recalcular` reexecutam com o `.venv` quando falta o sklearn (antes gravavam rodadas sem AMI/ARI).
+- Monografia: F1d (cópia do F1) retirado do conjunto de anéis.
+
 ## 2026-12-09 — Integridade original (S2) no Leiden-twins
 - `leiden_twins.c` aceita S2 (DEC-048), para comparar S2 e S3 em todos os experimentos. S3 inalterada (64/64 idênticas).
 

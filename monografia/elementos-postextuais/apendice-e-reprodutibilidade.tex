@@ -1,6 +1,7 @@
 \chapter{REPRODUTIBILIDADE}\label{ap:e}
+\begin{sloppypar}
 % FONTE: docs/experimentos.md; scripts/tcc.py; DEC-015, DEC-024–027; monografia/gerar_tabelas.py.
-Todos os números deste trabalho podem ser reproduzidos a partir do repositório do projeto. Este apêndice descreve como.
+Todos os números deste trabalho podem ser reproduzidos a partir do repositório do projeto, disponível em \url{https://github.com/Luiz-Brasil-Dev/TCC}. Este apêndice descreve como.
 
 \section{Código}
 O particionador é implementado em C, sem dependências externas, e compilado pelo \texttt{Makefile} do repositório. Três executáveis são usados: \texttt{optim}, o particionador; \texttt{sim}, que calcula a modularidade, a integridade, a atratividade e o índice Twins de uma partição pronta; e \texttt{eval\_nmi}, que calcula o $NMI_{avg}$. A configuração principal corresponde a
@@ -8,7 +9,8 @@ O particionador é implementado em C, sem dependências externas, e compilado pe
 \texttt{./optim edges.txt saida/ --P1 --A3 --I6 --S3 --refino}
 \end{center}
 O método é determinístico: a mesma entrada produz sempre a mesma partição.
-% TODO: endereço do repositório e commit da versão final.
+% TODO: acrescentar o commit da versão final ("Os números deste texto correspondem ao commit \texttt{xxxxxxx}.")
+% e tornar o repositório público antes da entrega (hoje é privado).
 
 \section{Experimentos}
 Os experimentos são executados por uma ferramenta única, \texttt{scripts/tcc.py}, que organiza cada \emph{rodada} em uma pasta com um manifesto (parâmetros, versão do código, \textit{hash} do executável e histórico de invocações) e um resumo com uma linha por grafo e variante, incluindo AMI, $NMI_{avg}$, ARI, $K$, $Q$, $\Omega$ e tempo. O Quadro~\ref{qua:rodadas} lista as rodadas usadas no Capítulo~\ref{cap:resultados}.
@@ -17,20 +19,30 @@ Os experimentos são executados por uma ferramenta única, \texttt{scripts/tcc.p
 \centering
 \caption{Rodadas de experimentos usadas no texto.}\label{qua:rodadas}
 \footnotesize
-\begin{tabularx}{\textwidth}{|p{4.2cm}|X|}
+\begin{tabularx}{\textwidth}{|p{5.4cm}|X|}
 \hline
 \textbf{Rodada} & \textbf{Conteúdo} \\ \hline
 \texttt{esc\_\{aneis,pequenos,reais\}\_r1} & Configuração principal e variante base, com a Etapa 5 \\ \hline
 \texttt{esc\_\{aneis,pequenos,reais\}} & As mesmas, sem a Etapa 5 (variante econômica) \\ \hline
-\texttt{abl\_sem\_*\_\{aneis,pequenos,reais\}} & Ablação do modelo \\ \hline
+\texttt{abl\_sem\_*\_\{aneis,}\newline\texttt{pequenos,reais\}} & Ablação do modelo \\ \hline
 \texttt{reg044\_*} & Regressão bit a bit das opções de ablação \\ \hline
-\texttt{fin\_didaticos*}, \texttt{fin\_lfr\_escala*} & Casos didáticos e curva de escala \\ \hline
+\texttt{fin\_didaticos*},\newline \texttt{fin\_lfr\_escala*} & Casos didáticos e curva de escala \\ \hline
+\texttt{p4\_ltf\_reais},\newline \texttt{p4\_ltf\_base},\newline \texttt{fin\_ltf\_pequenos} & Leiden-twins (Seção~\ref{sec:hibrido}) \\ \hline
+\texttt{chute\_*} & Leiden e particionador a partir de vértices isolados e do fecho triangular \\ \hline
+\texttt{arxiv\_eco},\newline \texttt{arxiv\_final} & ogbn-arxiv: variante econômica e tentativas com a Etapa 5 \\ \hline
+\texttt{eq050\_aneis\_t},\newline \texttt{eq050\_lfr\_mu*},\newline \texttt{eq050\_perm} & Testes de robustez (Seções~\ref{sec:aneis-triangulos}, \ref{sec:lfr-mu} e~\ref{sec:permutacoes}) \\ \hline
+\texttt{eq050\_debug*} & Partições intermediárias para a verificação do equilíbrio (Seção~\ref{sec:enunciado}) \\ \hline
 \end{tabularx}
 \fonte{Elaborado pelo autor.}
 \end{quadro}
 
-Os métodos da literatura são executados por \texttt{scripts/run\_sota\_baselines.py}, com as bibliotecas e versões fixadas em \texttt{requirements.txt}, e os resultados ficam em \texttt{experiments/}. As tabelas do Capítulo~\ref{cap:resultados} e do Apêndice~\ref{ap:d} são geradas por \texttt{monografia/gerar\_tabelas.py} diretamente desses arquivos.
+Os métodos da literatura são executados por \texttt{scripts/run\_sota\_baselines.py}, com as bibliotecas e versões fixadas em \texttt{requirements.txt}, e os resultados ficam em \texttt{experiments/}. O Leiden com o CPM foi executado pela mesma ferramenta, com a grade de $\gamma$ descrita na Seção~\ref{sec:protocolo}, e as execuções com 10 sementes do Infomap, da propagação de rótulos e, nos grafos reais e nos testes de robustez, do Louvain e do Leiden, pela opção \texttt{--multisementes}. A verificação do equilíbrio da Seção~\ref{sec:enunciado} é feita pelo \texttt{sim} com a opção \texttt{--equilibrio}, sobre as partições gravadas pelo particionador. As tabelas do Capítulo~\ref{cap:resultados} e do Apêndice~\ref{ap:d} são geradas por \texttt{monografia/gerar\_tabelas.py} diretamente desses arquivos.
+
+\section{Decisões de engenharia}
+Três decisões de implementação levaram o método a grafos com dezenas de milhares de vértices. As estatísticas da partição (volumes, arestas e triângulos entre pares de comunidades, ativismos) são mantidas incrementalmente a cada movimento, com uma rotina de autoverificação que as recalcula do zero em modo de depuração. A soma dos engajamentos passou a ser mantida incrementalmente, o que reduziu o tempo em um LFR de 4 mil vértices de 423 segundos para 1,2 segundo; a lista de triângulos de cada vértice deu outro fator de 1,6 a 4,6 nos grafos reais. Por fim, as somas dos engajamentos e das integridades são feitas em ponto fixo. Em ponto flutuante, a mesma partição podia receber valores de $\Omega$ diferentes no último dígito depois de uma compactação de rótulos, e um movimento podia ser aceito por um ganho que era só erro de arredondamento; a regressão encontrou um caso assim, em que um bloco era movido sem alterar nenhuma métrica da partição. Em ponto fixo, cada parcela depende só do conteúdo de uma comunidade, e a soma é exata e independente da ordem, o que a prova de terminação da Etapa 5 exige (Seção~\ref{sec:convergencia}).
+% FONTE: docs/desempenho.md (tabelas da linha 133 e 173: 423 s -> 1,21 s); DEC-039 (1,6–4,6x); DEC-045 (ponto fixo).
 
 \section{Regressão bit a bit}
 Toda mudança de implementação que não deveria alterar resultados, como otimizações e novas opções desligadas por padrão, foi validada comparando, partição por partição, uma rodada antes e outra depois da mudança. Uma única diferença bloqueia a mudança. As opções de ablação, por exemplo, foram validadas em 240 partições, todas idênticas.
 As medições de tempo foram feitas na máquina descrita na Seção~\ref{sec:protocolo}: Intel Core i5-1235U, Ubuntu 24.04 sob WSL2, 4 processadores lógicos e 11 GiB de memória.
+\end{sloppypar}

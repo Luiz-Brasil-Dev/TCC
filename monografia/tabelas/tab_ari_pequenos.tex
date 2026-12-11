@@ -1,24 +1,26 @@
-% GERADO por monografia/gerar_tabelas.py — não editar à mão. FONTE: results/esc_pequenos_r1; experiments/sota_summary.csv
+% GERADO por monografia/gerar_tabelas.py — não editar à mão. FONTE: results/esc_pequenos_r1; experiments/sota_summary.csv; experiments/cpm_pequenos*.csv
 \begin{table}[htb]
 \centering
 \caption{ARI nos grafos pequenos.}\label{tab:ari-pequenos}
 \footnotesize
-\begin{tabular}{lrrrrrrrr}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
-Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & Walktrap & LPA & CNM \\
+Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & Walktrap & LPA & CNM & CPM \\
 \midrule
-Karate & \textbf{1{,}000} & \textbf{1{,}000} & 0{,}541 & 0{,}541 & 0{,}702 & 0{,}333 & \textbf{1{,}000} & 0{,}680 \\
-Dolphins & 0{,}413 & 0{,}413 & 0{,}373 & 0{,}333 & 0{,}373 & 0{,}417 & 0{,}425 & \textbf{0{,}451} \\
-Polbooks & \textbf{0{,}665} & \textbf{0{,}665} & 0{,}537 & 0{,}642 & 0{,}631 & 0{,}653 & 0{,}554 & 0{,}638 \\
-Football & 0{,}811 & 0{,}811 & 0{,}807 & 0{,}695 & 0{,}730 & \textbf{0{,}815} & 0{,}743 & 0{,}474 \\
-LFR1 & 0{,}890 & 0{,}947 & 0{,}975 & \textbf{1{,}000} & 0{,}164 & 0{,}975 & 0{,}776 & 0{,}870 \\
-LFR2 & 0{,}334 & 0{,}334 & 0{,}566 & 0{,}490 & \textbf{0{,}593} & 0{,}416 & 0{,}000 & 0{,}239 \\
-LFR3 & 0{,}285 & 0{,}285 & \textbf{0{,}330} & 0{,}277 & 0{,}190 & 0{,}135 & 0{,}007 & 0{,}215 \\
-LFR4 & \textbf{0{,}110} & \textbf{0{,}110} & 0{,}036 & 0{,}057 & 0{,}087 & 0{,}064 & 0{,}048 & 0{,}073 \\
-Polblogs & \textbf{0{,}810} & \textbf{0{,}810} & 0{,}755 & 0{,}773 & 0{,}682 & 0{,}758 & 0{,}796 & 0{,}782 \\
+Karate & \textbf{1{,}000} & \textbf{1{,}000} & 0{,}541 & 0{,}541 & 0{,}702 & 0{,}333 & 0{,}882 & 0{,}680 & 0{,}882 \\
+Dolphins & 0{,}413 & 0{,}413 & 0{,}373 & 0{,}333 & 0{,}343 & 0{,}417 & 0{,}425 & \textbf{0{,}451} & 0{,}450 \\
+Polbooks & 0{,}665 & 0{,}665 & 0{,}537 & 0{,}642 & 0{,}536 & 0{,}653 & 0{,}546 & 0{,}638 & \textbf{0{,}675} \\
+Football & 0{,}811 & 0{,}811 & 0{,}807 & 0{,}695 & 0{,}730 & 0{,}815 & \textbf{0{,}817} & 0{,}474 & 0{,}482 \\
+LFR1 & 0{,}890 & 0{,}947 & 0{,}975 & \textbf{1{,}000} & 0{,}164 & 0{,}975 & 0{,}729 & 0{,}870 & \textbf{1{,}000} \\
+LFR2 & 0{,}334 & 0{,}334 & 0{,}566 & 0{,}490 & 0{,}567 & 0{,}416 & 0{,}000 & 0{,}239 & \textbf{0{,}612} \\
+LFR3 & 0{,}285 & 0{,}285 & 0{,}330 & 0{,}277 & 0{,}266 & 0{,}135 & 0{,}105 & 0{,}215 & \textbf{0{,}340} \\
+LFR4 & \textbf{0{,}110} & \textbf{0{,}110} & 0{,}036 & 0{,}057 & 0{,}097 & 0{,}064 & 0{,}000 & 0{,}073 & 0{,}065 \\
+Polblogs & \textbf{0{,}810} & \textbf{0{,}810} & 0{,}755 & 0{,}773 & 0{,}693 & 0{,}758 & 0{,}802 & 0{,}782 & 0{,}169 \\
 \midrule
-Média & 0{,}591 & 0{,}597 & 0{,}547 & 0{,}534 & 0{,}461 & 0{,}507 & 0{,}483 & 0{,}491 \\
+Média & 0{,}591 & 0{,}597 & 0{,}547 & 0{,}534 & 0{,}455 & 0{,}507 & 0{,}478 & 0{,}491 & 0{,}520 \\
 \bottomrule
 \end{tabular}
+\par\smallskip\parbox{\textwidth}{\footnotesize CPM: Leiden com o \emph{Constant Potts Model}, $\gamma=0{,}05$, o valor fixo de maior AMI médio neste conjunto (escolhido com a referência, o que favorece o CPM); média de 10 sementes no AMI e no NMI; ARI de uma execução. Negrito: maior valor da linha.}
 \fonte{Elaborado pelo autor.}
 \end{table}

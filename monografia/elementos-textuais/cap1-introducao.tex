@@ -12,19 +12,18 @@ O interesse vem da variedade de contextos em que as comunidades revelam algo que
 \section{O problema}\label{sec:problema}
 
 % FONTE: rascunho.tex, seção "But what is a community?" (traduzida).
-A própria definição de comunidade é surpreendentemente frouxa do ponto de vista matemático.
-Atribuir-lhe uma definição precisa é uma tarefa desafiadora. Se dissermos, por exemplo, que uma comunidade é ``um grupo de indivíduos que interagem entre si'', estaremos procurando estritamente por cliques maximais --- possivelmente sobrepostas ---, ignorando em grande medida os padrões irregulares de conexão das comunidades reais.
+A definição de comunidade é surpreendentemente frouxa do ponto de vista matemático. Se dissermos, por exemplo, que uma comunidade é ``um grupo de indivíduos que interagem entre si'', estaremos procurando estritamente por cliques maximais --- possivelmente sobrepostas ---, ignorando em grande medida os padrões irregulares de conexão das comunidades reais.
 Se, ao contrário, relaxarmos a definição para ``um grupo de vértices com notavelmente mais conexões internas do que externas'', então um grafo estrela poderá ser tomado como comunidade, quando na verdade apresenta uma estrutura puramente hierárquica (uma árvore), na qual nenhuma folha conhece qualquer outro vértice além do central.
 No Capítulo~\ref{cap:modelo} propomos não apenas uma definição léxica semanticamente mais forte para o termo, mas também a sua contraparte matemática.
 
 % FONTE: rascunho.tex, seção "General approach"; pedido do autor.
-Uma parte importante dos métodos de detecção de comunidades divide o problema em duas partes: (i) um \emph{particionador}, que propõe partições do grafo, e (ii) uma \emph{função-objetivo}, que avalia quão boa é cada partição proposta. O exemplo mais conhecido é a modularidade \cite{newman2004finding}, uma função-objetivo, otimizada por particionadores como o Louvain \cite{blondel2008fast} e o Leiden \cite{traag2019louvain}. Nessa abordagem, a definição de comunidade fica inteiramente contida na função-objetivo, e o particionador é apenas o meio de encontrá-la.
+Muitos métodos de detecção de comunidades dividem o problema em dois componentes: (i) um \emph{particionador}, que propõe partições do grafo, e (ii) uma \emph{função-objetivo}, que avalia quão boa é cada partição proposta. O exemplo mais conhecido é a modularidade \cite{newman2004finding}, uma função-objetivo, otimizada por particionadores como o Louvain \cite{blondel2008fast} e o Leiden \cite{traag2019louvain}. Nessa abordagem, a definição de comunidade fica inteiramente contida na função-objetivo, e o particionador é apenas o meio de encontrá-la.
 
-Outra parte da literatura não faz essa separação. Nos métodos baseados em fluxos e passeios aleatórios, como o Infomap \cite{rosvall2008maps} e o Walktrap \cite{pons2005walktrap}, as comunidades são as regiões em que um passeio aleatório tende a permanecer. Na propagação de rótulos \cite{raghavan2007lpa}, emergem de um processo local de consenso entre vizinhos. Nos modelos de blocos estocásticos \cite{karrer2011stochastic}, são os grupos que melhor explicam o grafo sob um modelo gerador.
+Outros métodos não fazem essa separação. Nos métodos baseados em fluxos e passeios aleatórios, como o Infomap \cite{rosvall2008maps} e o Walktrap \cite{pons2005walktrap}, as comunidades são as regiões em que um passeio aleatório tende a permanecer. Na propagação de rótulos \cite{raghavan2007lpa}, emergem de um processo local de consenso entre vizinhos. Nos modelos de blocos estocásticos \cite{karrer2011stochastic}, são os grupos que melhor explicam o grafo sob um modelo gerador.
 
 As funções-objetivo mais usadas têm em comum o fato de serem \emph{quantitativas}: contam arestas dentro e fora das comunidades e as comparam com o esperado em um modelo nulo. Essa escolha tem consequências conhecidas. A mais estudada é o limite de resolução \cite{fortunato2007resolution}: a maximização da modularidade pode fundir comunidades pequenas e inequívocas, como as cliques de um anel, simplesmente porque o grafo é grande. Contar arestas não distingue uma ligação que expressa algo compartilhado por um grupo de uma ligação isolada entre dois indivíduos.
 
-Este trabalho segue a abordagem em duas partes, mas com uma diferença que é central para a proposta: a função-objetivo não decide tudo. A alocação dos vértices é guiada por uma função-objetivo, e a fusão de comunidades, por um critério distinto, que exige evidência de que as duas comunidades compartilham algo.
+Este trabalho segue a abordagem com particionador e função-objetivo, mas com uma diferença que é a sua tese central: a função-objetivo não decide tudo. A alocação dos vértices é guiada por uma função-objetivo, e a fusão de comunidades, por um critério distinto, que exige evidência de que as duas comunidades compartilham algo. Veremos que essa separação, e não apenas a escolha de uma função-objetivo mais qualitativa, é o que permite ao método escapar do limite de resolução quando as comunidades se ligam por arestas que não formam triângulos.
 
 % =====================================================================
 \section{Escopo}\label{sec:escopo}
@@ -34,9 +33,9 @@ As restrições delimitam o problema ao seu núcleo estrutural. A ausência de d
 
 % =====================================================================
 \section{Hipótese e objetivos}\label{sec:hipotese}
-\textbf{Hipótese.} Incorporar dimensões qualitativas à própria definição de comunidade melhora a detecção de comunidades.
+\textbf{Hipótese.} Incorporar dimensões qualitativas à definição de comunidade, e usá-las tanto para alocar os vértices quanto para decidir as fusões, melhora a recuperação de comunidades, medida pela concordância (AMI) com partições de referência, em relação aos métodos baseados apenas na contagem de arestas, em particular quando as comunidades se ligam por arestas que não formam triângulos.
 
-Por dimensões qualitativas entendemos propriedades que dizem \emph{como} os membros de uma comunidade se relacionam, e não apenas \emph{quantas} relações eles têm. Partimos de uma definição léxica, a de que comunidades são grupos coesos de indivíduos notavelmente engajados em torno de um senso comum, e traduzimos cada um dos seus termos em um objeto matemático: o senso comum no triângulo, a coesão na integridade, o engajamento na atratividade e a distinção na insularidade.
+Por dimensões qualitativas entendemos propriedades que dizem \emph{como} os membros de uma comunidade se relacionam, e não apenas \emph{quantas} relações eles têm. Partimos de uma definição léxica, a de que comunidades são grupos coesos de indivíduos notavelmente engajados em torno de um senso comum, e traduzimos cada um dos seus termos em um objeto matemático: o senso comum no triângulo, a coesão na integridade, o engajamento na atratividade e o caráter notável do engajamento, que distingue uma comunidade das vizinhas, na insularidade.
 
 \textbf{Objetivo geral.} Propor e avaliar um método de detecção de comunidades fundamentado nessa definição qualitativa, comparando-o com os métodos de referência da literatura.
 
@@ -52,15 +51,14 @@ Por dimensões qualitativas entendemos propriedades que dizem \emph{como} os mem
 \section{Contribuições}\label{sec:contribuicoes}
 As contribuições deste trabalho são as seguintes.
 \begin{alineas}
-\item \textbf{Uma definição de comunidade mais robusta}, léxica e matemática, da qual decorrem as demais dimensões do modelo.
-\item \textbf{O triângulo como estrutura atômica da comunidade}, o \gls{sensocomum}: a menor estrutura em que a relação entre dois membros é testemunhada por um terceiro.
-\item \textbf{O conceito de \gls{atratividade}}, construído sobre o ativismo e o engajamento, que avalia cada vértice pela comparação entre o senso comum que ele compartilha com a sua comunidade e com a sua melhor alternativa. Nos experimentos, é o componente que melhora o resultado nas redes sociais clássicas e na maioria dos grafos reais.
-\item \textbf{O conceito de \gls{insularidade}}, um critério de fusão que exige senso comum compartilhado, na forma de um triângulo cruzado, para fundir duas comunidades.
-\item \textbf{O índice Twins como função-objetivo independente do particionador}: avaliamos o índice também dentro do algoritmo de Leiden, no lugar da modularidade, o que permite separar o efeito do critério do efeito da busca.
-\item \textbf{Um particionador que busca o compromisso entre a função-objetivo e a insularidade}, em vez de otimizar uma única função: o índice decide a alocação dos vértices, e a insularidade, as fusões.
+\item \textbf{Uma definição de comunidade, léxica e matemática}, que torna explícitas as dimensões qualitativas que as funções-objetivo usuais deixam implícitas, tendo o triângulo como estrutura atômica, o \gls{sensocomum}: a menor estrutura em que a relação entre dois membros é testemunhada por um terceiro.
+\item \textbf{O conceito de \gls{atratividade}}, construído sobre o ativismo e o engajamento, que avalia cada vértice pela comparação entre o senso comum que ele compartilha com a sua comunidade e com a sua melhor alternativa, e que captura o efeito de um movimento sobre os vizinhos. Nos experimentos, ela melhora o resultado em cinco dos sete grafos reais e em seis dos nove grafos pequenos, entre eles as redes de convivência do clube de caratê e dos golfinhos.
+\item \textbf{O conceito de \gls{insularidade}}, um critério de fusão que exige senso comum compartilhado, na forma de um triângulo com vértices nas duas comunidades, para fundi-las.
+\item \textbf{A separação entre o critério de alocação e o de fusão}, em vez da otimização de uma única função: o índice Twins decide a alocação dos vértices, e a insularidade, as fusões. Mostramos que o índice, avaliado sozinho, não escapa do limite de resolução, e que é essa separação que protege o método; o particionador que a realiza é determinístico, e o ciclo de alocação e fusão tem terminação demonstrada.
+\item \textbf{Uma avaliação experimental} em grafos sintéticos e reais, com ablação de cada componente, um estudo do índice Twins com o otimizador do Leiden e um conjunto de ferramentas que permite reproduzir todos os números do texto.
 \end{alineas}
 
-Os resultados também mostram os limites do método, que discutimos abertamente: ele é mais lento que os algoritmos de modularidade nos grafos densos e, pela exigência de triângulo cruzado, produz partições mais fragmentadas nos grafos reais grandes.
+Os resultados também mostram os limites do método, que discutimos abertamente: ele é mais lento que os algoritmos de modularidade nos grafos densos e, pela exigência de triângulo entre as comunidades, produz partições mais fragmentadas nos grafos reais grandes.
 
 % =====================================================================
 \section{Organização do texto}\label{sec:organizacao}

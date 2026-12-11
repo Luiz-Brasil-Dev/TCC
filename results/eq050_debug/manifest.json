@@ -1,0 +1,57 @@
+{
+  "rodada": "eq050_debug",
+  "modo": "debug",
+  "criada": "2026-12-10T11:40:11-03:00",
+  "legado": false,
+  "descricao": "DEC-050: verificação das condições do enunciado; checkpoints do ciclo Etapas 3-4",
+  "invocacoes": [
+    {
+      "data": "2026-12-10T11:40:11-03:00",
+      "comando": "scripts/tcc.py run --rodada eq050_debug --grafos Karate,Dolphins,Polbooks,Football,LFR1,LFR2,LFR3,LFR4,Polblogs,AnelST-A1,AnelST-A2,AnelST-A3,AnelST-E1,AnelST-E2,AnelST-E3,AnelST-E5,AnelST-G-A2,AnelST-G-E6,F1,F1b,F1d,F2,F12,F13,F14,F15,F16,F17,F18,F19,F20,F21 --variantes P1A3I6S3,P1A3I4S3 --debug -j 2 --optim-args=--refino --descricao DEC-050: verificação das condições do enunciado; checkpoints do ciclo Etapas 3-4",
+      "commit": "489988b",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I6S3",
+        "P1A3I4S3"
+      ],
+      "grafos": [
+        "Karate",
+        "Dolphins",
+        "Polbooks",
+        "Football",
+        "LFR1",
+        "LFR2",
+        "LFR3",
+        "LFR4",
+        "Polblogs",
+        "AnelST-A1",
+        "AnelST-A2",
+        "AnelST-A3",
+        "AnelST-E1",
+        "AnelST-E2",
+        "AnelST-E3",
+        "AnelST-E5",
+        "AnelST-G-A2",
+        "AnelST-G-E6",
+        "F1",
+        "F1b",
+        "F1d",
+        "F2",
+        "F12",
+        "F13",
+        "F14",
+        "F15",
+        "F16",
+        "F17",
+        "F18",
+        "F19",
+        "F20",
+        "F21"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

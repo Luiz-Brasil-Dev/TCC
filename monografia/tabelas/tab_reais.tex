@@ -2,22 +2,23 @@
 \begin{table}[htb]
 \centering
 \caption{AMI e número de comunidades (entre parênteses) nos grafos reais grandes.}\label{tab:reais}
-\small
-\begin{tabular}{lrrrrrr}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrrr}
 \toprule
-Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & LPA \\
+Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & LPA & CPM \\
 \midrule
-Cora & 0{,}432 (76) & 0{,}464 (17) & 0{,}459 (27) & 0{,}473 (27) & \textbf{0{,}474} (14) & 0{,}400 (171) \\
-LastFMAsia & 0{,}630 (39) & \textbf{0{,}634} (17) & 0{,}618 (30) & 0{,}624 (27) & 0{,}588 (9) & 0{,}604 (151) \\
-PubMed & 0{,}202 (83) & 0{,}205 (20) & 0{,}196 (38) & 0{,}204 (40) & \textbf{0{,}229} (26) & 0{,}176 (914) \\
-CoauthorCS & 0{,}559 (109) & 0{,}576 (18) & 0{,}555 (34) & \textbf{0{,}605} (27) & 0{,}565 (11) & 0{,}502 (436) \\
-AmazonPhoto & 0{,}628 (18) & 0{,}629 (13) & 0{,}672 (15) & \textbf{0{,}698} (14) & 0{,}545 (5) & 0{,}542 (49) \\
-CoauthorPhysics & 0{,}457 (103) & 0{,}470 (16) & 0{,}438 (25) & 0{,}485 (24) & \textbf{0{,}550} (15) & 0{,}425 (476) \\
-AmazonComputers & \textbf{0{,}567} (35) & 0{,}547 (28) & 0{,}522 (19) & 0{,}543 (17) & 0{,}374 (3) & 0{,}459 (35) \\
+Cora & 0{,}432 (76) & 0{,}464 (17) & 0{,}459 (28) & 0{,}465 (27) & 0{,}464 (13) & 0{,}387 (171) & \textbf{0{,}483} (14) \\
+LastFMAsia & 0{,}630 (39) & \textbf{0{,}634} (17) & 0{,}626 (30) & 0{,}629 (27) & 0{,}576 (12) & 0{,}603 (169) & 0{,}633 (104) \\
+PubMed & 0{,}202 (83) & 0{,}205 (20) & 0{,}202 (41) & 0{,}203 (40) & \textbf{0{,}223} (29) & 0{,}180 (925) & 0{,}173 (804) \\
+CoauthorCS & 0{,}559 (109) & 0{,}576 (18) & 0{,}576 (32) & \textbf{0{,}593} (27) & 0{,}583 (13) & 0{,}448 (386) & 0{,}550 (432) \\
+AmazonPhoto & 0{,}628 (18) & 0{,}629 (13) & \textbf{0{,}682} (14) & 0{,}675 (14) & 0{,}578 (5) & 0{,}534 (51) & 0{,}580 (61) \\
+CoauthorPhysics & 0{,}457 (103) & 0{,}470 (16) & 0{,}450 (24) & 0{,}473 (24) & \textbf{0{,}544} (12) & 0{,}371 (573) & 0{,}412 (513) \\
+AmazonComputers & \textbf{0{,}567} (35) & 0{,}547 (28) & 0{,}534 (18) & 0{,}546 (17) & 0{,}471 (3) & 0{,}488 (47) & 0{,}443 (592) \\
 \midrule
-Média & 0{,}496 & 0{,}504 & 0{,}494 & 0{,}519 & 0{,}475 & 0{,}444 \\
+Média & 0{,}496 & 0{,}504 & 0{,}504 & 0{,}512 & 0{,}491 & 0{,}430 & 0{,}468 \\
 \bottomrule
 \end{tabular}
-\par\smallskip\parbox{\textwidth}{\footnotesize Baselines: uma execução. Walktrap e CNM não terminaram em todos os grafos e foram omitidos.}
+\par\smallskip\parbox{\textwidth}{\footnotesize Louvain, Leiden, Infomap e LPA: média de 10 sementes no AMI e no NMI (ARI e $K$ da primeira); Walktrap e CNM não terminaram em todos os grafos e foram omitidos. CPM: Leiden com o \emph{Constant Potts Model}, $\gamma=0{,}0005$, o valor fixo de maior AMI médio neste conjunto (escolhido com a referência, o que favorece o CPM); média de 10 sementes no AMI e no NMI; ARI de uma execução. Negrito: maior valor da linha.}
 \fonte{Elaborado pelo autor.}
 \end{table}

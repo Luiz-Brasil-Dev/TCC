@@ -3,32 +3,40 @@
 % tcc.py gerar-anel / gerar-lfr (DEC-042). Parâmetros do LFR1–LFR4: Pendência 4 (não recuperados).
 
 \section{Anéis de cliques}
-Os anéis F1, F1b, F1d e F2 vêm da primeira versão do modelo. Os demais foram gerados pela ferramenta de experimentos do repositório, com semente 42. Nos anéis \emph{emparelhados}, $k$ vértices de cada clique se ligam a $k$ vértices da clique seguinte, um a um; nos \emph{aleatórios}, cada vértice ganha $e$ arestas para vértices escolhidos ao acaso nas cliques vizinhas, sem formar triângulos entre cliques. A coluna $\mu$ é a fração das arestas que ligam cliques diferentes.
+Os anéis F1, F1b e F2 vêm da primeira versão do modelo. Os demais foram gerados pela ferramenta de experimentos do repositório, com semente 42. Nos anéis \emph{emparelhados}, $\kappa$ vértices de cada clique se ligam a $\kappa$ vértices da clique seguinte, um a um; nos \emph{aleatórios}, cada vértice ganha $\xi$ arestas para vértices escolhidos ao acaso nas cliques vizinhas, sem formar triângulos entre cliques. Nos anéis \emph{com triângulos} (AnelT), cada par de cliques vizinhas se liga por $b$ pontes triangulares: o vértice $j$ ($0 \leq j < b$) de uma clique se liga aos vértices $2j$ e $2j+1$ da seguinte, que são adjacentes, formando um triângulo cruzado. A coluna $\mu$ é a fração das arestas que ligam cliques diferentes.
 
 \begin{table}[htb]
 \centering
 \caption{Anéis de cliques.}\label{tab:aneis-param}
-\small
+\footnotesize
 \begin{tabular}{llrrrr}
 \toprule
-Grafo & Construção & $n$ & $m$ & Arestas entre cliques & $\mu$ \\
+Grafo & Construção & $n$ & $m$ & Entre cliques & $\mu$ \\
 \midrule
 F1 & $24\times K_5$, uma aresta entre vizinhas & 120 & 264 & 24 & 0{,}09 \\
 F2 & $23\times K_5 + K_{100}$, uma aresta entre vizinhas & 215 & 5.204 & 24 & $<0{,}01$ \\
-AnelST-E1 & $24\times K_5$, emparelhado, $k=1$ & 120 & 264 & 24 & 0{,}09 \\
-AnelST-E2 & $24\times K_5$, emparelhado, $k=2$ & 120 & 288 & 48 & 0{,}17 \\
-AnelST-E3 & $24\times K_5$, emparelhado, $k=3$ & 120 & 312 & 72 & 0{,}23 \\
-AnelST-E5 & $24\times K_5$, emparelhado, $k=5$ & 120 & 360 & 120 & 0{,}33 \\
-AnelST-A1 & $24\times K_5$, aleatório, $e=1$ & 120 & 360 & 120 & 0{,}33 \\
-AnelST-A2 & $24\times K_5$, aleatório, $e=2$ & 120 & 480 & 240 & 0{,}50 \\
-AnelST-A3 & $24\times K_5$, aleatório, $e=3$ & 120 & 600 & 360 & 0{,}60 \\
-AnelST-G-E6 & $100\times K_6$, emparelhado, $k=6$ & 600 & 2.100 & 600 & 0{,}29 \\
-AnelST-G-A2 & $100\times K_6$, aleatório, $e=2$ & 600 & 2.700 & 1.200 & 0{,}44 \\
+F1b & Como o F1; duas cliques da referência divididas & 120 & 264 & 24 & 0{,}09 \\
+AnelST-E1 & $24\times K_5$, emparelhado, $\kappa=1$ & 120 & 264 & 24 & 0{,}09 \\
+AnelST-E2 & $24\times K_5$, emparelhado, $\kappa=2$ & 120 & 288 & 48 & 0{,}17 \\
+AnelST-E3 & $24\times K_5$, emparelhado, $\kappa=3$ & 120 & 312 & 72 & 0{,}23 \\
+AnelST-E5 & $24\times K_5$, emparelhado, $\kappa=5$ & 120 & 360 & 120 & 0{,}33 \\
+AnelST-A1 & $24\times K_5$, aleatório, $\xi=1$ & 120 & 360 & 120 & 0{,}33 \\
+AnelST-A2 & $24\times K_5$, aleatório, $\xi=2$ & 120 & 480 & 240 & 0{,}50 \\
+AnelST-A3 & $24\times K_5$, aleatório, $\xi=3$ & 120 & 600 & 360 & 0{,}60 \\
+AnelST-G-E6 & $100\times K_6$, emparelhado, $\kappa=6$ & 600 & 2.100 & 600 & 0{,}29 \\
+AnelST-G-A2 & $100\times K_6$, aleatório, $\xi=2$ & 600 & 2.700 & 1.200 & 0{,}44 \\
+\midrule
+AnelT-K5-t1 & $24\times K_5$, triângulos, $b=1$ & 120 & 288 & 48 & 0{,}17 \\
+AnelT-K5-t2 & $24\times K_5$, triângulos, $b=2$ & 120 & 336 & 96 & 0{,}29 \\
+AnelT-K6-t1 & $100\times K_6$, triângulos, $b=1$ & 600 & 1.700 & 200 & 0{,}12 \\
+AnelT-K6-t2 & $100\times K_6$, triângulos, $b=2$ & 600 & 1.900 & 400 & 0{,}21 \\
+AnelT-K6-t3 & $100\times K_6$, triângulos, $b=3$ & 600 & 2.100 & 600 & 0{,}29 \\
 \bottomrule
 \end{tabular}
 \fonte{Elaborado pelo autor.}
 \end{table}
-% TODO: descrever F1b e F1d (variações do F1 no rascunho do orientador; ver Tests/F1b, Tests/F1d).
+O F1b tem o mesmo grafo do F1, com uma referência em que duas cliques são divididas em partes de 2 e 3 vértices; ele testa a avaliação de uma referência que não coincide com as cliques. Os anéis AnelT, usados só na Seção~\ref{sec:aneis-triangulos}, foram gerados com semente 42.
+% FONTE: Tests/F1b (mesmas arestas do F1, duas cliques divididas em 2+3). F1d, cópia idêntica do F1, retirado (decisão do autor, 2026-12-10).
 
 Com $\mu > 0{,}5$ (AnelST-A3), cada vértice tem, em média, mais vizinhos fora da sua clique do que dentro, e as cliques deixam de ser comunidades pela definição forte por contagem de arestas \cite{radicchi2004defining}. Continuam, porém, sendo a única estrutura triangular do grafo.
 
@@ -57,7 +65,7 @@ F21 & Roda $W_5$ & Controle negativo para o F16 \\ \hline
 \end{quadro}
 
 \section{Grafos LFR}
-Os grafos LFR1 a LFR4 foram gerados com o \textit{benchmark} de \citeonline{lancichinetti2008benchmark}, na implementação do NetworkX 3.6.1, com os parâmetros da Tabela~\ref{tab:lfr-param}: $\tau_1$ e $\tau_2$ são os expoentes das leis de potência dos graus e dos tamanhos de comunidade, e $\mu$ é a fração das arestas de cada vértice que sai da sua comunidade. Os parâmetros foram conferidos regenerando os grafos, que coincidem aresta por aresta com os usados. O grau médio obtido fica abaixo do pedido porque o gerador descarta laços e arestas repetidas.
+Os grafos LFR1 a LFR4 foram gerados com o \textit{benchmark} de \citeonline{lancichinetti2008benchmark}, na implementação do NetworkX 3.6.1, com os parâmetros da Tabela~\ref{tab:lfr-param}: $\beta_g$ e $\beta_c$ são os expoentes das leis de potência dos graus e dos tamanhos de comunidade, e $\mu$ é a fração das arestas de cada vértice que sai da sua comunidade. Os parâmetros foram conferidos regenerando os grafos, que coincidem aresta por aresta com os usados. O grau médio obtido fica abaixo do pedido porque o gerador descarta laços e arestas repetidas.
 
 \begin{table}[htb]
 \centering
@@ -65,7 +73,7 @@ Os grafos LFR1 a LFR4 foram gerados com o \textit{benchmark} de \citeonline{lanc
 \small
 \begin{tabular}{lrrrrrrr}
 \toprule
-Grafo & $n$ & $\tau_1$ & $\tau_2$ & $\mu$ & Grau médio pedido & Comunidade mínima & Semente \\
+Grafo & $n$ & $\beta_g$ & $\beta_c$ & $\mu$ & Grau médio pedido & Comunidade mínima & Semente \\
 \midrule
 LFR1 & 100 & 2{,}5 & 1{,}5 & 0{,}1 & 6 & 10 & 7 \\
 LFR2 & 500 & 2{,}5 & 1{,}5 & 0{,}4 & 10 & 15 & 33 \\
@@ -78,5 +86,8 @@ LFR4 & 100 & 2{,}5 & 1{,}5 & 0{,}5 & 6 & 10 & 7 \\
 % FONTE: generate_lfr.py (padrões) e scripts/ensure_sota_extras.sh; LFR2: conversa do Cursor 0a4c479b;
 % conferido em 2026-11-27 regenerando com nx.LFR_benchmark_graph (DEC Pendência 4).
 
-Os grafos da curva de escala (LFR-E1k a LFR-E64k) foram gerados pela ferramenta de experimentos, também com o NetworkX, com $\mu=0{,}1$ e grau médio 10.
-% TODO: demais parâmetros da curva (Tests/LFR-E*/gerador.json).
+Os grafos da curva de escala (LFR-E1k a LFR-E64k, Seção~\ref{sec:lfr}) foram gerados pela ferramenta de experimentos, também com o NetworkX, com $n$ de mil a 64 mil, $\beta_g=3$, $\beta_c=1{,}5$, $\mu=0{,}1$, grau médio 10, grau máximo 50, comunidades de 20 a 100 vértices e semente 42. Os quarenta grafos da curva de mistura (LFR-M$i$-s$r$, Seção~\ref{sec:lfr-mu}) usam os mesmos parâmetros, com $n=1.000$, $\mu = i/10$ para $i$ de 1 a 8 e cinco sementes por valor ($100\,i + r$, com $r$ de 1 a 5).
+% FONTE: Tests/LFR-E*/gerador.json e Tests/LFR-M*/gerador.json (tcc.py gerar-lfr, DEC-042 e DEC-050).
+
+\section{Cópias renumeradas}
+As cópias da Seção~\ref{sec:permutacoes} (\textit{grafo}-p1 a -p10) têm as mesmas arestas e a mesma referência dos grafos pequenos, com os vértices renumerados por uma permutação aleatória (sementes 1001 a 1010), gerada pela ferramenta de experimentos.

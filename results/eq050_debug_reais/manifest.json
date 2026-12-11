@@ -1,0 +1,27 @@
+{
+  "rodada": "eq050_debug_reais",
+  "modo": "debug",
+  "criada": "2026-12-10T11:42:47-03:00",
+  "legado": false,
+  "descricao": "DEC-050: checkpoints do ciclo Etapas 3-4 em três grafos reais",
+  "invocacoes": [
+    {
+      "data": "2026-12-10T11:42:47-03:00",
+      "comando": "scripts/tcc.py run --rodada eq050_debug_reais --grafos Cora,LastFMAsia,PubMed --variantes P1A3I6S3 --debug -j 2 --optim-args=--refino --descricao DEC-050: checkpoints do ciclo Etapas 3-4 em três grafos reais",
+      "commit": "489988b",
+      "codigo_alterado_sem_commit": true,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I6S3"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}

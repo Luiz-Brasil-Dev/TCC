@@ -2,43 +2,70 @@
 % Detalhar APENAS os métodos que aparecem nas tabelas de resultados (Cap.~\ref{cap:resultados}).
 % FONTE da lista e das implementações: scripts/run_sota_baselines.py (via cdlib):
 %   Louvain = python-louvain (community_louvain.best_partition, resolution 1, 10 sementes);
-%   Leiden-Q e Leiden-CPM = leidenalg (gamma = 0,01; 0,1; 1 no CPM; 10 sementes);
-%   Infomap = pacote infomap (flags padrão); Walktrap = igraph community_walktrap (passos padrão = 4,
+%   Leiden-Q e Leiden-CPM = leidenalg (CPM: grade de gamma 0,0001–1, 10 sementes por gamma, DEC-049);
+%   Infomap = pacote infomap (--seed s, 10 sementes, DEC-050); Walktrap = igraph community_walktrap (passos padrão = 4,
 %   corte pela modularidade máxima); LPA = igraph community_label_propagation (Raghavan);
 %   Greedy/CNM = networkx greedy_modularity_communities.
-% TODO: conferir a lista final quando as tabelas do Cap. 5 forem fechadas.
+% Lista conferida com as tabelas do Cap. 5 em 2026-12-10. Infomap e LPA com 10 sementes (DEC-050).
 
-Este capítulo descreve os métodos com os quais o modelo proposto é comparado no Capítulo~\ref{cap:resultados}. Começamos pela modularidade, que é a função-objetivo de três deles e a referência de quase todos, e pelo seu limite de resolução, que motiva parte deste trabalho. Em seguida descrevemos os algoritmos, agrupados pelo paradigma: os que maximizam a modularidade (CNM, Louvain e Leiden), os baseados em passeios aleatórios (Infomap e Walktrap) e a propagação de rótulos. O capítulo termina com um quadro-síntese.
+Este capítulo descreve os métodos com os quais o modelo proposto é comparado no Capítulo~\ref{cap:resultados}. Começamos pela modularidade, que é a função-objetivo de três deles e a referência de quase todos, e pelo seu limite de resolução, que motiva parte deste trabalho. Em seguida descrevemos os algoritmos, agrupados pelo paradigma: os que maximizam a modularidade (CNM, Louvain e Leiden), os baseados em passeios aleatórios (Infomap e Walktrap) e a propagação de rótulos. O capítulo termina com um quadro-síntese. Antes, fixamos a notação usada neste capítulo e no seguinte.
+
+\section{Notação}\label{sec:preliminares}\label{sec:grafo}
+% FONTE: rascunho.tex §"Definições Preliminares" (texto pronto). Movida do cap. 4 em 2026-12-10 (DEC-050).
+Considera-se um grafo conexo e não direcionado $G=(V,E)$, com $n=|V|$ vértices e $m=|E|$ arestas. Além disso, assume-se que $G$ não possui autolaços, ou seja, $\nexists\, v \in V \mid (v,v) \in E$, nem arestas múltiplas.
+
+A vizinhança aberta, o grau e a vizinhança fechada são considerados em sua forma clássica. A vizinhança aberta do vértice $v \in V$ é
+\begin{equation}\label{eq:viz-aberta}
+    N(v) = \{u \in V \mid (v,u) \in E\}.
+\end{equation}
+O grau de $v$ segue imediatamente de~(\ref{eq:viz-aberta}) e é dado pela cardinalidade de $N(v)$:
+\begin{equation}\label{eq:grau}
+    d(v) = |N(v)|.
+\end{equation}
+A vizinhança fechada de $v$ é a união dos vizinhos de $v$ com o próprio $v$. Seguimos a convenção mais adotada na literatura de Teoria dos Grafos, que substitui os parênteses por colchetes:
+\begin{equation}\label{eq:viz-fechada}
+    N[v] = N(v) \cup \{v\}.
+\end{equation}
+Como não há autolaços, tem-se sempre $|N[v]| = |N(v)| + 1$.
+
+O maior grau do grafo é $d_{\max}=\max_v d(v)$, e o grau médio é $\bar d = 2m/n$. Uma clique (subgrafo completo) de $r$ vértices é denotada por $\mathcal{K}_r$.
+
+Uma partição $\mathcal{C}=\{C_1,\dots,C_K\}$ divide $V$ em $K$ conjuntos disjuntos e não vazios cuja união é $V$; chamamos cada um deles de \emph{parte} da partição. Denotamos por $C_k$ tanto o conjunto de vértices quanto o subgrafo induzido por ele, com $n_k$ vértices, $m_k$ arestas internas e volume $\mathrm{vol}_k=\sum_{v\in C_k} d(v)$, em que o grau é tomado no grafo inteiro. Por $e(C_i,C_j)$ denotamos o número de arestas com um extremo em $C_i$ e outro em $C_j$, e por $c(v)$ o índice da parte que contém $v$. Quando a partição muda ao longo de um algoritmo, $K_0$ denota o número de partes da partição inicial.
+
+Esta notação é usada na descrição dos métodos comparados, a seguir, e no modelo proposto (Capítulo~\ref{cap:modelo}).
+
+
 
 % =====================================================================
 \section{Modularidade}\label{sec:modularidade}
 % FONTE: rascunho do orientador, Eq. (1); rascunho.tex "Modularity Measure", "Resolution limit".
 A modularidade \cite{newman2004finding, newman2006modularity} mede o quanto uma partição concentra arestas dentro das comunidades, em comparação com o que se esperaria ao acaso. Com a notação da Seção~\ref{sec:preliminares},
 \begin{equation}\label{eq:modularidade}
-Q = \sum_{k=1}^{c} \left[ \frac{m_k}{m} - \left( \frac{\mathrm{vol}_k}{2m} \right)^2 \right],
+Q = \sum_{k=1}^{K} \left[ \frac{m_k}{m} - \left( \frac{\mathrm{vol}_k}{2m} \right)^2 \right],
 \end{equation}
-em que $m_k$ é o número de arestas internas de $C_k$ e $\mathrm{vol}_k$ a soma dos graus de seus vértices. O primeiro termo é a fração das arestas que caem dentro de $C_k$. O segundo é a fração esperada em um grafo aleatório com a mesma sequência de graus, o \emph{modelo de configuração}: nele, cada ponta de aresta se liga a uma ponta escolhida ao acaso, e a probabilidade de que as duas pontas de uma aresta pertençam a $C_k$ é $(\mathrm{vol}_k/2m)^2$. A modularidade é, portanto, o excesso de arestas internas sobre o modelo nulo. A partição com uma única comunidade tem $Q=0$, e valores próximos de $0{,}3$ ou mais costumam indicar estrutura de comunidades \cite{newman2004finding}.
-% TODO: conferir a afirmação "0,3 a 0,7" no artigo antes de manter (Newman e Girvan 2004, Seção V).
+em que $m_k$ é o número de arestas internas de $C_k$ e $\mathrm{vol}_k$ a soma dos graus de seus vértices. O primeiro termo é a fração das arestas que caem dentro de $C_k$. O segundo é a fração esperada em um grafo aleatório com a mesma sequência de graus, o \emph{modelo de configuração}: nele, cada ponta de aresta se liga a uma ponta escolhida ao acaso, e a probabilidade de que as duas pontas de uma aresta pertençam a $C_k$ é $(\mathrm{vol}_k/2m)^2$. A modularidade é, portanto, o excesso de arestas internas sobre o modelo nulo. A partição com uma única comunidade tem $Q=0$, e, em redes com estrutura de comunidades forte, os valores ficam tipicamente entre $0{,}3$ e $0{,}7$; valores maiores são raros \cite{newman2004finding}.
+% FONTE (conferido no artigo, 2026-12-11): Newman e Girvan 2004, Seç. II: "Values approaching Q = 1 [...] indicate strong
+% community structure. In practice, values for such networks typically fall in the range from about 0.3 to 0.7. Higher values are rare."
 
 Maximizar $Q$ é um problema NP-difícil, e por isso os algoritmos que a usam são heurísticas. A modularidade é a função-objetivo mais usada na área \cite{fortunato2010community}, e os seus limites são bem conhecidos. O mais importante para este trabalho é o limite de resolução.
 
 \subsection{Limite de resolução}\label{sec:limite-resolucao}
 % FONTE: rascunho.tex (resumo de Fortunato e Barthélemy); derivação refeita para o anel de cliques.
-\citeonline{fortunato2007resolution} mostraram que a maximização da modularidade pode ser incapaz de separar comunidades pequenas em relação ao tamanho do grafo, mesmo quando elas são inequívocas. O exemplo canônico é o \emph{anel de cliques}: $q$ cliques de $r$ vértices, cada uma ligada às duas vizinhas do anel por uma única aresta. Cada clique tem $l = r(r-1)/2$ arestas internas e volume $2l+2$, e o grafo tem $m = q(l+1)$ arestas. Qualquer definição razoável de comunidade aponta as cliques como comunidades.
+\citeonline{fortunato2007resolution} mostraram que a maximização da modularidade pode ser incapaz de separar comunidades pequenas em relação ao tamanho do grafo, mesmo quando elas são inequívocas. O exemplo canônico é o \emph{anel de cliques}: $q$ cliques $\mathcal{K}_r$, cada uma ligada às duas vizinhas do anel por uma única aresta. Cada clique tem $\lambda = r(r-1)/2$ arestas internas e volume $2\lambda+2$, e o grafo tem $m = q(\lambda+1)$ arestas. Qualquer definição razoável de comunidade aponta as cliques como comunidades.
 
-Considere duas partições: cada clique como uma comunidade, e as cliques agrupadas aos pares. Por~(\ref{eq:modularidade}),
+Considere, para $q$ par, duas partições: cada clique como uma comunidade, e as cliques agrupadas aos pares. Por~(\ref{eq:modularidade}),
 \begin{equation}
-Q_{\text{cliques}} = \frac{l}{l+1} - \frac{1}{q},
+Q_{\text{cliques}} = \frac{\lambda}{\lambda+1} - \frac{1}{q},
 \qquad
-Q_{\text{pares}} = \frac{2l+1}{2(l+1)} - \frac{2}{q},
+Q_{\text{pares}} = \frac{2\lambda+1}{2(\lambda+1)} - \frac{2}{q},
 \end{equation}
 e $Q_{\text{pares}} > Q_{\text{cliques}}$ se, e somente se,
 \begin{equation}\label{eq:limite-anel}
-q > 2(l+1) \quad\Longleftrightarrow\quad l + 1 < \sqrt{m/2}.
+q > 2(\lambda+1) \quad\Longleftrightarrow\quad \lambda + 1 < \sqrt{m/2}.
 \end{equation}
-Basta, portanto, que o anel tenha cliques suficientes para que a modularidade prefira fundi-las aos pares. Com cliques de 5 vértices ($l=10$), isso ocorre a partir de 23 cliques; o grafo F1 deste trabalho, um anel de 24 cliques de 5 vértices, está do lado errado da fronteira. A escala $\sqrt{m/2}$ não é um acidente do exemplo: \citeonline{fortunato2007resolution} mostram que comunidades com número de arestas internas dessa ordem podem não ser resolvidas em geral. A consequência é que a modularidade não é uma medida local: decidir se um grupo de vértices é uma comunidade depende do tamanho do grafo inteiro.
+Basta, portanto, que o anel tenha cliques suficientes para que a modularidade prefira fundi-las aos pares. Com cliques de 5 vértices ($\lambda=10$), a fronteira é $q=22$, em que as duas partições empatam; como a fusão aos pares exige $q$ par, a modularidade passa a preferir os pares a partir de $q=24$. Um anel de 24 cliques de 5 vértices, como os usados no Capítulo~\ref{cap:resultados}, já está do lado errado da fronteira. A escala $\sqrt{m/2}$ não é um acidente do exemplo: \citeonline{fortunato2007resolution} mostram que comunidades com número de arestas internas dessa ordem podem não ser resolvidas em geral. A consequência é que a modularidade não é uma medida local: decidir se um grupo de vértices é uma comunidade depende do tamanho do grafo inteiro.
 
-O limite de resolução motiva duas linhas deste trabalho: a função-objetivo que não depende apenas do termo nulo (Seção~\ref{sec:twins}) e a exigência de triângulo cruzado para fundir comunidades (Seção~\ref{sec:insularidade}). No anel de cliques, as arestas que ligam as cliques não formam triângulos.
+O limite de resolução motiva duas linhas deste trabalho: uma função-objetivo que não depende apenas do termo nulo (Seção~\ref{sec:twins}) e a exigência de um triângulo com vértices nas duas comunidades para fundi-las (Seção~\ref{sec:insularidade}). No anel de cliques, as arestas que ligam as cliques não formam triângulos.
 
 % =====================================================================
 \section{Algoritmos que maximizam a modularidade}\label{sec:algoritmos-modularidade}
@@ -52,7 +79,7 @@ O Louvain \cite{blondel2008fast} é o algoritmo mais usado para maximizar a modu
     \item \textbf{Movimentação local.} Partindo de cada vértice em sua própria comunidade, os vértices são visitados em sequência, e cada um é movido para a comunidade vizinha que dá o maior ganho de modularidade, se esse ganho for positivo. O ganho de mover um vértice é calculado em tempo constante a partir do seu grau, das arestas que ele tem para cada comunidade e do volume das comunidades. A fase se repete até que nenhum movimento melhore $Q$.
     \item \textbf{Agregação.} Cada comunidade vira um supervértice, e as arestas entre comunidades viram arestas ponderadas entre supervértices (as internas viram laços). A primeira fase é então aplicada ao grafo agregado.
 \end{enumerate}
-As iterações continuam até que a agregação não altere mais a partição. Cada passada da primeira fase custa $O(m)$, e os autores relatam comportamento quase linear em grafos esparsos. O resultado depende da ordem de visita dos vértices, de modo que execuções com sementes diferentes podem dar partições diferentes; por isso usamos 10 sementes nos experimentos. Além de herdar o limite de resolução, o Louvain pode produzir comunidades mal conectadas ou mesmo desconexas, o que motivou o Leiden.
+As iterações continuam até que a agregação não altere mais a partição. Cada passada da primeira fase custa $O(m)$, e os autores relatam comportamento quase linear em grafos esparsos. O resultado depende da ordem de visita dos vértices, de modo que execuções com sementes diferentes podem dar partições diferentes; por isso, nos experimentos, ele é executado com 10 sementes (Seção~\ref{sec:protocolo}). Além de herdar o limite de resolução, o Louvain pode produzir comunidades mal conectadas ou mesmo desconexas, o que motivou o Leiden.
 
 \subsection{Leiden}\label{sec:leiden}
 \citeonline{traag2019louvain} mostraram que, no Louvain, um vértice que funcionava como ponte dentro de uma comunidade pode ser movido para outra sem que o restante da comunidade seja reavaliado, deixando-a internamente desconexa. Nos experimentos dos autores, até 25\% das comunidades encontradas pelo Louvain eram mal conectadas e até 16\% eram desconexas. O Leiden acrescenta uma fase entre as duas do Louvain:
@@ -65,9 +92,9 @@ Com o refinamento, o Leiden garante que todas as comunidades sejam conexas e, ao
 
 O Leiden pode otimizar a modularidade (Leiden-Q) ou o \emph{Constant Potts Model} (CPM) \cite{traag2011cpm},
 \begin{equation}\label{eq:cpm}
-H_{\mathrm{CPM}} = \sum_{k=1}^{c}\left[m_k - \gamma\binom{n_k}{2}\right],
+H_{\mathrm{CPM}} = \sum_{k=1}^{K}\left[m_k - \gamma\binom{n_k}{2}\right],
 \end{equation}
-que compara as arestas internas com uma densidade de referência $\gamma$ fixa, e não com o modelo de configuração. Como o termo de referência de cada comunidade só depende dela, o CPM não sofre o limite de resolução no sentido de \citeonline{fortunato2007resolution}: o parâmetro $\gamma$ fixa uma escala que não muda com o tamanho do grafo. Em troca, é preciso escolher $\gamma$, e não há um valor que sirva a todos os grafos. Nos experimentos usamos $\gamma\in\{0{,}01;\,0{,}1;\,1\}$.
+que compara as arestas internas com uma densidade de referência $\gamma$ fixa, e não com o modelo de configuração. Como o termo de referência de cada comunidade só depende dela, o CPM não sofre o limite de resolução no sentido de \citeonline{fortunato2007resolution}: o parâmetro $\gamma$ fixa uma escala que não muda com o tamanho do grafo. Em troca, é preciso escolher $\gamma$, e não há um valor que sirva a todos os grafos. Nos experimentos, $\gamma$ percorre uma grade de $10^{-4}$ a $1$ (Seção~\ref{sec:protocolo}).
 
 % =====================================================================
 \section{Métodos baseados em passeios aleatórios}\label{sec:metodos-passeio}
@@ -75,26 +102,26 @@ Os métodos desta família não separam o problema em particionador e função-o
 
 \subsection{Infomap}\label{sec:infomap}
 % FONTE: rascunho.tex (resumo de Rosvall e Bergstrom 2008).
-O Infomap \cite{rosvall2008maps} trata a detecção de comunidades como um problema de compressão. Um passeio aleatório percorre o grafo, e deseja-se descrever a sua trajetória com o menor número de bits. Um código em dois níveis aproveita a estrutura de comunidades: cada comunidade tem o seu próprio dicionário de nomes de vértices, e um dicionário de índice nomeia as comunidades. Enquanto o passeio permanece dentro de uma comunidade, basta o dicionário local, e nomes curtos podem ser reutilizados em comunidades diferentes; ao sair, gasta-se um código de saída e um nome do índice. O comprimento médio da descrição de um passo, para uma partição $M$ em $c$ módulos, é a \emph{equação do mapa}:
+O Infomap \cite{rosvall2008maps} trata a detecção de comunidades como um problema de compressão. Um passeio aleatório percorre o grafo, e deseja-se descrever a sua trajetória com o menor número de bits. Um código em dois níveis aproveita a estrutura de comunidades: cada comunidade tem o seu próprio dicionário de nomes de vértices, e um dicionário de índice nomeia as comunidades. Enquanto o passeio permanece dentro de uma comunidade, basta o dicionário local, e nomes curtos podem ser reutilizados em comunidades diferentes; ao sair, gasta-se um código de saída e um nome do índice. O comprimento médio da descrição de um passo, para uma partição $M$ em $K$ módulos, é a \emph{equação do mapa}:
 \begin{equation}\label{eq:map-equation}
-L(M) = q_{\curvearrowright}\,H(\mathcal{Q}) + \sum_{i=1}^{c} p^{i}_{\circlearrowright}\,H(\mathcal{P}^{i}),
+L(M) = q_{\curvearrowright}\,H(\mathcal{Q}) + \sum_{i=1}^{K} p^{i}_{\circlearrowright}\,H(\mathcal{P}^{i}),
 \end{equation}
-em que $q_{\curvearrowright}$ é a probabilidade de o passeio trocar de módulo em um passo, $H(\mathcal{Q})$ é a entropia dos nomes dos módulos no índice, $p^{i}_{\circlearrowright}$ é a fração do tempo em que se usa o dicionário do módulo $i$ (incluindo a sua saída) e $H(\mathcal{P}^{i})$ é a entropia desse dicionário. A partição que minimiza $L(M)$ é a que melhor comprime a trajetória. Na prática, $L(M)$ é minimizada por uma heurística de movimentação local e agregação semelhante à do Louvain. O Infomap não tem parâmetro de resolução e lida naturalmente com grafos direcionados e ponderados.
+em que $q_{\curvearrowright}$ é a probabilidade de o passeio trocar de módulo em um passo, $H(\mathcal{Q})$ é a entropia dos nomes dos módulos no índice, $p^{i}_{\circlearrowright}$ é a fração do tempo em que se usa o dicionário do módulo $i$ (incluindo a sua saída) e $H(\mathcal{P}^{i})$ é a entropia desse dicionário. A partição que minimiza $L(M)$ é a que melhor comprime a trajetória. Na prática, $L(M)$ é minimizada por uma heurística de movimentação local e agregação semelhante à do Louvain. O Infomap não tem parâmetro de resolução e lida naturalmente com grafos direcionados e ponderados. Ele também tem um limite de resolução, mas em outra escala: \citeonline{kawamoto2015estimating} mostraram que ele depende do número de arestas entre os módulos, e não do total de arestas do grafo, o que o torna muito menos restritivo que o da modularidade.
 
 \subsection{Walktrap}\label{sec:walktrap}
-O Walktrap \cite{pons2005walktrap} define uma distância entre vértices a partir de passeios aleatórios curtos. Seja $P^{t}_{ij}$ a probabilidade de um passeio de $t$ passos sair de $i$ e chegar a $j$. A distância entre $i$ e $j$ é
+O Walktrap \cite{pons2005walktrap} define uma distância entre vértices a partir de passeios aleatórios curtos. Seja $P^{t_w}_{ij}$ a probabilidade de um passeio de $t_w$ passos sair de $i$ e chegar a $j$. A distância entre $i$ e $j$ é
 \begin{equation}\label{eq:walktrap}
-r_{ij} = \sqrt{\sum_{k\in V}\frac{\left(P^{t}_{ik}-P^{t}_{jk}\right)^2}{d(k)}},
+\delta_{ij} = \sqrt{\sum_{u\in V}\frac{\left(P^{t_w}_{iu}-P^{t_w}_{ju}\right)^2}{d(u)}},
 \end{equation}
-que é pequena quando passeios curtos que saem de $i$ e de $j$ visitam as mesmas regiões. A distância se estende a comunidades, e um algoritmo aglomerativo funde, a cada passo, o par de comunidades vizinhas que menos aumenta a variância das distâncias dentro das comunidades, à maneira do método de Ward. A hierarquia resultante é cortada no nível de maior modularidade. O passeio curto ($t=4$ na implementação usada) torna o método sensível à estrutura local, e a escolha do corte pela modularidade o expõe, em alguma medida, ao limite de resolução.
+que é pequena quando passeios curtos que saem de $i$ e de $j$ visitam as mesmas regiões. A distância se estende a comunidades, e um algoritmo aglomerativo funde, a cada passo, o par de comunidades vizinhas que menos aumenta a variância das distâncias dentro das comunidades, à maneira do método de Ward. A hierarquia resultante é cortada no nível de maior modularidade. O passeio curto ($t_w=4$ na implementação usada) torna o método sensível à estrutura local, e a escolha do corte pela modularidade o expõe, em alguma medida, ao limite de resolução.
 
 % =====================================================================
 \section{Propagação de rótulos}\label{sec:lpa}
-O algoritmo de propagação de rótulos (LPA) de \citeonline{raghavan2007lpa} não otimiza nenhuma função explícita. Cada vértice começa com um rótulo próprio. Em cada iteração, os vértices são visitados em ordem aleatória, e cada um adota o rótulo mais frequente entre os seus vizinhos, com empates desfeitos ao acaso. O processo para quando todo vértice tem um rótulo que é o mais frequente na sua vizinhança, e as comunidades são os grupos de vértices com o mesmo rótulo. Cada iteração custa $O(m)$, e poucas iterações costumam bastar, o que torna o LPA um dos métodos mais rápidos conhecidos. Em troca, o resultado varia muito de uma execução para outra, e em grafos com estrutura de comunidades fraca um único rótulo pode tomar todo o grafo.
+O algoritmo de propagação de rótulos (LPA) de \citeonline{raghavan2007lpa} não otimiza nenhuma função explícita. Cada vértice começa com um rótulo próprio. Em cada iteração, os vértices são visitados em ordem aleatória, e cada um adota o rótulo mais frequente entre os seus vizinhos, com empates desfeitos ao acaso. O processo para quando todo vértice tem um rótulo que é o mais frequente na sua vizinhança, e as comunidades são os grupos de vértices com o mesmo rótulo. Cada iteração custa $O(m)$, e poucas iterações costumam bastar, o que torna o LPA um dos métodos mais rápidos conhecidos. Em troca, o resultado varia muito de uma execução para outra, e em grafos com estrutura de comunidades fraca um único rótulo pode tomar todo o grafo. Por isso, como o Infomap, ele é executado com 10 sementes nos experimentos.
 
 % =====================================================================
 \section{Síntese}\label{sec:sintese-metodos}
-O Quadro~\ref{qua:sintese-metodos} resume os métodos deste capítulo e posiciona o modelo proposto em relação a eles. A coluna ``limite de resolução'' indica se o método está sujeito ao fenômeno descrito na Seção~\ref{sec:limite-resolucao} na forma em que foi usado.
+O Quadro~\ref{qua:sintese-metodos} resume as propriedades práticas dos métodos deste capítulo; o posicionamento do modelo proposto em relação às famílias de métodos está no Quadro~\ref{qua:posicionamento}. A coluna ``limite de resolução'' indica se o método está sujeito ao fenômeno descrito na Seção~\ref{sec:limite-resolucao} na forma em que foi usado.
 
 \begin{quadro}[htb]
 \centering
@@ -107,15 +134,12 @@ CNM & Modularidade, fusões gulosas & Não & Sim & $O(n\log^2 n)$ em grafos espa
 Louvain & Modularidade, movimentação local e agregação & Não & Não & $O(m)$ por passada & Sim \\ \hline
 Leiden-Q & Modularidade, com refinamento & Não & Não & $O(m)$ por passada & Sim \\ \hline
 Leiden-CPM & CPM~(\ref{eq:cpm}) & $\gamma$ & Não & $O(m)$ por passada & Não, mas depende de $\gamma$ \\ \hline
-Infomap & Equação do mapa~(\ref{eq:map-equation}) & Não & Não & quase linear na prática & Em menor grau \\ \hline
-Walktrap & Distância de passeios curtos, corte pela modularidade & $t$ & Sim & $O(mn^2)$ no pior caso & Em parte (corte) \\ \hline
+Infomap & Equação do mapa~(\ref{eq:map-equation}) & Não & Não & quase linear na prática & Em outra escala \cite{kawamoto2015estimating} \\ \hline
+Walktrap & Distância de passeios curtos, corte pela modularidade & $t_w$ & Sim & $O(mn^2)$ no pior caso & Em parte (corte) \\ \hline
 LPA & Rótulo majoritário dos vizinhos & Não & Não & $O(m)$ por iteração & Não se aplica \\ \hline
-Este trabalho & Índice Twins~(\ref{eq:twins}) e insularidade~(\ref{eq:i6}) & Não & Sim & Seção~\ref{sec:complexidade} & Não, quando as ligações entre comunidades não formam triângulo \\ \hline
 \end{tabularx}
 \fonte{Elaborado pelo autor.}
 \end{quadro}
-% TODO conferir antes da versão final:
-%  - custo do Walktrap: O(m n^2) no pior caso e O(n^2 log n) em grafos esparsos (Pons e Latapy 2005, resumo);
-%  - "Em menor grau" para o Infomap: o artigo de Kawamoto e Rosvall (2015) estima o limite de resolução da
-%    map equation; não está no .bib. Ou citar, ou trocar por "Sim, em outra escala".
+% FONTE (conferido, 2026-12-11): custo do Walktrap O(m n^2) no pior caso e O(n^2 log n) na maioria dos grafos reais
+%  (Pons e Latapy 2005, resumo; versão JGAA 2006: O(mnH), com H a altura do dendrograma, H = O(log n) no caso balanceado);
 %  - LPA: "Não se aplica" porque não há função-objetivo.

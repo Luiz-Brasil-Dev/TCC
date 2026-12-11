@@ -3,27 +3,27 @@
 \centering
 \caption{AMI nos anéis de cliques.}\label{tab:aneis}
 \footnotesize
-\begin{tabular}{lrrrrrrrr}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
-Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & Walktrap & LPA & CNM \\
+Grafo & Principal & Var.\ base & Louvain & Leiden & Infomap & Walktrap & LPA & CNM & CPM \\
 \midrule
-AnelST-A1 & \textbf{1{,}000} & 0{,}856 & 0{,}862 & 0{,}862 & 0{,}945 & 0{,}834 & 0{,}963 & 0{,}862 \\
-AnelST-A2 & \textbf{1{,}000} & 0{,}862 & 0{,}791 & 0{,}791 & 0{,}894 & 0{,}938 & 0{,}928 & 0{,}753 \\
-AnelST-A3 & \textbf{1{,}000} & 0{,}911 & 0{,}793 & 0{,}785 & 0{,}805 & 0{,}894 & 0{,}800 & 0{,}601 \\
-AnelST-E1 & \textbf{1{,}000} & 0{,}803 & 0{,}817 & 0{,}817 & 0{,}589 & 0{,}832 & 0{,}981 & 0{,}817 \\
-AnelST-E2 & \textbf{1{,}000} & 0{,}803 & 0{,}847 & 0{,}832 & 0{,}589 & 0{,}752 & \textbf{1{,}000} & 0{,}777 \\
-AnelST-E3 & \textbf{1{,}000} & 0{,}704 & 0{,}752 & 0{,}746 & 0{,}574 & 0{,}771 & 0{,}928 & 0{,}777 \\
-AnelST-E5 & \textbf{1{,}000} & 0{,}704 & 0{,}777 & 0{,}777 & 0{,}447 & 0{,}665 & 0{,}963 & 0{,}635 \\
-AnelST-G-A2 & \textbf{1{,}000} & 0{,}723 & 0{,}710 & 0{,}705 & 0{,}929 & 0{,}722 & 0{,}958 & 0{,}614 \\
-AnelST-G-E6 & \textbf{1{,}000} & 0{,}644 & 0{,}658 & 0{,}650 & 0{,}526 & 0{,}665 & 0{,}961 & 0{,}539 \\
-F1 & \textbf{1{,}000} & 0{,}803 & 0{,}832 & 0{,}803 & 0{,}589 & 0{,}832 & \textbf{1{,}000} & 0{,}803 \\
-F1b & \textbf{0{,}981} & 0{,}784 & 0{,}799 & 0{,}784 & 0{,}574 & 0{,}813 & \textbf{0{,}981} & 0{,}784 \\
-F1d & \textbf{1{,}000} & 0{,}803 & 0{,}832 & 0{,}803 & 0{,}589 & 0{,}832 & 0{,}981 & 0{,}803 \\
-F2 & \textbf{1{,}000} & 0{,}665 & 0{,}715 & 0{,}716 & 0{,}664 & 0{,}826 & \textbf{1{,}000} & 0{,}665 \\
+AnelST-A1 & \textbf{1{,}000} & 0{,}856 & 0{,}862 & 0{,}862 & 0{,}936 & 0{,}834 & 0{,}959 & 0{,}862 & \textbf{1{,}000} \\
+AnelST-A2 & \textbf{1{,}000} & 0{,}862 & 0{,}791 & 0{,}791 & 0{,}890 & 0{,}938 & 0{,}902 & 0{,}753 & \textbf{1{,}000} \\
+AnelST-A3 & \textbf{1{,}000} & 0{,}911 & 0{,}793 & 0{,}785 & 0{,}685 & 0{,}894 & 0{,}580 & 0{,}601 & \textbf{1{,}000} \\
+AnelST-E1 & \textbf{1{,}000} & 0{,}803 & 0{,}817 & 0{,}817 & 0{,}601 & 0{,}832 & 0{,}994 & 0{,}817 & \textbf{1{,}000} \\
+AnelST-E2 & \textbf{1{,}000} & 0{,}803 & 0{,}847 & 0{,}832 & 0{,}601 & 0{,}752 & 0{,}978 & 0{,}777 & \textbf{1{,}000} \\
+AnelST-E3 & \textbf{1{,}000} & 0{,}704 & 0{,}752 & 0{,}746 & 0{,}563 & 0{,}771 & 0{,}959 & 0{,}777 & \textbf{1{,}000} \\
+AnelST-E5 & \textbf{1{,}000} & 0{,}704 & 0{,}777 & 0{,}777 & 0{,}483 & 0{,}665 & 0{,}920 & 0{,}635 & 0{,}970 \\
+AnelST-G-A2 & \textbf{1{,}000} & 0{,}723 & 0{,}710 & 0{,}705 & 0{,}928 & 0{,}722 & 0{,}963 & 0{,}614 & \textbf{1{,}000} \\
+AnelST-G-E6 & \textbf{1{,}000} & 0{,}644 & 0{,}658 & 0{,}650 & 0{,}530 & 0{,}665 & 0{,}952 & 0{,}539 & 0{,}985 \\
+F1 & \textbf{1{,}000} & 0{,}803 & 0{,}832 & 0{,}803 & 0{,}601 & 0{,}832 & 0{,}996 & 0{,}803 & \textbf{1{,}000} \\
+F1b & \textbf{0{,}981} & 0{,}784 & 0{,}799 & 0{,}784 & 0{,}585 & 0{,}813 & 0{,}977 & 0{,}784 & \textbf{0{,}981} \\
+F2 & \textbf{1{,}000} & 0{,}665 & 0{,}715 & 0{,}716 & 0{,}669 & 0{,}826 & 0{,}995 & 0{,}665 & \textbf{1{,}000} \\
 \midrule
-Média & 0{,}999 & 0{,}774 & 0{,}783 & 0{,}775 & 0{,}670 & 0{,}798 & 0{,}957 & 0{,}725 \\
+Média & 0{,}998 & 0{,}772 & 0{,}779 & 0{,}772 & 0{,}673 & 0{,}795 & 0{,}931 & 0{,}719 & 0{,}995 \\
 \bottomrule
 \end{tabular}
-\par\smallskip\parbox{\textwidth}{\footnotesize Principal: insularidade com triângulo cruzado; Var.\ base: forma base da insularidade; ambas com a Etapa 5. Baselines: uma execução.}
+\par\smallskip\parbox{\textwidth}{\footnotesize Principal: insularidade com triângulo cruzado; Var.\ base: forma base da insularidade; ambas com a Etapa 5. Louvain, Leiden, Walktrap e CNM: uma execução; Infomap e LPA: média de 10 sementes. CPM: Leiden com o \emph{Constant Potts Model}, $\gamma=0{,}3$, o valor fixo de maior AMI médio neste conjunto (escolhido com a referência, o que favorece o CPM); média de 10 sementes no AMI e no NMI; ARI de uma execução. Negrito: maior valor da linha.}
 \fonte{Elaborado pelo autor.}
 \end{table}

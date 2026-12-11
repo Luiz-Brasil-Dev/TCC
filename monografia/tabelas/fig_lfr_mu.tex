@@ -1,0 +1,24 @@
+% GERADO por monografia/gerar_tabelas.py — não editar à mão. FONTE: results/eq050_lfr_mu; experiments/ms_lfr_mu.csv
+\begin{figure}[htb]
+\centering
+\caption{AMI médio em função da mistura $\mu$ nos grafos LFR de mil vértices (cinco grafos por valor de $\mu$).}\label{fig:lfr-mu}
+\begin{tikzpicture}
+\begin{axis}[width=0.9\textwidth, height=7cm, xlabel={$\mu$}, ylabel={AMI}, xmin=0.05, xmax=0.85, ymin=-0.02, ymax=1.02, xtick={0.1,0.2,...,0.8}, legend pos=north east, legend style={font=\footnotesize}, /pgf/number format/use comma]
+\addplot[black, very thick, mark=*] coordinates {(0.1,0.9878) (0.2,0.9624) (0.3,0.8546) (0.4,0.5275) (0.5,0.2351) (0.6,0.1159) (0.7,0.0402) (0.8,0.0075)};
+\addlegendentry{Principal}
+\addplot[black, dashed, mark=o] coordinates {(0.1,0.9865) (0.2,0.9556) (0.3,0.8458) (0.4,0.5349) (0.5,0.2219) (0.6,0.1095) (0.7,0.0401) (0.8,0.0062)};
+\addlegendentry{Var.\ base}
+\addplot[gray, mark=square] coordinates {(0.1,0.9970) (0.2,0.9825) (0.3,0.9166) (0.4,0.5595) (0.5,0.1859) (0.6,0.0658) (0.7,0.0267) (0.8,0.0018)};
+\addlegendentry{Louvain}
+\addplot[gray, thick, mark=triangle] coordinates {(0.1,0.9983) (0.2,0.9877) (0.3,0.9442) (0.4,0.5972) (0.5,0.1974) (0.6,0.0695) (0.7,0.0262) (0.8,0.0014)};
+\addlegendentry{Leiden}
+\addplot[gray, dotted, mark=diamond] coordinates {(0.1,0.9995) (0.2,0.9935) (0.3,0.9562) (0.4,0.6030) (0.5,0.0000) (0.6,0.0000) (0.7,0.0000) (0.8,0.0000)};
+\addlegendentry{Infomap}
+\addplot[gray, dashdotted, mark=x] coordinates {(0.1,0.9978) (0.2,0.9856) (0.3,0.8742) (0.4,0.0000) (0.5,0.0000) (0.6,0.0000) (0.7,0.0000) (0.8,0.0000)};
+\addlegendentry{LPA}
+\addplot[gray!60, mark=pentagon] coordinates {(0.1,0.9959) (0.2,0.9851) (0.3,0.9215) (0.4,0.5535) (0.5,0.1733) (0.6,0.0587) (0.7,0.0297) (0.8,0.0001)};
+\addlegendentry{Walktrap}
+\end{axis}
+\end{tikzpicture}
+\fonte{Elaborado pelo autor. Louvain, Leiden, Infomap e LPA: média de 10 sementes em cada grafo.}
+\end{figure}

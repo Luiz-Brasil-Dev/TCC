@@ -7,7 +7,7 @@
 % Redação inicial: 2026-11-27. Pontos marcados com TODO dependem de figura, de número a gerar ou
 % de conferência com o orientador.
 
-Este capítulo descreve o modelo proposto. Partimos de uma definição léxica de comunidade e dela extraímos quatro noções qualitativas, cada uma capturada por um objeto matemático: o triângulo, a integridade, a atratividade e a insularidade. As duas primeiras grandezas numéricas compõem a função-objetivo, o índice Twins; a terceira é um critério de fusão. Em seguida apresentamos a proposta propriamente dita, que é buscar um compromisso entre a função-objetivo e a insularidade, e o particionador que a realiza. O capítulo termina com a convergência, a complexidade e as decisões de projeto que moldaram o método.
+Este capítulo descreve o modelo proposto. Partimos de uma definição léxica de comunidade e dela extraímos quatro noções qualitativas, cada uma capturada por um objeto matemático: o triângulo, a integridade, a atratividade e a insularidade. A integridade e a atratividade compõem a função-objetivo, o índice Twins; a insularidade é um critério de fusão. Em seguida apresentamos a proposta, que é separar a decisão de alocar os vértices, guiada pelo índice, da decisão de fundir comunidades, tomada pela insularidade, e o particionador que a realiza. O capítulo termina com a convergência, a complexidade e as decisões de projeto que moldaram o método.
 
 % =====================================================================
 \section{Uma definição léxica de comunidade}\label{sec:def-lexica}
@@ -21,39 +21,23 @@ Comunidades são grupos coesos de indivíduos notavelmente engajados em torno de
 Diversas noções qualitativas emergem da definição acima: \emph{coesos}, \emph{engajados}, \emph{notavelmente} e \emph{senso comum}. Nas seções seguintes propomos um modo de capturar matematicamente cada uma delas: o senso comum pelo triângulo (Seção~\ref{sec:senso-comum}), a coesão pela integridade (Seção~\ref{sec:integridade}), o engajamento pela atratividade (Seção~\ref{sec:atratividade}) e o caráter notável do engajamento, que distingue uma comunidade das suas vizinhas, pela insularidade (Seção~\ref{sec:insularidade}).
 
 % =====================================================================
-\section{Definições preliminares}\label{sec:preliminares}
-% FONTE: rascunho.tex §"Definições Preliminares" (texto pronto).
-\label{sec:grafo}
-Considera-se um grafo conexo e não direcionado $G=(V,E)$, com $n=|V|$ vértices e $m=|E|$ arestas. Além disso, assume-se que $G$ não possui autolaços, ou seja, $\nexists\, v \in V \mid (v,v) \in E$, nem arestas múltiplas.
-
-A vizinhança aberta, o grau e a vizinhança fechada são considerados em sua forma clássica. A vizinhança aberta do vértice $v \in V$ é
-\begin{equation}\label{eq:viz-aberta}
-    N(v) = \{u \in V \mid (v,u) \in E\}.
-\end{equation}
-O grau de $v$ segue imediatamente de~(\ref{eq:viz-aberta}) e é dado pela cardinalidade de $N(v)$:
-\begin{equation}\label{eq:grau}
-    d(v) = |N(v)|.
-\end{equation}
-A vizinhança fechada de $v$ é a união dos vizinhos de $v$ com o próprio $v$. Seguimos a convenção mais adotada na literatura de Teoria dos Grafos, que substitui os parênteses por colchetes:
-\begin{equation}\label{eq:viz-fechada}
-    N[v] = N(v) \cup \{v\}.
-\end{equation}
-Como não há autolaços, tem-se sempre $|N[v]| = |N(v)| + 1$.
-
-Uma partição $\mathcal{C}=\{C_1,\dots,C_c\}$ divide $V$ em conjuntos disjuntos e não vazios cuja união é $V$. Denotamos por $C_k$ tanto o conjunto de vértices quanto o subgrafo induzido por ele, com $n_k$ vértices, $m_k$ arestas internas e volume $\mathrm{vol}_k=\sum_{v\in C_k} d(v)$, em que o grau é tomado no grafo inteiro. Por $e(C_k,C_j)$ denotamos o número de arestas com um extremo em $C_k$ e outro em $C_j$. Ao longo do texto, $K$ denota o número de comunidades de uma partição (o mesmo que $c$ acima) e $K_0$ o número de comunidades logo após a partição inicial.
+\section{Definições preliminares do modelo}\label{sec:prelim-modelo}
+% A notação geral (grafo, vizinhanças, partição, volumes) passou para a Seção~\ref{sec:preliminares} (cap. 3),
+% para não ser usada antes de definida (revisão de 2026-12-10, DEC-050).
+Além da notação da Seção~\ref{sec:preliminares}, o modelo usa duas construções auxiliares. O particionador parte de uma partição inicial construída por \emph{fecho triangular} (Seção~\ref{sec:particionador}, Etapa~1). O fecho triangular de um vértice $v$ é o conjunto formado por $v$ e pelos vértices de todos os triângulos que contêm $v$. Por exemplo, se $v$ está nos triângulos $\{v,a,b\}$ e $\{v,b,c\}$ e tem ainda um vizinho $d$ fora de qualquer triângulo, o seu fecho é $\{v,a,b,c\}$. A partição inicial escolhe vértices em ordem decrescente de número de triângulos e faz do fecho de cada um, restrito aos vértices ainda não alocados, uma comunidade.
 
 \label{sec:2core}
 % FONTE: DEC-003; docs/algoritmo.md §2-core.
-O $k$-core de um grafo é o maior subgrafo induzido em que todo vértice tem grau pelo menos $k$ \cite{seidman1983network}. Ele pode ser obtido removendo-se iterativamente os vértices de grau menor que $k$ até que nenhum reste. Para $k=2$, a remoção elimina os vértices de grau 1 e, em seguida, as cadeias e árvores penduradas no restante do grafo.
+O 2-core de um grafo é o maior subgrafo induzido em que todo vértice tem grau pelo menos 2, caso particular dos \emph{cores} de \citeonline{seidman1983network}. Ele pode ser obtido removendo-se iterativamente os vértices de grau menor que 2 até que nenhum reste: a remoção elimina os vértices de grau 1 e, em seguida, as cadeias e árvores penduradas no restante do grafo.
 
-Usamos o 2-core para separar o núcleo do grafo de sua periferia. Um vértice fora do 2-core não participa de nenhum triângulo, porque todo vértice de um triângulo tem grau pelo menos 2 dentro dele; logo, não carrega senso comum próprio (Seção~\ref{sec:senso-comum}). Decidir a comunidade desses vértices cedo, quando a partição ainda está se formando, faria com que puxassem comunidades em direções arbitrárias. Por isso eles são retirados das etapas iniciais do particionador e atribuídos apenas no final (Seção~\ref{sec:particionador}).
+Usamos o 2-core para separar o núcleo do grafo de sua periferia. Um vértice fora do 2-core não participa de nenhum triângulo, porque todo vértice de um triângulo tem grau pelo menos 2 dentro dele; logo, não carrega senso comum próprio (Seção~\ref{sec:senso-comum}). Decidir a comunidade desses vértices cedo, quando a partição ainda está se formando, faria com que puxassem comunidades em direções arbitrárias. Por isso eles são retirados das etapas iniciais do particionador e atribuídos apenas no final (Seção~\ref{sec:particionador}). Usamos o 2-core, e não um núcleo mais exigente, como o 3-core ou as $k$-treliças \cite{huang2014querying}, porque o objetivo aqui é só adiar a decisão dos vértices que não podem estar em triângulo; os demais vértices sem triângulo, que estão no 2-core, são tratados pela Etapa 2.
 
 % =====================================================================
 \section{O triângulo como senso comum}\label{sec:senso-comum}
 % FONTE: rascunho.tex §"Senso Comum" (texto pronto, revisado).
-Partimos da premissa de que uma comunidade, para existir, requer a existência de um \emph{senso comum}, sendo o \emph{triângulo} a unidade estrutural mínima a expressá-lo. Em outras palavras, \emph{a estrutura atômica do termo ``comunidade'' corresponde a um triângulo}.
+Partimos da premissa de que uma comunidade, para existir, requer um \emph{senso comum}, sendo o \emph{triângulo} a unidade estrutural mínima a expressá-lo. Em outras palavras, \emph{a estrutura atômica do termo ``comunidade'' corresponde a um triângulo}.
 
-A escolha tem uma leitura direta. Uma aresta isolada expressa uma relação entre dois indivíduos, mas não algo que seja compartilhado por um grupo: uma díade não distingue entre ``$u$ e $v$ se relacionam'' e ``$u$ e $v$ pertencem a algo em comum''. O triângulo é a menor estrutura em que cada membro se relaciona com os demais e em que a relação entre dois deles é testemunhada por um terceiro. O grafo estrela ilustra a diferença: um centro ligado a muitas folhas tem muitas arestas e nenhum triângulo, e nenhum par de folhas compartilha qualquer coisa além do centro. Intuitivamente, quanto mais triângulos uma comunidade contém, mais coesa ela é. Veremos, porém, que um subgrafo completo não é necessariamente a comunidade mais coesa possível para todos os seus vizinhos, pois a força com que um vértice é atraído por uma comunidade depende também das alternativas que ele tem (Seção~\ref{sec:atratividade}).
+A escolha tem uma leitura direta. Uma aresta isolada expressa uma relação entre dois indivíduos, mas não algo que seja compartilhado por um grupo: uma díade não distingue entre ``$u$ e $v$ se relacionam'' e ``$u$ e $v$ pertencem a algo em comum''. O triângulo é a menor estrutura em que cada membro se relaciona com os demais e em que a relação entre dois deles é testemunhada por um terceiro. O grafo estrela ilustra a diferença: um centro ligado a muitas folhas tem muitas arestas e nenhum triângulo, e nenhum par de folhas compartilha qualquer coisa além do centro. Uma estrela, portanto, não é uma comunidade no sentido deste trabalho; o método não a reconhece como tal, mas também não descarta as suas folhas: vértices sem triângulo são anexados à comunidade vizinha que mais aumenta o índice (Etapas 2 e 6 do particionador), como mostram os casos didáticos do Capítulo~\ref{cap:resultados}. Intuitivamente, quanto mais triângulos uma comunidade contém, mais coesa ela é. Veremos, porém, que um subgrafo completo não é necessariamente a comunidade mais coesa possível para todos os seus vizinhos, pois a força com que um vértice é atraído por uma comunidade depende também das alternativas que ele tem (Seção~\ref{sec:atratividade}).
 
 Formalmente, seja $\mathcal{T}(G)$ o conjunto de todos os triângulos de $G$, representados pelos seus vértices:
 \begin{equation}\label{eq:tri}
@@ -61,19 +45,19 @@ Formalmente, seja $\mathcal{T}(G)$ o conjunto de todos os triângulos de $G$, re
 \end{equation}
 Por~(\ref{eq:tri}), $\mathcal{T}(C_k)$ é o conjunto dos triângulos totalmente contidos na comunidade $C_k$. Como os elementos de $\mathcal{T}(\cdot)$ são conjuntos e não tuplas ordenadas, a ordem dos vértices não importa, e $0 \leq |\mathcal{T}(C_k)| \leq \binom{n_k}{3}$, com o máximo atingido pelas cliques.
 
-Consideramos que uma comunidade possui ao menos um triângulo. Aqui está a diferença estrutural entre ``partição'' e ``comunidade'' neste trabalho: partes de uma partição podem não possuir triângulos; comunidades, não. Uma comunidade sempre determina uma parte de uma partição, mas o contrário nem sempre vale. Apesar dessa diferença, e visando a simplicidade, os termos ``partição'' (no sentido de parte) e ``comunidade'' são tratados como sinônimos ao longo do texto, salvo onde explicitamente distinguidos.
+Consideramos que uma comunidade possui ao menos um triângulo. Aqui está a diferença estrutural entre \emph{parte} de uma partição e \emph{comunidade} neste trabalho: uma parte pode não possuir triângulos; uma comunidade, necessariamente, possui. Toda comunidade é uma parte da partição, mas nem toda parte é uma comunidade. Por simplicidade, chamamos de comunidades as partes produzidas pelos algoritmos, inclusive pelos métodos comparados; quando a distinção importar, ela será feita explicitamente.
 
-Duas quantidades derivadas dos triângulos aparecem adiante. Para comunidades distintas $C_c$ e $C_j$, um \emph{triângulo cruzado} é um triângulo com vértices apenas em $C_c \cup C_j$ e com vértices em ambas; denotamos por $T_{\mathrm{cross}}(c,j)$ o seu número. Ele mede o senso comum compartilhado entre as duas comunidades.
+Uma quantidade derivada dos triângulos aparece adiante. Para comunidades distintas $C_i$ e $C_j$, um \emph{triângulo cruzado} é um triângulo com vértices apenas em $C_i \cup C_j$ e com vértices em ambas; denotamos por $T_{\mathrm{cross}}(i,j)$ o seu número. Ele mede o senso comum compartilhado entre as duas comunidades.
 
 % =====================================================================
 \section{Integridade}\label{sec:integridade}
 % FONTES: rascunho do orientador §2.0.1 (densidade); rascunho.tex §Integridade (eficiência global);
 %         docs/variantes.md S1–S3; DEC-006, DEC-028, DEC-035; docs/investigacoes.md INV-001.
-A integridade captura o quanto uma comunidade, avaliada como um todo, é coesa: o quanto seus membros alcançam uns aos outros e concentram suas ligações dentro dela. Ela é agregada pela média ponderada pelo tamanho das comunidades:
+A integridade captura o quanto uma comunidade, avaliada como um todo, é coesa. Na forma adotada, ela mede o quanto os seus membros concentram as suas ligações dentro dela, além do esperado ao acaso; as versões anteriores também mediam o quanto eles alcançam uns aos outros. A integridade $\sigma_k$ de cada comunidade, definida adiante, é agregada pela média ponderada pelo tamanho das comunidades:
 \begin{equation}\label{eq:sigma}
-\sigma = \frac{1}{n}\sum_{k=1}^{c} n_k\,\sigma_k.
+\sigma = \frac{1}{n}\sum_{k=1}^{K} n_k\,\sigma_k.
 \end{equation}
-A forma de $\sigma_k$ passou por três versões ao longo do trabalho. Narramos a evolução porque cada passo corrigiu um defeito concreto da anterior.
+A ponderação por $n_k$ faz de $\sigma$ uma média sobre os vértices, como a atratividade (Seção~\ref{sec:atratividade}): cada vértice recebe a integridade da sua comunidade. Assim, as duas grandezas que compõem o índice Twins são médias sobre o mesmo conjunto e na mesma escala de contagem. A forma de $\sigma_k$ passou por três versões ao longo do trabalho. Narramos a evolução porque cada passo corrigiu um defeito concreto da anterior.
 
 A primeira versão usava a densidade da comunidade,
 \begin{equation}\label{eq:densidade}
@@ -81,19 +65,17 @@ A primeira versão usava a densidade da comunidade,
 \end{equation}
 uma escolha natural, uma vez que comunidades densas tendem a apresentar maior coesão estrutural. A densidade, porém, considera apenas a proporção de arestas internas em relação ao número máximo possível de conexões e desconsidera como essas conexões se distribuem. Duas comunidades com densidades semelhantes podem apresentar capacidades bastante distintas de comunicação entre seus vértices.
 
-Idealmente, os membros de uma comunidade estão próximos entre si, de modo que qualquer vértice alcance os demais por caminhos curtos. A excentricidade dos vértices seria uma alternativa, mas não possui normalização natural e depende do tamanho da comunidade. Por esse motivo, adotou-se a eficiência global de \citeonline{latora2001efficient}, restrita ao subgrafo induzido por cada comunidade. Medidas fundamentadas na eficiência dos caminhos mínimos já foram usadas para capturar aspectos da coesão que não são contemplados por métricas baseadas apenas na densidade de arestas \cite{fortunato2004information, bales2017efficiency}. Seja $l(u,v)$ o comprimento do menor caminho entre $u$ e $v$ dentro de $C_k$. A eficiência global de $C_k$ é
+A segunda versão adotou a eficiência global de \citeonline{latora2001efficient}, restrita ao subgrafo induzido por cada comunidade, que mede se os membros alcançam uns aos outros por caminhos curtos \cite{fortunato2004information, bales2017efficiency}. Seja $l(u,v)$ o comprimento do menor caminho entre $u$ e $v$ dentro de $C_k$. A eficiência global de $C_k$ é
 \begin{equation}\label{eq:eficiencia}
-E_k =
+\varepsilon_k =
 \begin{cases}
 0, & \text{se } n_k = 1, \\[6pt]
 \displaystyle\frac{1}{n_k(n_k-1)}\sum_{\substack{u,v \in C_k \\ u \neq v}}\frac{1}{l(u,v)}, & \text{caso contrário},
 \end{cases}
 \end{equation}
-com $1/l(u,v)=0$ quando não há caminho entre $u$ e $v$ dentro da comunidade. Por construção, $0 \leq E_k \leq 1$, e $E_k = 1$ se, e somente se, a comunidade é uma clique. A eficiência recompensa comunidades compactas e penaliza naturalmente estruturas alongadas ou desconexas.
+com $1/l(u,v)=0$ quando não há caminho entre $u$ e $v$ dentro da comunidade. Por construção, $0 \leq \varepsilon_k \leq 1$, e, para $n_k\geq 2$, $\varepsilon_k = 1$ se, e somente se, a comunidade é uma clique. A eficiência, porém, exige uma busca em largura a partir de cada vértice da comunidade sempre que um vértice entra ou sai, e esse custo levou o trabalho a voltar a uma integridade baseada apenas em contagens de arestas, primeiro à densidade e depois à forma descrita a seguir.
 
-A eficiência tem um custo: exige uma busca em largura a partir de cada vértice da comunidade, e precisa ser recalculada sempre que um vértice entra ou sai. Esse custo levou o trabalho a voltar a uma integridade baseada apenas em contagens de arestas, primeiro a densidade e depois a forma descrita a seguir.
-
-Densidade e eficiência têm um defeito em comum, que apareceu ao levar o método a grafos reais com milhares de vértices: ambas \emph{caem com o tamanho da comunidade}. Uma comunidade de dez vértices pode ter densidade próxima de 1; uma de mil, com o mesmo grau médio, terá densidade próxima de 0. Uma integridade com essa propriedade premia a fragmentação. Medimos esse efeito diretamente: nos grafos reais com rótulos de referência, o índice Twins calculado com a densidade foi de 3 a 27 vezes maior na partição fragmentada produzida pelo método do que na partição de referência. O otimizador estava fazendo o que lhe era pedido; o objetivo é que pedia a coisa errada.
+Densidade e eficiência têm um defeito em comum, que apareceu ao levar o método a grafos reais com milhares de vértices: ambas \emph{caem com o tamanho da comunidade}. Uma comunidade de dez vértices pode ter densidade próxima de 1; uma de mil, com o mesmo grau médio, terá densidade próxima de 0. Uma integridade com essa propriedade premia a fragmentação. Medimos esse efeito diretamente: nos grafos reais com rótulos de referência, o índice Twins calculado com a densidade foi de 3 a 27 vezes maior na partição fragmentada produzida pelo método do que na partição de referência. O defeito, portanto, estava na função-objetivo, e não no otimizador.
 % FONTE: docs/investigacoes.md INV-001, Pergunta 1: razões twins(nosso)/twins(GT) de 2,9 (LastFMAsia)
 %        a 26,7 (CoauthorCS); Cora 12,5; PubMed 25,7; AmazonPhoto 6,2.
 
@@ -126,9 +108,9 @@ T\subseteq C_k
 }}
 \left|T\cap N[v]\right|.
 \end{equation}
-São considerados tanto os triângulos já totalmente contidos em $C_k$ quanto os triângulos que contêm $v$ e cujos demais vértices pertencem a $C_k$; estes últimos representam um senso comum que ficaria totalmente contido em $C_k$ caso $v$ integrasse a comunidade. Sem eles, um vértice de fora nunca enxergaria a comunidade em que formaria triângulos.
+São considerados tanto os triângulos já totalmente contidos em $C_k$ quanto os triângulos que contêm $v$ e cujos demais vértices pertencem a $C_k$; estes últimos representam um senso comum que ficaria totalmente contido em $C_k$ caso $v$ integrasse a comunidade. Sem eles, um vértice de fora só enxergaria a comunidade pelos triângulos internos a que está ligado, e não pelos que ele próprio completaria. A versão sem esse segundo caso empatou com a adotada nos testes (Apêndice~\ref{ap:b}); mantivemos a forma~(\ref{eq:ativismo}) por ser a que traduz a definição: um vértice participa do senso comum de uma comunidade também pelos triângulos que formaria com ela.
 
-A contribuição de cada triângulo é a quantidade de seus vértices em $N[v]$, um valor entre $0$ e $3$. Um triângulo totalmente contido em $C_k$ contribui com $0$, $1$, $2$ ou $3$ conforme $v$ se ligue a nenhum, um, dois ou três de seus vértices (ou seja, a ele próprio). Um triângulo que contém $v$ contribui sempre com $3$, pois $v \in N[v]$ e os outros dois vértices são vizinhos de $v$. O ativismo, portanto, não mede apenas os triângulos de que $v$ participa, mas também o quanto $v$ está ligado ao restante do senso comum da comunidade.
+A contribuição de cada triângulo é a quantidade de seus vértices em $N[v]$, um valor entre $0$ e $3$. Um triângulo que contém $v$ contribui sempre com $3$, pois $v \in N[v]$ e os outros dois vértices são vizinhos de $v$. Um triângulo totalmente contido em $C_k$ que não contém $v$ contribui com o número de seus vértices adjacentes a $v$: $0$, $1$, $2$ ou $3$. O ativismo, portanto, não mede apenas os triângulos de que $v$ participa, mas também o quanto $v$ está ligado ao restante do senso comum da comunidade. Essa escolha tem uma consequência que a Seção~\ref{sec:twins-avaliacao} examina: uma única aresta de $v$ para uma comunidade vizinha já lhe dá ativismo positivo nela.
 % NOTA: o rascunho.tex dizia "2 se v não pertence a C_k"; isso NÃO segue da definição (dá 3).
 % FONTE da correção: docs/variantes.md §A3.
 
@@ -156,9 +138,9 @@ A \gls{atratividade} da comunidade $C_k$ é a média do engajamento de seus vér
 \begin{equation}\label{eq:tau}
 \tau_k = \frac{1}{n_k}\sum_{v\in C_k}\eta_{v,k},
 \qquad
-\tau = \frac{1}{n}\sum_{k=1}^{c} n_k\,\tau_k = \frac{1}{n}\sum_{v\in V}\eta_{v,c(v)},
+\tau = \frac{1}{n}\sum_{k=1}^{K} n_k\,\tau_k = \frac{1}{n}\sum_{v\in V}\eta_{v,c(v)},
 \end{equation}
-em que $c(v)$ é a comunidade de $v$. Como $0 \leq \eta_{v,k} \leq 1$, segue que $0 \leq \tau_k \leq 1$ e $0 \leq \tau \leq 1$.
+em que $c(v)$ é o índice da comunidade de $v$. Como $0 \leq \eta_{v,k} \leq 1$, segue que $0 \leq \tau_k \leq 1$ e $0 \leq \tau \leq 1$.
 
 Uma consequência da definição merece destaque: mover um vértice altera o engajamento de outros vértices. Quando $v$ sai de $C_k$, os triângulos de $C_k$ que o continham deixam de ser internos, e o ativismo de todos os vizinhos de $v$ em $C_k$ muda; o mesmo ocorre na comunidade de destino. O efeito sobre $\tau$ de um movimento é, portanto, a soma de um termo próprio (o engajamento de $v$) com um termo coletivo (o engajamento dos vértices que enxergam os triângulos afetados). Isso torna a avaliação de um movimento mais cara do que na modularidade (Seção~\ref{sec:complexidade}), mas é também o que permite à atratividade perceber que um vértice pertence a um grupo mesmo quando ele, sozinho, ganharia pouco ao se mudar.
 % TODO: exemplo numérico do efeito colateral (Karate, vértice 2: Delta tau ~ +0,019 pela queda da
@@ -206,15 +188,17 @@ A ação conjunta da integridade e da atratividade dá origem ao índice Twins. 
 \begin{equation}\label{eq:twins}
 \Omega = \sigma\,\tau.
 \end{equation}
+O nome vem dessa simetria: a integridade e a atratividade são gêmeas, com o mesmo peso na qualidade da partição, ainda que às vezes discordem entre si, como na Tabela~\ref{tab:tradeoff}.
+% FONTE do nome: explicação do autor (2026-12-10).
 
-O produto exige que as duas grandezas sejam altas ao mesmo tempo: uma partição muito coesa e pouco atrativa, ou o contrário, tem índice baixo. As propriedades a seguir decorrem diretamente das definições.
+O produto exige que as duas grandezas sejam altas ao mesmo tempo: uma partição muito coesa e pouco atrativa, ou o contrário, tem índice baixo. Ele tem ainda uma vantagem sobre uma soma ponderada: quando $\sigma>0$, a variação relativa do produto é a soma das variações relativas, $\Delta\Omega/\Omega \approx \Delta\sigma/\sigma + \Delta\tau/\tau$, de modo que a escala de cada grandeza não importa, e não é preciso escolher pesos. Isso é relevante porque as duas têm escalas muito diferentes: nos exemplos da Tabela~\ref{tab:tradeoff}, $\sigma$ fica abaixo de $0{,}2$ e $\tau$, acima de $0{,}8$. As propriedades a seguir decorrem diretamente das definições.
 \begin{itemize}
-    \item \textbf{Limites.} Como $0 \leq \tau \leq 1$ e cada $\sigma_k < 1$, tem-se $\Omega < 1$. A integridade pode ser negativa em partições piores que o acaso, e nesse caso $\Omega \leq 0$.
+    \item \textbf{Limites.} Como $0 \leq \tau \leq 1$ e cada $\sigma_k < 1$, tem-se $\Omega < 1$. A integridade pode ser negativa em partições piores que o acaso, e nesse caso $\Omega \leq 0$; aí, maximizar o produto favoreceria uma atratividade menor. Esse regime não ocorre na prática: a partição inicial por fecho triangular já tem $\sigma>0$, e em todas as partições finais relatadas no Capítulo~\ref{cap:resultados} tem-se $\sigma \geq 0$.
     \item \textbf{Partições triviais.} A partição com uma única comunidade tem $\sigma = 0$ e, portanto, $\Omega = 0$. A partição em vértices isolados não tem triângulos internos, logo todo $t_{v,c(v)}=0$, $\tau = 0$ e $\Omega = 0$. Nenhuma das duas é recompensada.
     \item \textbf{Comunidades sem triângulos.} Uma parte sem triângulos internos tem $t_{v,k}=0$ para todos os seus vértices e contribui com zero para $\tau$. Assim, o índice penaliza diretamente as partes que não são comunidades no sentido da Seção~\ref{sec:senso-comum}.
 \end{itemize}
 
-O particionador só aceita uma mudança que aumente $\Omega$ estritamente; entre candidatos com o mesmo valor, vence a comunidade de menor índice. Com isso, o método é determinístico: a mesma entrada produz sempre a mesma partição, o que dispensa repetições com sementes diferentes e permite comparar versões do código bit a bit.
+O particionador só aceita uma mudança que aumente $\Omega$ estritamente; entre candidatos com o mesmo valor, vence a comunidade de menor rótulo. Com isso, o método é determinístico: a mesma entrada produz sempre a mesma partição, o que permite comparar versões do código bit a bit. Determinismo, porém, não é independência da entrada: os desempates e as ordens de visita dependem da numeração dos vértices, e a Seção~\ref{sec:permutacoes} mede essa sensibilidade.
 
 % =====================================================================
 \section{Insularidade}\label{sec:insularidade}
@@ -222,32 +206,32 @@ O particionador só aceita uma mudança que aumente $\Omega$ estritamente; entre
 %         reescrito aqui); docs/variantes.md I1–I6; DEC-008, DEC-037; INV-002.
 Integridade e atratividade avaliam a qualidade de uma partição assumindo que as comunidades já estão definidas. Resta um problema: decidir quando duas comunidades vizinhas devem ser consideradas entidades independentes e quando uma delas é apenas uma extensão estrutural da outra. Para isso introduzimos a \gls{insularidade}, que captura a noção de \emph{notavelmente} da definição léxica: o engajamento em torno do senso comum deve se destacar do que a comunidade compartilha com as vizinhas.
 
-Diferentemente das grandezas anteriores, a insularidade atua sobre pares de comunidades adjacentes e não é um termo da função-objetivo: é um critério de fusão. Duas comunidades vizinhas são insulares entre si quando nada indica que formem uma só; quando há essa indicação, elas são fundidas.
+Diferentemente das grandezas anteriores, a insularidade atua sobre pares de comunidades adjacentes e não é um termo da função-objetivo: é uma propriedade de pares, testada por um \emph{critério de fusão}. Duas comunidades vizinhas são \emph{insulares} entre si quando não satisfazem o critério, isto é, quando nada indica que formem uma só; quando o satisfazem, deixam de ser insulares e são fundidas. Ao longo do texto, ``critério de insularidade'' designa esse teste, e ``fusões'' as que ele aceita.
 
-Sejam $C_c$ e $C_j$ comunidades vizinhas. Na forma base, a fusão é aceita quando o ganho
+Sejam $C_i$ e $C_j$ comunidades vizinhas. Na forma base, a fusão é aceita quando o ganho
 \begin{equation}\label{eq:i4}
-g(c,j) = 2m\,e(C_c,C_j) - \mathrm{vol}_c\,\mathrm{vol}_j
+g(i,j) = 2m\,e(C_i,C_j) - \mathrm{vol}_i\,\mathrm{vol}_j
 \end{equation}
 é estritamente positivo, isto é, quando as duas comunidades estão mais ligadas do que o esperado ao acaso no modelo de configuração. Na forma adotada neste trabalho, exige-se adicionalmente evidência de senso comum compartilhado: ao menos um triângulo cruzado,
 \begin{equation}\label{eq:i6}
-g(c,j) > 0 \quad\text{e}\quad T_{\mathrm{cross}}(c,j) > 0.
+g(i,j) > 0 \quad\text{e}\quad T_{\mathrm{cross}}(i,j) > 0.
 \end{equation}
-As comunidades são percorridas da menor para a maior, e cada uma é fundida com o vizinho que satisfaz~(\ref{eq:i6}) com o maior ganho $g$. As fusões são aplicadas em sequência, com as contagens atualizadas após cada uma.
+Exigimos um único triângulo cruzado, a menor evidência possível de senso comum compartilhado; limiares maiores, ou proporcionais ao tamanho das comunidades, não foram testados e ficam como trabalho futuro. As comunidades são percorridas da menor para a maior, e cada uma é fundida com o vizinho que satisfaz~(\ref{eq:i6}) com o maior ganho $g$. A ordem dá prioridade às comunidades pequenas, que são as mais prováveis de ser fragmentos da partição inicial, e a escolha do maior ganho funde cada uma com a vizinha a que está mais ligada além do acaso. As fusões são aplicadas em sequência, com as contagens atualizadas após cada uma, até que nenhum par satisfaça o critério.
 
 Essa forma é o resultado de várias tentativas. A primeira comparava as arestas internas de uma comunidade com as arestas que a ligam a cada vizinha. As versões seguintes trocaram arestas por triângulos e chegaram a três critérios que comparam contagens absolutas: triângulos internos da comunidade menor contra triângulos cruzados, arestas internas contra arestas de corte, e triângulos internos contra arestas de corte que tocam triângulos. Todos falharam do mesmo modo nos grafos reais grandes. Uma comunidade pequena e densa, como as produzidas pelo fecho triangular da partição inicial, sempre tem mais estrutura interna do que ligação com uma vizinha específica, e por isso nunca era fundida. No ponto em que a fusão parava, de 18\% a 72\% dos pares vizinhos ainda aumentariam a integridade se fossem fundidos, e o número de comunidades ficava na casa das centenas.
 % FONTE: docs/investigacoes.md INV-002, Pergunta 2 (pares vizinhos que aumentariam sigma_S3: 118/320 = 37% no
 % Cora; 68/222 = 31% no LastFMAsia; 1.112/2.238 = 50% no PubMed; 4.043/6.890 = 59% no CoauthorCS...);
 % o intervalo 18%–72% está na Conclusão 2 do mesmo documento. Histórico detalhado em docs/variantes.md I1–I3.
 
-O ganho~(\ref{eq:i4}) resolve isso porque leva em conta o tamanho das comunidades: ele compara a ligação observada com a esperada. Também aqui é preciso ser explícito sobre a relação com a modularidade. A variação de $Q$ ao fundir $C_c$ e $C_j$ é
+O ganho~(\ref{eq:i4}) resolve isso porque leva em conta o tamanho das comunidades: ele compara a ligação observada com a esperada. É preciso, porém, ser explícito sobre a relação com a modularidade. A variação de $Q$ ao fundir $C_i$ e $C_j$ é
 \begin{equation}\label{eq:delta-q}
-\Delta Q(c,j) = \frac{e(C_c,C_j)}{m} - \frac{2\,\mathrm{vol}_c\,\mathrm{vol}_j}{(2m)^2} = \frac{g(c,j)}{2m^2},
+\Delta Q(i,j) = \frac{e(C_i,C_j)}{m} - \frac{2\,\mathrm{vol}_i\,\mathrm{vol}_j}{(2m)^2} = \frac{g(i,j)}{2m^2},
 \end{equation}
-de modo que $g(c,j)>0$ se, e somente se, a fusão aumenta a modularidade. A forma base é, portanto, o teste de fusão que um algoritmo aglomerativo de modularidade usaria, e herda o seu limite de resolução \cite{fortunato2007resolution}: em um anel de cliques pequenas, a aresta que liga duas cliques vizinhas já excede a ligação esperada, e o teste funde as cliques aos pares.
+de modo que $g(i,j)>0$ se, e somente se, a fusão aumenta a modularidade. A forma base é, portanto, o teste de fusão que um algoritmo aglomerativo de modularidade usaria, e herda o seu limite de resolução \cite{fortunato2007resolution}: em um anel com cliques suficientes, na condição~(\ref{eq:limite-anel}), a aresta que liga duas cliques vizinhas já excede a ligação esperada, e o teste funde as cliques aos pares.
 
 O triângulo cruzado de~(\ref{eq:i6}) é a contribuição do modelo a esse teste. Duas cliques de um anel se ligam por uma aresta solta, que não forma triângulo com nenhuma das duas; não há senso comum compartilhado, e a fusão é recusada.
 
-A insularidade tem, portanto, dois papéis. O primeiro é \emph{não fundir sem evidência}: o triângulo cruzado impede que o critério de fusão reintroduza o viés do termo nulo. O segundo, e mais frequente, é \emph{fundir}: a partição inicial por fecho triangular produz muitas comunidades pequenas, e é a insularidade que reúne as que compartilham senso comum. Sem ela, o AMI médio nos sete grafos reais cai de 0,496 para 0,413, e o número de comunidades chega a 1.396 em um deles (Seção~\ref{sec:ablacoes}).
+A insularidade tem, portanto, dois papéis. O primeiro é \emph{não fundir sem evidência}: o triângulo cruzado impede que o critério de fusão reintroduza o viés do termo nulo. O segundo, e mais frequente, é \emph{fundir}: a partição inicial por fecho triangular produz muitas comunidades pequenas, e é a insularidade que reúne as que compartilham senso comum. Sem as fusões, o AMI médio nos sete grafos reais cai de 0,496 para 0,413, e o número de comunidades chega a 1.396 em um deles (Seção~\ref{sec:ablacoes}).
 % FONTE: DEC-044, rodadas abl_sem_insularidade_reais e esc_reais_r1 (0,413 x 0,496; CoauthorPhysics K = 1.396).
 
 A proteção tem um alcance preciso, que deixamos claro: ela vale quando as comunidades verdadeiras se ligam por arestas que não formam triângulos. Se as ligações entre duas comunidades formarem triângulos, a forma adotada volta a se comportar como o teste de modularidade. O preço da exigência aparece nos grafos reais, onde comunidades legitimamente ligadas sem triângulo cruzado também deixam de ser fundidas e o número de comunidades sobe (Capítulo~\ref{cap:resultados}).
@@ -257,24 +241,23 @@ A proteção tem um alcance preciso, que deixamos claro: ela vale quando as comu
 % PEDIDO DO AUTOR: evidenciar a quebra de paradigma.
 Os métodos descritos no Capítulo~\ref{cap:metodos} seguem, em sua maioria, um mesmo paradigma: escolhe-se uma função-objetivo, como a modularidade ou a equação do mapa, e um particionador procura a partição que a maximiza. Toda decisão do particionador, seja mover um vértice, fundir duas comunidades ou dividir uma, é tomada pelo mesmo critério.
 
-A proposta deste trabalho rompe com esse paradigma. \emph{Não buscamos apenas maximizar uma função-objetivo: buscamos maximizar o compromisso entre a função-objetivo, o índice Twins, e a insularidade.} As duas grandezas têm papéis distintos e não intercambiáveis:
+A proposta deste trabalho se afasta desse paradigma. \emph{Não pedimos a uma única função-objetivo que decida tudo: o índice Twins decide a alocação dos vértices, e o critério de insularidade decide as fusões.} Os dois critérios têm papéis distintos e não intercambiáveis:
 \begin{itemize}
     \item o \textbf{índice Twins} decide onde cada vértice fica: a alocação dos vértices sem comunidade, os movimentos de borda e a divisão de comunidades;
     \item a \textbf{insularidade} decide quando duas comunidades deixam de ser distintas: as fusões.
 \end{itemize}
 
 A divisão de papéis não é estética. Testamos a alternativa de deixar o índice Twins decidir também as fusões, aceitando a fusão de uma comunidade inteira com uma vizinha sempre que o índice melhorasse, e o resultado piorou nos anéis de cliques: o próprio índice, avaliado em partições prontas, prefere fundir comunidades pequenas, o que a Seção~\ref{sec:twins-avaliacao} discute.
-% FONTE: docs/investigacoes.md INV-006 (R2, tabela "4 anéis de cliques", P1A3I6S3: 0,995 -> 0,818); DEC-040.
-Uma função-objetivo única, por mais qualitativa que seja, tende a herdar os vieses do seu termo nulo. Separar a decisão de fundir permite exigir dela uma evidência diferente, o senso comum compartilhado, que a função-objetivo não precisa nem consegue expressar. Nos casos em que a partição já está correta, essa exigência se traduz em não fundir; nos casos em que ela está fragmentada, em fundir apenas o que compartilha senso comum.
+% FONTE: docs/investigacoes.md INV-006 (R2); results/r2_base43 (P1A3I6S3, F1/F1b/F2: 0,994 -> 0,823, sem o F1d); DEC-040.
+Uma função-objetivo única que compare as comunidades com um modelo nulo global, por mais qualitativa que seja, tende a herdar os vieses desse termo nulo. Separar a decisão de fundir permite exigir dela uma evidência diferente, o senso comum compartilhado, que a função-objetivo não precisa nem consegue expressar. Nos casos em que a partição já está correta, essa exigência se traduz em não fundir; nos casos em que ela está fragmentada, em fundir apenas o que compartilha senso comum.
 
-Sob essa ótica, uma comunidade é um grupo de vértices que maximiza localmente o equilíbrio entre integridade e atratividade e que é insular em relação às suas vizinhas. O particionador da próxima seção é a realização algorítmica dessa definição.
+Sob essa ótica, a partição procurada é aquela em que nenhum vértice melhora o índice ao mudar de comunidade e em que todas as comunidades vizinhas são insulares entre si; a Seção~\ref{sec:enunciado} formaliza esse equilíbrio, e o particionador da próxima seção o busca.
 
 % =====================================================================
 \section{O particionador}\label{sec:particionador}
 % FONTES: docs/algoritmo.md; partitioner.c; docs/pseudocodigo_particionador.tex (DEFASADO: assume S1
 %         e tau em O(nK) — o Apêndice A deve ser refeito a partir de docs/algoritmo.md).
-% TODO: figura com o fluxograma (docs/algoritmo.md, "Visão geral").
-O particionador é organizado em sete etapas, numeradas de 0 a 6 na ordem em que são executadas. A Figura~\ref{fig:fluxograma} resume o fluxo. O índice Twins guia as Etapas 2, 3, 5 e 6; a insularidade guia a Etapa 4.
+O particionador é organizado em sete etapas, numeradas de 0 a 6 na ordem em que são executadas. A Figura~\ref{fig:fluxograma} resume o fluxo. O índice Twins guia as Etapas 2, 3, 5 e 6; o critério de insularidade guia a Etapa 4. A Etapa 5 usa também o ganho~(\ref{eq:i4}), mas só para agrupar fragmentos dentro de uma comunidade, nunca para fundir comunidades.
 
 \begin{figure}[htb]
     \centering
@@ -289,7 +272,7 @@ O grafo é lido como uma lista de arestas; laços e arestas repetidas são desca
 \subsection{Etapa 1: partição inicial por fecho triangular}
 A partição inicial é construída de forma gulosa a partir dos triângulos:
 \begin{enumerate}
-    \item escolhe-se como semente o vértice ainda disponível que participa de mais triângulos (empate: menor índice);
+    \item escolhe-se como semente o vértice ainda disponível que participa de mais triângulos (empate: menor rótulo);
     \item a semente e todos os pares de vizinhos disponíveis que formam triângulo com ela constituem o seu \emph{fecho triangular}, que vira uma nova comunidade;
     \item os vértices do fecho deixam de estar disponíveis, e a contagem de triângulos dos vértices restantes é atualizada, descontando os triângulos destruídos;
     \item repete-se enquanto houver vértice disponível em algum triângulo.
@@ -299,20 +282,20 @@ Cada comunidade inicial é, portanto, uma semente com o seu senso comum imediato
 % Football a conferir antes de citar (0,894 -> 0,909 segundo as notas; não estão em docs/).
 
 \subsection{Etapa 2: atribuição dos órfãos}
-Cada órfão é colocado na comunidade que maximiza o índice Twins. As candidatas são as comunidades de seus vizinhos já rotulados, ou todas as comunidades se ele não tiver nenhum. A ordem de processamento importa, porque cada atribuição muda o que os vizinhos ainda pendentes enxergam. Adotamos uma ordem por \emph{fronteira dinâmica}: processa-se primeiro o órfão com menos vizinhos ainda sem rótulo; em caso de empate, o com mais vizinhos já rotulados; e, persistindo o empate, o de menor índice. Após cada atribuição, os contadores dos vizinhos pendentes são atualizados. Assim, a fronteira do que já está rotulado avança de fora para dentro, e cada órfão é decidido com o máximo de informação disponível.
+Cada órfão é colocado na comunidade que maximiza o índice Twins. As candidatas são as comunidades de seus vizinhos já rotulados, ou todas as comunidades se ele não tiver nenhum. A ordem de processamento importa, porque cada atribuição muda o que os vizinhos ainda pendentes enxergam. Adotamos uma ordem por \emph{fronteira dinâmica}: processa-se primeiro o órfão com menos vizinhos ainda sem comunidade; em caso de empate, o com mais vizinhos já atribuídos; e, persistindo o empate, o de menor rótulo. Após cada atribuição, os contadores dos vizinhos pendentes são atualizados. Assim, a fronteira do que já está rotulado avança de fora para dentro, e cada órfão é decidido com o máximo de informação disponível.
 
-\subsection{Etapas 3 e 4: refino de borda e fusão por insularidade}
+\subsection{Etapas 3 e 4: migração de borda e fusões}
 As Etapas 3 e 4 formam um ciclo. Na Etapa 3, cada vértice de borda, isto é, com algum vizinho em outra comunidade, testa as comunidades dos seus vizinhos e migra para a que der o maior índice Twins, desde que estritamente maior que o atual. Para não reavaliar o grafo inteiro a cada volta, só são candidatos os vértices que tocam uma comunidade \emph{afetada}: na primeira volta, todas; depois de uma Etapa 4, as que absorveram outras. Uma migração torna afetada a comunidade de origem, e a varredura se repete até não haver migração.
 
-Na Etapa 4, aplicam-se as fusões pela insularidade (Seção~\ref{sec:insularidade}). O ciclo termina quando uma volta não tem migração nem fusão. Há limites de segurança de 512 voltas do ciclo e de $4n$ varreduras por Etapa 3, mas eles não determinam a terminação, como mostra a Seção~\ref{sec:convergencia}.
+Na Etapa 4, aplicam-se as fusões aceitas pelo critério de insularidade (Seção~\ref{sec:insularidade}). O ciclo termina quando uma volta não tem migração nem fusão. Há limites de segurança de 512 voltas do ciclo e de $4n$ varreduras por Etapa 3, mas eles não determinam a terminação, como mostra a Seção~\ref{sec:convergencia}.
 
 \subsection{Etapa 5: refino por Twins}
 % FONTE: DEC-040; INV-006; docs/algoritmo.md §Etapa 6.
 As Etapas 3 e 4 têm uma limitação comum: nenhuma delas desfaz uma fusão. A Etapa 3 move um vértice por vez, e um vértice de um bloco coeso que sai sozinho perde os seus triângulos, o que piora o índice e faz o movimento ser recusado. A Etapa 4 só funde. A Etapa 5 acrescenta a operação que falta, inspirada na fase de refinamento do Leiden \cite{traag2019louvain}, mas com o índice Twins como critério de aceitação.
 
-Em cada passagem, cada comunidade $C$ com pelo menos quatro vértices é decomposta em subcomunidades: aplica-se o fecho triangular da Etapa 1 ao subgrafo induzido por $C$, e os fragmentos resultantes são aglomerados pelo ganho~(\ref{eq:i4}) calculado dentro de $C$. Para cada subcomunidade $S$ com pelo menos dois vértices, testa-se mover $S$ inteira para uma comunidade nova ou para cada comunidade vizinha; testa-se também a divisão completa de $C$. Aplica-se o teste de maior índice Twins, se este for estritamente maior que o atual, seguido de uma Etapa 3 sobre as comunidades afetadas. A etapa termina quando uma passagem não aplica nada, com um limite de 32 passagens.
+Em cada passagem, cada comunidade $C$ com pelo menos quatro vértices é decomposta em subcomunidades (com menos de quatro, não há duas subcomunidades de pelo menos dois vértices, e só blocos desse tamanho são movidos): aplica-se o fecho triangular da Etapa 1 ao subgrafo induzido por $C$, e os fragmentos resultantes são aglomerados pelo ganho~(\ref{eq:i4}) calculado dentro de $C$. Para cada subcomunidade $S$ com pelo menos dois vértices (um vértice isolado já é testado pela Etapa 3), testa-se mover $S$ inteira para uma comunidade nova ou para cada comunidade vizinha; testa-se também a divisão completa de $C$. Aplica-se o teste de maior índice Twins, se este for estritamente maior que o atual, seguido de uma Etapa 3 sobre as comunidades afetadas. A etapa termina quando uma passagem não aplica nada, com um limite de 32 passagens.
 
-A maior subcomunidade de $C$ permanece sempre em $C$, de modo que a Etapa 5 nunca funde comunidades inteiras. Essa restrição é o que preserva a divisão de papéis da Seção~\ref{sec:proposta}: as fusões continuam sendo decididas apenas pela insularidade.
+A maior subcomunidade de $C$ permanece sempre em $C$, de modo que a Etapa 5 nunca funde comunidades inteiras. Essa restrição é o que preserva a divisão de papéis da Seção~\ref{sec:proposta}: as fusões continuam sendo decididas apenas pelo critério de insularidade. O limite de 32 passagens é uma salvaguarda que não foi atingido em nenhum dos grafos testados.
 
 \subsection{Etapa 6: vértices fora do 2-core}
 Por fim, os vértices fora do 2-core são atribuídos com a mesma regra da Etapa 2: ordem por fronteira dinâmica e escolha da comunidade vizinha que maximiza o índice Twins. Como a periferia se liga ao núcleo por poucas arestas e não tem triângulos, cada vértice tende a seguir a comunidade do vértice do núcleo ao qual se pendura.
@@ -341,7 +324,7 @@ Três fatos sustentam o argumento.
 Por (ii), há no máximo $K_0-1$ voltas com fusão; por (iii), a primeira volta sem fusão é seguida de no máximo uma volta. Logo, o ciclo executa no máximo $(K_0-1)+2 = K_0+1$ voltas.
 \end{proof}
 
-A proposição cobre a parte do particionador em que dois critérios diferentes se alternam, que é a única em que uma oscilação seria plausível. As demais etapas terminam por razões mais simples, e o particionador como um todo sempre termina:
+A proposição garante que o ciclo termina, não que termine em equilíbrio: a Etapa 3 de uma volta só revisita os vértices das comunidades afetadas pela volta anterior, e, como $\Omega$ é um produto de médias globais, uma migração pode alterar o ganho de vértices de comunidades não afetadas. A Seção~\ref{sec:enunciado} mede quão perto do equilíbrio o ciclo termina na prática. A proposição cobre a parte do particionador em que dois critérios diferentes se alternam, que é a única em que uma oscilação seria plausível. As demais etapas terminam por razões mais simples, e o particionador como um todo sempre termina:
 \begin{itemize}
     \item \textbf{Etapas 0 e 1.} O pré-processamento é uma sequência finita de varreduras. No fecho triangular, cada iteração retira do conjunto de vértices disponíveis ao menos a semente, de modo que há no máximo $n$ iterações.
     \item \textbf{Etapas 2 e 6.} Cada vértice pendente é atribuído exatamente uma vez e não é revisitado; o número de passos é o número de vértices pendentes.
@@ -357,24 +340,29 @@ A Etapa 5 termina sem depender do seu limite de passagens.
 Toda alteração feita pela Etapa 5 é de um de dois tipos: uma operação de bloco (mover uma subcomunidade para uma comunidade nova ou vizinha, ou dividir uma comunidade), aplicada só se aumenta $\Omega$ estritamente; ou uma migração da Etapa 3 que a segue, aplicada sob a mesma condição. A sequência de partições produzidas pela etapa tem, portanto, valores de $\Omega$ estritamente crescentes, e nenhuma partição se repete. Como o número de partições de $V$ é finito (o número de Bell de $n$), a sequência é finita. Cada passagem que não termina a etapa aplica ao menos uma alteração; logo, o número de passagens também é finito.
 \end{proof}
 
-Como no Louvain e no Leiden, o limite que a prova fornece é astronômico e não descreve o comportamento observado; a prova garante apenas que não há ciclo. Para que ela valha para o programa, e não só em aritmética exata, o valor calculado de $\Omega$ precisa ser, ele próprio, uma função da partição. Por isso, tanto a soma dos engajamentos quanto a soma das integridades em~(\ref{eq:sigma}) são feitas em ponto fixo: cada parcela depende apenas do conteúdo de uma comunidade, e a soma inteira é exata e independente da ordem dos rótulos. Em ponto flutuante, a mesma partição podia receber valores diferentes no último dígito depois de uma compactação, e um movimento podia ser aceito por um ganho que era só erro de arredondamento; a regressão encontrou um caso assim, em que a versão anterior movia um bloco sem alterar nenhuma métrica da partição. O limite de 32 passagens permanece apenas como salvaguarda.
+Como no Louvain e no Leiden, o limite que a prova fornece é astronômico e não descreve o comportamento observado; a prova garante apenas que não há ciclo. Para que ela valha para o programa, e não só em aritmética exata, o valor calculado de $\Omega$ precisa ser, ele próprio, uma função da partição. Por isso, tanto a soma dos engajamentos quanto a soma das integridades em~(\ref{eq:sigma}) são feitas em ponto fixo: cada parcela depende apenas do conteúdo de uma comunidade, e a soma inteira é exata e independente da ordem dos rótulos (o Apêndice~\ref{ap:e} relata o caso, encontrado pela regressão, que motivou essa escolha). O limite de 32 passagens permanece apenas como salvaguarda.
 
 % =====================================================================
 \section{Complexidade}\label{sec:complexidade}
-% FONTE: docs/prioridades/p1_complexidade.md (resumo, §§6 e 8).
-Usamos a notação $d_v$ para o grau de $v$, $\Delta$ para o grau máximo, $t_v$ para o número de triângulos que contêm $v$ e $T$ para o total de triângulos do grafo.
+% FONTE: docs/prioridades/p1_complexidade.md (§§6 e 8). Reescrita em 10/12 a pedido do orientador
+% (definir R e evitar V, que já denota o conjunto de vértices).
+Nesta seção, $d_{\max}$ denota o maior grau do grafo (Seção~\ref{sec:grafo}), $s$ o número total de varreduras executadas pelas Etapas 2, 3, 5 e 6 (uma varredura é uma passada pelos vértices candidatos a mudar de comunidade) e $R$ o número de voltas do ciclo das Etapas 3 e 4. Pela Proposição~\ref{prop:convergencia}, $R \leq K_0+1$; o programa impõe, além disso, $R \leq 512$.
 
-A operação básica do particionador é mover um vértice de uma comunidade para outra, ou desfazer esse movimento. O custo vem da atratividade. Mover $v$ muda o ativismo de todos os vértices que enxergam os triângulos de $v$; com a definição~(\ref{eq:ativismo}), esse conjunto tem até $d_v + \sum_{a\in N(v)} d_a$ vértices. Cada movimento custa, portanto, $O(t_v + d_v + |D_v|\cdot\nu)$, em que $D_v$ é o conjunto de vértices cuja linha de ativismo muda e $\nu$ é o número de comunidades com ativismo não nulo em cada linha, pequeno na prática. A leitura da integridade~(\ref{eq:sigma}) custa $O(K)$, e a da atratividade, $O(1)$, porque a soma dos engajamentos é mantida incrementalmente. Um teste de insularidade custa $O(1)$, a partir das contagens de arestas e triângulos entre pares de comunidades.
+\textbf{Custo de um teste.} A operação mais frequente do particionador é testar se um vértice $v$ deve mudar de comunidade. A parte cara do teste é a atratividade. Mudar $v$ de comunidade altera o ativismo~(\ref{eq:ativismo}) dos vértices que enxergam os triângulos de $v$, que são os vizinhos de $v$ e os vizinhos destes; são, no máximo, $d(v)+\sum_{a\in N(v)} d(a)$ vértices, e o ativismo de cada um deles precisa ser atualizado. As demais partes do teste são baratas. A integridade~(\ref{eq:sigma}) é recalculada em tempo proporcional a $K$, porque a média ponderada $\sum_k n_k\sigma_k$ é refeita a partir das parcelas de cada comunidade, das quais só as duas envolvidas no movimento mudam. A atratividade é lida em tempo constante, porque a soma dos engajamentos é mantida a cada alteração. O teste de fusão de um par de comunidades, na Etapa 4, também leva tempo constante, porque as arestas e os triângulos entre cada par de comunidades são mantidos em contadores. Supondo, como se observa na prática, que cada vértice tem ativismo não nulo em poucas comunidades, um teste custa $O\big(\sum_{a\in N(v)} d(a) + K\big)$.
 
-Somando sobre uma varredura completa, o termo dominante é $\sum_v |D_v| = O(\sum_v d_v^2)$, e o custo total fica aproximadamente
+\textbf{Custo total.} Em uma varredura, cada vértice $a$ aparece na soma acima uma vez para cada vizinho, isto é, $d(a)$ vezes. A soma sobre todos os vértices é, portanto, $\sum_{a} d(a)^2$, e uma varredura custa $O\big(\sum_v d(v)^2 + nK\big)$. Somando a preparação do grafo, o custo total é
 \begin{equation}\label{eq:complexidade}
-O\Big(\sum_v d_v^2 \log\Delta\Big) + O\Big(V\cdot\big(\textstyle\sum_v d_v^2 + nK\big)\Big),
+O\Big(\sum_v d(v)^2 \log d_{\max}\Big) + O\Big(s\cdot\big(\textstyle\sum_v d(v)^2 + nK\big)\Big).
 \end{equation}
-em que o primeiro termo corresponde à leitura, à listagem dos triângulos e à Etapa 1, e $V$ é o número total de varreduras das Etapas 2, 3, 5 e 6, pequeno na prática. O custo cresce, portanto, com a \emph{densidade} do grafo, e não apenas com $n$. No pior caso formal, com os limites de segurança de $4n$ varreduras por Etapa 3 e $R \leq 512$ voltas do ciclo, o custo é polinomial, da ordem de $O(R\cdot n\cdot m\cdot(\Delta^2 K + K))$, um limite folgado que não foi atingido nos grafos testados. A memória é dominada por três matrizes $K\times K$ de contagens entre comunidades (arestas, triângulos cruzados e uma auxiliar), pequenas porque $K_0$ fica entre 2\% e 10\% de $n$ com a partição inicial por fecho triangular.
+O primeiro termo corresponde às Etapas 0 e 1: a leitura do grafo, a listagem dos triângulos e o fecho triangular; o fator $\log d_{\max}$ vem da busca binária usada para testar se uma aresta existe. O segundo termo corresponde às varreduras. Como $\sum_v d(v)^2$ cresce com o grau dos vértices, o custo depende da \emph{densidade} do grafo, e não apenas de $n$.
 
-É preciso ser honesto quanto à comparação. No Louvain e no Leiden \cite{blondel2008fast, traag2019louvain}, o ganho de modularidade de mover um vértice é calculado em $O(1)$ a partir de contagens de arestas, e cada passada custa $O(m)$. No nosso método, o ganho exige atualizar os triângulos do vértice e o engajamento dos vértices que os enxergam. O método é, por isso, substancialmente mais lento que esses algoritmos nos grafos densos. Em grafos esparsos, porém, a diferença é pequena sem a Etapa 5: em grafos LFR com grau médio 10, de mil a 64 mil vértices, o tempo do método sem essa etapa cresce aproximadamente como $n^{1{,}3}$ e, no maior grafo, iguala o do Leiden. Os tempos medidos estão no Capítulo~\ref{cap:resultados}.
+\textbf{Pior caso.} O número de varreduras $s$ foi pequeno em todos os grafos testados, mas não há um limite teórico pequeno para ele. Para o ciclo das Etapas 3 e 4, os limites de segurança da Seção~\ref{sec:particionador} dão um limite polinomial: há no máximo $R$ voltas do ciclo; cada volta executa no máximo $4n$ varreduras da Etapa 3; cada varredura testa no máximo $2m$ pares (vértice, comunidade vizinha); e, sem a suposição do parágrafo anterior, cada teste custa $O(d_{\max}^2 K)$, pois atualiza até $d_{\max}^2$ vértices com ativismo em até $K$ comunidades. O resultado é $O(R\cdot n\cdot m\cdot d_{\max}^2 K)$. A Etapa 5 tem limites do mesmo tipo (no máximo 32 passagens, e cada operação aplicada é seguida de uma Etapa 3 com o mesmo limite de $4n$ varreduras) e também é polinomial no pior caso. Esses limites teóricos são muito maiores que o custo observado; nos grafos testados, nenhum limite de segurança foi atingido.
+
+\textbf{Memória.} A memória é dominada por três matrizes $K\times K$ de contagens entre comunidades (arestas, triângulos cruzados e uma auxiliar). Elas cabem na memória porque a partição inicial por fecho triangular já parte de poucas comunidades: $K_0$ fica entre 2\% e 10\% de $n$.
+
+\textbf{Comparação com o Louvain e o Leiden.} No Louvain e no Leiden \cite{blondel2008fast, traag2019louvain}, o ganho de modularidade ao mover um vértice é calculado em tempo constante a partir de contagens de arestas, e cada varredura custa $O(m)$. No nosso método, cada teste atualiza o ativismo de todos os vértices próximos de $v$. Por isso o método é mais lento, e a diferença aumenta com a densidade: no AmazonComputers, o grafo real mais denso, a configuração principal leva 765 segundos, contra 5,6 do Leiden. Em grafos esparsos, a diferença é pequena quando a Etapa 5 é omitida. Em grafos LFR com grau médio 10, de mil a 64 mil vértices, o tempo do método sem a Etapa 5 cresce aproximadamente como $n^{1{,}3}$ e, no maior grafo, é praticamente igual ao do Leiden (9,4 contra 9,0 segundos). Os tempos completos estão no Capítulo~\ref{cap:resultados}.
 % FONTE: results/fin_lfr_escala (P1A3I6S3 sem Etapa 6: 0,043 s -> 9,4 s) e experiments/sota_lfr_escala.csv
-% (Leiden: 9,0 s com 64k); Seção sec:lfr.
+% (Leiden: 9,0 s com 64k); Seção sec:lfr. AmazonComputers 765 s x 5,6 s: Tabela tab:tempos (cap. 5).
 
 % =====================================================================
 \section{Decisões de projeto e seus impactos}\label{sec:decisoes}
@@ -390,23 +378,23 @@ As decisões centrais do modelo já foram justificadas ao longo do capítulo, ca
 \textbf{Decisão} & \textbf{Alternativa descartada} & \textbf{Impacto observado} \\ \hline
 Partição inicial por fecho triangular & Cada vértice isolado & Com vértices isolados, o índice Twins é nulo em toda parte e as matrizes $K\times K$ não cabem na memória nos grafos maiores \\ \hline
 Candidatas vizinhas nas Etapas 2 e 6 & Testar todas as $K$ comunidades & AMI médio $+0{,}020$ nos 7 grafos reais \\ \hline
-Ordem por fronteira dinâmica & Ordem sequencial dos índices & Cada órfão é decidido com o máximo de vizinhos já rotulados \\ \hline
+Ordem por fronteira dinâmica & Ordem sequencial dos rótulos & Cada órfão é decidido com o máximo de vizinhos já atribuídos \\ \hline
 2-core e periferia no final & Tratar todos os vértices desde o início & AMI do LFR3 cai de $0{,}384$ para $0{,}291$, e o do LFR4 de $0{,}191$ para $0{,}067$, sem ele \\ \hline
-Melhoria estrita e desempate pelo menor índice & Aleatorização & Método determinístico, comparável bit a bit \\ \hline
+Melhoria estrita e desempate pelo menor rótulo & Aleatorização & Método determinístico, comparável bit a bit; o resultado depende da numeração dos vértices (Seção~\ref{sec:permutacoes}) \\ \hline
 \end{tabularx}
 \fonte{Elaborado pelo autor.}
 \end{quadro}
 % FONTES dos números: DEC-034 tabela (+0,020); abl_sem_2core_pequenos x esc_pequenos_r1 (LFR3, LFR4);
 % vértices isolados: docs/prioridades/p3_chute_singletons.md e p1_complexidade.md §7 (27 GB no CoauthorPhysics).
 
-Além dessas, algumas decisões de engenharia foram necessárias para levar o método a grafos com dezenas de milhares de vértices. As estatísticas da partição são mantidas incrementalmente, com uma rotina de autoverificação que as recalcula do zero em modo de depuração. As somas dos engajamentos e das integridades são feitas em ponto fixo, o que as torna exatas e independentes da ordem das operações (Seção~\ref{sec:convergencia}). Toda otimização foi validada por regressão bit a bit: a mesma entrada deve produzir exatamente a mesma partição antes e depois da mudança.
+O particionador tem ainda constantes fixas, nenhuma delas ajustada por grafo: o tamanho mínimo de quatro vértices para a Etapa 5, os limites de segurança de $4n$ varreduras por Etapa 3, de 512 voltas do ciclo e de 32 passagens da Etapa 5, e a exigência de um único triângulo cruzado em~(\ref{eq:i6}). Nenhum limite de segurança foi atingido nos grafos testados. As decisões de engenharia que levaram o método a grafos com dezenas de milhares de vértices (estatísticas incrementais, somas em ponto fixo e validação por regressão bit a bit) estão no Apêndice~\ref{ap:e}.
 
 % =====================================================================
 \section{Exemplo trabalhado}\label{sec:exemplo}
 % FONTE: ./optim Tests/F24/edges.txt <dir>/ --P1 --A3 --I6 --S3 --refino --debug (2026-11-27): Fase1_debug.txt,
 % Fase2_debug.txt, Fase4_debug.txt e o diagnóstico por etapa; figuras: plot_partition.py (semente 3).
 % Com --I4 no lugar de --I6 o resultado é idêntico (ganhos negativos na Etapa 4).
-Para tornar o particionador concreto, acompanhamos a sua execução no grafo F24, com 15 vértices (Figura~\ref{fig:f24}). O grafo tem uma clique de 5 vértices ($\{6,\dots,10\}$), uma clique de 4 vértices ($\{1,2,3,4\}$), um triângulo ($\{11,12,14\}$) ligado à clique de 4 por três arestas, e três vértices sem triângulos ($5$, $13$ e $15$), que ligam a clique de 4 ao restante. Todos os vértices pertencem ao 2-core.
+Para tornar o particionador concreto, acompanhamos a sua execução em um grafo didático de 15 vértices, chamado F24 no repositório (Figura~\ref{fig:f24}). O grafo tem uma clique de 5 vértices ($\{6,\dots,10\}$), uma clique de 4 vértices ($\{1,2,3,4\}$), um triângulo ($\{11,12,14\}$) ligado à clique de 4 por três arestas, e três vértices sem triângulos ($5$, $13$ e $15$), que ligam a clique de 4 ao restante. Todos os vértices pertencem ao 2-core.
 
 \begin{figure}[htb]
     \centering
@@ -418,7 +406,7 @@ Para tornar o particionador concreto, acompanhamos a sua execução no grafo F24
 
 Na Etapa 1, o vértice $6$ participa de mais triângulos (seis) e é a primeira semente; o seu fecho triangular é a clique $\{6,\dots,10\}$. Retirada essa clique, a contagem é refeita, e a semente seguinte é o vértice $1$, com três triângulos no que resta; o seu fecho é $\{1,2,3,4\}$. A última semente é o $11$, cujo fecho é o triângulo $\{11,12,14\}$. Os vértices $5$, $13$ e $15$ não estão em nenhum triângulo e ficam órfãos. Nesse ponto, $\sigma=0{,}372$, $\tau=0{,}656$ e $\Omega=0{,}244$: os órfãos têm engajamento nulo e puxam a atratividade para baixo.
 
-Na Etapa 2, os órfãos são processados pela fronteira dinâmica. O $13$ vem primeiro: tem um único vizinho sem comunidade (o $5$) e um com comunidade (o $1$). A única candidata é a comunidade do $1$, e o índice sobe para $0{,}283$. Em seguida vem o $5$, que agora tem dois vizinhos com comunidade; ele também vai para a comunidade do $1$, e $\Omega$ sobe para $0{,}333$. Por fim, o $15$, cujos vizinhos já estão todos rotulados, segue o mesmo caminho, e $\Omega$ chega a $0{,}404$ ($\sigma=0{,}472$, $\tau=0{,}856$).
+Na Etapa 2, os órfãos são processados pela fronteira dinâmica. O $13$ vem primeiro: tem um único vizinho sem comunidade (o $5$) e um com comunidade (o $1$). A única candidata é a comunidade do $1$, e o índice sobe para $0{,}283$. Em seguida vem o $5$, que agora tem dois vizinhos com comunidade; ele também vai para a comunidade do $1$, e $\Omega$ sobe para $0{,}333$. Por fim, o $15$, cujos vizinhos já estão todos atribuídos, segue o mesmo caminho, e $\Omega$ chega a $0{,}404$ ($\sigma=0{,}472$, $\tau=0{,}856$).
 
 Nas Etapas 3 e 4, nenhum vértice de borda melhora o índice ao trocar de comunidade, e a Etapa 3 não faz migrações. Na Etapa 4, os ganhos~(\ref{eq:i4}) dos dois pares de comunidades vizinhas são negativos ($-66$ entre o triângulo e a comunidade do $1$, e $-490$ entre esta e a clique de 5), de modo que nenhuma fusão seria aceita nem mesmo pela forma base. Além disso, não há triângulo cruzado entre o triângulo $\{11,12,14\}$ e a comunidade do $1$: as três arestas que os ligam não formam triângulo. O ciclo termina na primeira volta.
 
@@ -431,6 +419,12 @@ Reunindo as definições do capítulo, o problema tratado é o seguinte. Dado um
     \item nenhum movimento de um vértice de borda para a comunidade de um vizinho aumente o índice Twins $\Omega$~(\ref{eq:twins});
     \item nenhum par de comunidades vizinhas satisfaça o critério de fusão~(\ref{eq:i6}), isto é, todas sejam insulares entre si.
 \end{enumerate}
-Uma partição com essas duas propriedades é um ponto de equilíbrio entre a função-objetivo e a insularidade. O particionador da Seção~\ref{sec:particionador} encontra uma tal partição a partir da partição inicial por fecho triangular, e a Etapa 5 a refina por movimentos de blocos que aumentem $\Omega$ sem fundir comunidades. Não há garantia de que a partição encontrada seja a melhor dentre todas as que satisfazem as duas condições; o método é uma heurística local, como o Louvain e o Leiden.
-% TODO: conferir com o orientador se a condição 1 deve valer também ao fim (após Etapas 6 e 5) — a
-% Etapa 5 move vértices da periferia e não reexecuta a Etapa 3.
+Uma partição com essas duas propriedades é um ponto de equilíbrio entre a função-objetivo e a insularidade. O particionador da Seção~\ref{sec:particionador} \emph{busca} esse equilíbrio, mas não o garante, e a distância a ele foi medida diretamente: para cada vértice de borda, testamos todas as migrações para comunidades vizinhas, e, para cada par de comunidades vizinhas, o critério~(\ref{eq:i6}).
+
+\textbf{Ao fim do ciclo das Etapas 3 e 4.} As duas condições valem em todos os 62 casos dos grafos pequenos e dos anéis (na configuração principal e na variante base, definidas no Capítulo~\ref{cap:resultados}). Nos grafos reais verificados, a condição~2 vale sempre, e a condição~1 falha em um único vértice: 1 dos 928 vértices de borda do 2-core do Cora, com ganho de $1{,}4\times10^{-5}$ em $\Omega$. A falha vem da observação da Seção~\ref{sec:convergencia}: a Etapa 3 revisita só as comunidades afetadas, e $\Omega$ é global.
+
+\textbf{Na partição final.} As Etapas 5 e 6 rodam depois do ciclo e não o reexecutam, e ambas podem violar as condições. A Etapa 6 acrescenta os vértices da periferia, o que muda os volumes e os engajamentos; depois dela, alguns vértices de borda passam a ter uma migração vantajosa, de 2 no AmazonPhoto a 174 no PubMed (nos dois grafos LFR em que ocorre, de 1 a 2 vértices), sempre com ganho inferior a $4\times10^{-4}$. A Etapa 5 divide comunidades e cria pares que o critério de fusão aceitaria: na configuração principal, 53 pares no AmazonComputers, 3 no CoauthorPhysics e 2 no PubMed, contra nenhum na variante econômica; na variante base, a Etapa 5 cria pares que satisfazem~(\ref{eq:i4}) em três anéis e no PubMed. Nos demais grafos pequenos e anéis, a partição final satisfaz as duas condições.
+
+As partições finais, portanto, estão próximas do equilíbrio, mas não exatamente nele. Reexecutar o ciclo depois das Etapas 5 e 6 eliminaria as violações, mas desfaria parte do trabalho da Etapa 5, que divide justamente o que a Etapa 4 permitiria fundir; essa interação fica como trabalho futuro. Não há, também, garantia de que a partição encontrada seja a melhor dentre todas as que satisfazem as duas condições; o método é uma heurística local, como o Louvain e o Leiden.
+% FONTE: sim --equilibrio (DEC-050) sobre results/eq050_debug, eq050_debug_reais e as rodadas finais
+% (fin_*); tabela em docs/decisoes.md (DEC-050).

@@ -1,0 +1,79 @@
+{
+  "rodada": "s2ins_reais",
+  "modo": "fast",
+  "criada": "2026-12-09T19:58:33-03:00",
+  "legado": false,
+  "descricao": "DEC-048: S2 com I1–I5 nos reais (I6 em s2_reais)",
+  "invocacoes": [
+    {
+      "data": "2026-12-09T19:58:33-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 7200 --optim-args=--refino --rodada s2ins_reais --grafos Cora,LastFMAsia,PubMed,AmazonPhoto,CoauthorCS,AmazonComputers,CoauthorPhysics --variantes P1A3I1S2,P1A3I2S2,P1A3I3S2,P1A3I4S2,P1A3I5S2 --descricao DEC-048: S2 com I1–I5 nos reais (I6 em s2_reais)",
+      "commit": "324c64b",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I1S2",
+        "P1A3I2S2",
+        "P1A3I3S2",
+        "P1A3I4S2",
+        "P1A3I5S2"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "AmazonPhoto",
+        "CoauthorCS",
+        "AmazonComputers",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    },
+    {
+      "data": "2026-12-09T20:15:40-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 7200 --optim-args=--refino --rodada s2ins_reais --grafos Cora,LastFMAsia,PubMed,AmazonPhoto,CoauthorCS,AmazonComputers,CoauthorPhysics --variantes P1A3I1S2 --descricao DEC-048: S2 + I1 nos reais (teste final)",
+      "commit": "489988b",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I1S2"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "AmazonPhoto",
+        "CoauthorCS",
+        "AmazonComputers",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    },
+    {
+      "data": "2026-12-09T22:15:42-03:00",
+      "comando": "scripts/tcc.py run --continuar -j 2 --timeout 7200 --optim-args=--refino --rodada s2ins_reais --grafos Cora,LastFMAsia,PubMed,AmazonPhoto,CoauthorCS,AmazonComputers,CoauthorPhysics --variantes P1A3I2S2 --descricao DEC-048: S2 + I2 (formulação original) nos reais",
+      "commit": "489988b",
+      "codigo_alterado_sem_commit": false,
+      "optim_sha256": "de77488037511c98",
+      "variantes": [
+        "P1A3I2S2"
+      ],
+      "grafos": [
+        "Cora",
+        "LastFMAsia",
+        "PubMed",
+        "AmazonPhoto",
+        "CoauthorCS",
+        "AmazonComputers",
+        "CoauthorPhysics"
+      ],
+      "optim_args": [
+        "--refino"
+      ]
+    }
+  ]
+}
